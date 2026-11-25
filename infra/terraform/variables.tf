@@ -30,6 +30,16 @@ variable "athena_bi_limite_bytes_por_consulta" {
   default = 1073741824
 }
 
+variable "athena_agente_limite_bytes_por_consulta" {
+  description = "Limite de bytes lidos por consulta no workgroup do agente NL2SQL (rideshare-agente)."
+  type        = number
+  # 1 GiB (Fase 6): mesmo teto do Power BI. Esta é a ÚNICA camada que barra um SELECT válido e caro
+  # gerado pelo modelo — o LIMIT não serve para isso. Medido em 23/11/2026 na fct_od_diario, a maior
+  # tabela da Gold: "select * ... ORDER BY" leu 160,8 MB, a maior varredura observada. 1 GiB deixa
+  # ~6x de folga para a pergunta legítima e corta a varredura absurda.
+  default = 1073741824
+}
+
 variable "usuario_identity_center" {
   description = "Nome de login (UserName) do usuário do Identity Center que recebe o papel de leitura do Power BI. Definido em terraform.tfvars."
   type        = string
