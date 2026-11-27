@@ -47,9 +47,12 @@ def main() -> int:
     print(f"tabelas:   {len(config.TABELAS_NUCLEO)}", file=sys.stderr)
     print(f"caracteres:{len(texto):>8}", file=sys.stderr)
     print(f"bytes:     {bytes_:>8}", file=sys.stderr)
-    # Estimativa grosseira, NÃO medida: ~3,5 caracteres por token em português. O número de verdade
-    # sai do endpoint count_tokens da API, no passo 5, quando a chave existir.
-    print(f"tokens:    ~{len(texto) // 3.5:>7.0f}  (ESTIMATIVA, não medido)", file=sys.stderr)
+    # MEDIDO em 26/11/2026 pelo endpoint count_tokens: 10.782 caracteres = 5.173 tokens, ou seja
+    # 2,08 caracteres por token — bem longe dos ~3,5 que eu tinha estimado. A razão é a densidade de
+    # identificadores: `qtd_corridas_tarifa_valida` e `fct_demanda_zona_hora` são caros em token,
+    # porque o modelo não os conhece como palavra. Texto corrido em português daria mais que isso.
+    CARACTERES_POR_TOKEN = 2.08
+    print(f"tokens:    ~{len(texto) / CARACTERES_POR_TOKEN:>7.0f}  (estimado pela razão MEDIDA de 2,08)", file=sys.stderr)
     print("mínimo para o cache de prompt funcionar no claude-opus-5-5: 512 tokens", file=sys.stderr)
     return 0
 
