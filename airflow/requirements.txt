@@ -30,3 +30,9 @@ lightgbm==4.7.0
 # Entra no contêiner porque a DAG llm_monthly_summary importa o agente, e o agente valida antes de
 # executar: a trava não é opcional em nenhum dos dois consumidores.
 sqlglot==30.23.0
+
+# Fase 6: SDK oficial da Anthropic. Embala as chamadas HTTP; `anthropic.Anthropic()` sem argumento
+# nenhum lê a credencial de ANTHROPIC_API_KEY no ambiente, então a chave NUNCA entra no código.
+# No contêiner, o Astro carrega o airflow/.env (é assim que a conexão da AWS já chega hoje).
+# Versão conferida em 26/11/2026 instalando num venv limpo: 2.14.0.
+anthropic==2.14.0
