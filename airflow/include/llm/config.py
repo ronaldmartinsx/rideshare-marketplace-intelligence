@@ -67,6 +67,28 @@ RELATIVO_AO_REPO = Path(__file__).resolve().parents[3] / "dbt" / "models" / "mar
 NO_CONTEINER = Path("/usr/local/airflow/dbt/models/marts/_gold.yml")
 
 
+# Formato do valor de cada coluna de partição.
+#
+# Por que isto é escrito à mão, quando a partição em si é lida do dbt: o `partitioned_by` diz o NOME
+# da coluna, nunca o formato do valor. Sem o formato, o modelo escreve `source_month = '202609'` ou
+# `source_month = '2026-09-01'` e a consulta volta vazia — SEM erro, que é a pior forma de errar.
+# Chave ausente aqui não quebra nada: o contexto só deixa de citar o formato.
+FORMATO_DA_PARTICAO = {
+    # Confirmado em 26/11/2026 no _gold.yml (dim_mes.ano_mes: "AAAA-MM, o mesmo formato do
+    # source_month") e no código dos models (var('source_month', '2025-01')).
+    "source_month": "texto no formato AAAA-MM, por exemplo '2026-09'",
+}
+
+
+def caminho_models() -> Path:
+    """A pasta dos models de marts, onde ficam os .sql com o `partitioned_by`.
+
+    Derivada do caminho do _gold.yml em vez de resolvida de novo: os dois moram na MESMA pasta, e
+    duas resoluções independentes acabariam apontando para lugares diferentes um dia.
+    """
+    return caminho_gold_yml().parent
+
+
 def caminho_gold_yml() -> Path:
     """O _gold.yml, onde ele estiver. Falha alto se não achar: contexto sem semântica é pior que erro."""
     do_ambiente = os.environ.get("RIDESHARE_GOLD_YML")

@@ -41,6 +41,10 @@ from include.llm import config
 # "ref('dim_zona')" -> "dim_zona". O YAML do dbt guarda o destino do relacionamento nessa forma.
 _REF = re.compile(r"ref\(\s*['\"]([^'\"]+)['\"]\s*\)")
 
+# "partitioned_by       = ['source_month']" -> "'source_month'". O espaçamento varia entre os models
+# (uns alinham o `=`, outros não), então o \s* é obrigatório.
+_PARTICIONADO_POR = re.compile(r"partitioned_by\s*=\s*\[([^\]]*)\]")
+
 
 # ---------------------------------------------------------------------------
 # Fonte 1: a semântica, do _gold.yml
@@ -104,6 +108,42 @@ def _uma_linha(texto: str | None) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Fonte 1b: a coluna de partição, do `config()` dos models do dbt
+# ---------------------------------------------------------------------------
+def ler_particoes(pasta_models: Path, tabelas: Iterable[str]) -> dict[str, list[str]]:
+    """Qual coluna poda partição em cada tabela, lida do `partitioned_by` do .sql do model.
+
+    POR QUE ISTO EXISTE (descoberto medindo, em 26/11/2026)
+    Na primeira chamada real da API, o modelo escreveu um take rate perfeito — razão das somas, como
+    o `cuidado` manda — mas filtrou por `hora_embarque` em vez de `source_month`. O SQL estava certo
+    e CARO: sem a coluna de partição no WHERE, o Athena abre os 33 meses para responder sobre um.
+
+    E ele não tinha como saber. A Glue devolve `source_month` como uma coluna igual às outras (em
+    tabela Iceberg a partição é escondida: `PartitionKeys` vem nulo), e o `_gold.yml` não diz que ela
+    é a chave de poda. A informação só existe no `config()` do model.
+
+    Ponte com o Power BI: é a diferença entre uma coluna qualquer e a coluna de data marcada para
+    incremental refresh. As duas são colunas; só uma decide quanto a consulta vai ler.
+
+    A fonte é o próprio dbt para não criar segunda verdade: mudando a partição no model, o contexto
+    acompanha sozinho. Tabela sem `partitioned_by` (as 6 dimensões) simplesmente não entra no dict.
+    """
+    particoes: dict[str, list[str]] = {}
+    for tabela in tabelas:
+        arquivo = pasta_models / f"{tabela}.sql"
+        if not arquivo.is_file():
+            continue
+        achado = _PARTICIONADO_POR.search(arquivo.read_text(encoding="utf-8"))
+        if not achado:
+            continue
+        colunas = [pedaco.strip().strip("'\"") for pedaco in achado.group(1).split(",")]
+        colunas = [c for c in colunas if c]
+        if colunas:
+            particoes[tabela] = colunas
+    return particoes
+
+
+# ---------------------------------------------------------------------------
 # Fonte 2: o schema real, da Glue
 # ---------------------------------------------------------------------------
 def ler_schema(cliente_glue: Any, banco: str, tabelas: Iterable[str]) -> dict[str, list[tuple[str, str]]]:
@@ -129,6 +169,7 @@ def montar_texto(
     yml_cru: dict[str, Any] | None = None,
     banco: str = "gold",
     tabelas: Iterable[str] | None = None,
+    particoes: dict[str, list[str]] | None = None,
 ) -> str:
     """O dicionário de dados em texto, pronto para o bloco `system`.
 
@@ -137,12 +178,18 @@ def montar_texto(
     """
     tabelas = tuple(tabelas or config.TABELAS_NUCLEO)
     descricoes_por_tabela = _mapa_de_descricoes(yml_cru)
+    particoes = particoes or {}
 
     linhas: list[str] = [
         f"# Dicionário de dados do banco `{banco}` (Athena/Iceberg)",
         "",
         f"Existem {len(tabelas)} tabelas, listadas abaixo. Nenhuma outra tabela está disponível:",
         "se a pergunta exigir dado que não está aqui, diga que não é possível responder.",
+        "",
+        "REGRA DE CUSTO: toda tabela de fato é particionada. Se a pergunta tem recorte de tempo,",
+        "filtre SEMPRE pela coluna de partição indicada na tabela, além de qualquer filtro de data",
+        "mais fino. Sem o filtro de partição o Athena lê todos os meses da tabela para responder",
+        "sobre um, a consulta fica caríssima e pode ser cancelada pelo limite de bytes do workgroup.",
         "",
     ]
 
@@ -153,6 +200,14 @@ def montar_texto(
             linhas.append(f"Grão (uma linha por): {info['grao']}")
         if info.get("descricao"):
             linhas.append(info["descricao"])
+
+        for coluna in particoes.get(tabela, []):
+            formato = config.FORMATO_DA_PARTICAO.get(coluna)
+            sufixo = f" ({formato})" if formato else ""
+            linhas.append(
+                f"PARTIÇÃO: {coluna}{sufixo}. Filtre por {coluna} sempre que a pergunta "
+                f"tiver recorte de tempo."
+            )
         linhas.append("")
 
         linhas.append("Colunas:")
@@ -225,4 +280,5 @@ def montar(cliente_glue: Any, ambiente: str = "prod", caminho_yml: Path | None =
         yml_cru=yml_cru,
         banco=banco,
         tabelas=config.TABELAS_NUCLEO,
+        particoes=ler_particoes(caminho.parent, config.TABELAS_NUCLEO),
     )

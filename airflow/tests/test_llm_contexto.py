@@ -256,3 +256,91 @@ def test_as_fatos_reais_declaram_juncao_para_as_dimensoes():
         destinos = {destino for _, destino, _ in semantica[tabela]["juncoes"]}
         assert destinos, f"{tabela} não declara nenhum relationships no _gold.yml"
         assert destinos <= set(config.TABELAS_NUCLEO), f"{tabela} aponta para fora do núcleo: {destinos}"
+
+
+# ---------------------------------------------------------------------------
+# Grupo 3: a coluna de partição (achado de 26/11/2026)
+# ---------------------------------------------------------------------------
+
+
+def test_particao_e_lida_do_partitioned_by_do_model(tmp_path: Path):
+    """Espaçamento varia entre os models: uns alinham o `=`, outros não."""
+    (tmp_path / "fct_a.sql").write_text(
+        "{{ config(materialized = 'incremental', partitioned_by       = ['source_month']) }}\nselect 1\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "fct_b.sql").write_text(
+        "{{ config(partitioned_by = ['mes_corte']) }}\nselect 1\n", encoding="utf-8"
+    )
+    (tmp_path / "dim_c.sql").write_text("select 1\n", encoding="utf-8")
+
+    particoes = contexto.ler_particoes(tmp_path, ("fct_a", "fct_b", "dim_c", "nao_existe"))
+
+    assert particoes == {"fct_a": ["source_month"], "fct_b": ["mes_corte"]}
+
+
+def test_particao_entra_no_texto_com_o_formato_do_valor(yml: Path):
+    """Sem o formato, o modelo escreve '202609' e a consulta volta VAZIA, sem erro."""
+    texto = contexto.montar_texto(
+        schema=SCHEMA_DE_BRINQUEDO,
+        semantica=contexto.ler_semantica(yml),
+        yml_cru=yaml.safe_load(yml.read_text(encoding="utf-8")),
+        tabelas=TABELAS_DE_BRINQUEDO,
+        particoes={"fct_teste": ["source_month"]},
+    )
+
+    assert "PARTIÇÃO: source_month (texto no formato AAAA-MM" in texto
+    assert "REGRA DE CUSTO" in texto
+
+
+def test_particao_sem_formato_conhecido_nao_quebra(yml: Path):
+    """Coluna fora do FORMATO_DA_PARTICAO só perde a dica de formato; o resto continua."""
+    texto = contexto.montar_texto(
+        schema=SCHEMA_DE_BRINQUEDO,
+        semantica=contexto.ler_semantica(yml),
+        tabelas=TABELAS_DE_BRINQUEDO,
+        particoes={"fct_teste": ["coluna_inventada"]},
+    )
+
+    assert "PARTIÇÃO: coluna_inventada. Filtre por coluna_inventada" in texto
+
+
+def test_dimensao_nao_recebe_linha_de_particao(yml: Path):
+    texto = contexto.montar_texto(
+        schema=SCHEMA_DE_BRINQUEDO,
+        semantica=contexto.ler_semantica(yml),
+        tabelas=TABELAS_DE_BRINQUEDO,
+        particoes={"fct_teste": ["source_month"]},
+    )
+    bloco_dim = texto.split("## dim_zona")[1].split("## fct_teste")[0]
+
+    assert "PARTIÇÃO" not in bloco_dim
+
+
+def test_as_4_fatos_reais_tem_particao_detectada():
+    """CONTRATO: se o regex parar de casar, o contexto perde a dica em SILÊNCIO e a conta sobe.
+
+    Este teste é a única coisa que avisa. Ele existe porque a falha não dá erro: o agente continua
+    respondendo certo, só varrendo 33 meses em vez de 1.
+    """
+    particoes = contexto.ler_particoes(config.caminho_models(), config.TABELAS_NUCLEO)
+
+    fatos = [t for t in config.TABELAS_NUCLEO if t.startswith("fct_")]
+    for tabela in fatos:
+        assert tabela in particoes, f"{tabela} ficou sem partição detectada"
+        assert particoes[tabela] == ["source_month"], f"{tabela}: {particoes[tabela]}"
+
+
+def test_as_6_dimensoes_reais_nao_tem_particao():
+    particoes = contexto.ler_particoes(config.caminho_models(), config.TABELAS_NUCLEO)
+
+    assert [t for t in config.TABELAS_NUCLEO if t.startswith("dim_") and t in particoes] == []
+
+
+def test_o_formato_da_particao_cobre_a_particao_real():
+    """Se um fato passar a usar outra coluna de partição, o formato dela precisa ser declarado."""
+    particoes = contexto.ler_particoes(config.caminho_models(), config.TABELAS_NUCLEO)
+    usadas = {c for colunas in particoes.values() for c in colunas}
+
+    sem_formato = usadas - set(config.FORMATO_DA_PARTICAO)
+    assert sem_formato == set(), f"declare o formato em config.FORMATO_DA_PARTICAO: {sem_formato}"
