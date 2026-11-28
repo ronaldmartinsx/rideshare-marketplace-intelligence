@@ -36,3 +36,12 @@ sqlglot==30.23.0
 # No contêiner, o Astro carrega o airflow/.env (é assim que a conexão da AWS já chega hoje).
 # Versão conferida em 26/11/2026 instalando num venv limpo: 2.14.0.
 anthropic==2.14.0
+
+# Fase 6: lê o _gold.yml, que é a fonte da semântica do contexto do agente (grão, fórmulas,
+# cuidados). O `import yaml` do include/llm/contexto.py já funcionava por carona: o Airflow depende
+# de PyYAML, então ele estava lá sem ninguém pedir. Declarado em 28/11/2026 porque dependência por
+# carona desaparece numa atualização do Airflow e derruba a DAG llm_monthly_summary sem ninguém ter
+# mexido nela. Quem importa, declara.
+# Versão fixada na MESMA do ambiente do dbt (conferido em 28/11/2026: 6.0.3), pelo mesmo motivo do
+# sqlglot — um YAML lido igual nas duas máquinas. O PyPI já tem a 6.0.4.
+PyYAML==6.0.3
