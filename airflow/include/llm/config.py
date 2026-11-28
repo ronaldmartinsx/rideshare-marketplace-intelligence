@@ -104,3 +104,22 @@ def caminho_gold_yml() -> Path:
         f"{NO_CONTEINER} e {RELATIVO_AO_REPO}. "
         "Defina RIDESHARE_GOLD_YML se o arquivo estiver em outro lugar."
     )
+
+
+# ---------------------------------------------------------------------------
+# Validador de SQL (camada 3 do guardrail) — decidido em 28/11/2026
+# ---------------------------------------------------------------------------
+# As 52 linhas que justificam cada número estão em docs/cenarios-validador-sql.md.
+
+# Dialeto do sqlglot. "athena" é o que entende Iceberg, aspas duplas de identificador e as funções
+# do Trino. Trocar isto muda o que o parser aceita, então é escolha, não detalhe.
+DIALETO = "athena"
+
+# Teto do LIMIT numa consulta de DETALHE (sem agregação). Linha E4 da tabela.
+#
+# POR QUE 100, e por que isto NÃO é teto de custo: medido em 23/11/2026, `LIMIT 100` com ORDER BY
+# leu 160,8 MB na fct_od_diario — o Athena varre igual, quem segura gasto é o teto de 1 GiB do
+# workgroup (camada 2). O LIMIT protege outra coisa: o resultado volta para DENTRO do modelo como
+# entrada nova, a preço cheio. Medido em 28/11/2026 com as 10 colunas da fct_od_diario:
+# 100 linhas em CSV = 4.039 tokens = $0,0162, ou 5,3x o custo de uma pergunta inteira ($0,00304).
+TETO_LIMIT = 100

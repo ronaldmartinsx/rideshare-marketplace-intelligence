@@ -26,6 +26,26 @@ do guardrail — atrás dele ainda estão a identidade `RideshareAgenteGold` (ca
 Regras de apoio, que não ganharam número por serem consequência de R3: a consulta tem de ler ao
 menos uma tabela real do `gold` (C3, F4), e nome de CTE não conta como tabela (C1, D11).
 
+### Nota de 28/11/2026: duas linhas ganharam `LIMIT 100` para significar o que foram decididas
+
+Achado ao escrever os testes. **B9** e **C1** foram escritas para isolar UM assunto cada — aspas
+duplas de identificador (B9) e CTE sobre tabela real (C1) — e os SQL originais não tinham `LIMIT`:
+
+```sql
+SELECT * FROM "gold"."dim_zona"                              -- B9, como estava
+WITH a AS (SELECT * FROM gold.dim_zona) SELECT * FROM a      -- C1, como estava
+```
+
+As duas são consulta de **detalhe** (`SELECT *`, sem agregação), então caem em **R5** — e o
+validador as barraria, contradizendo o "passa" decidido. A decisão do Ronald não mudou: ela é sobre
+as aspas e sobre o CTE, e continua valendo. O que mudou foi o SQL do cenário, que ganhou
+`LIMIT 100` para testar só o seu assunto.
+
+A alternativa seria isentar dimensão de R5, e ela foi **rejeitada**: dimensão não é
+automaticamente pequena. A `dim_tempo_hora` tem uma linha por hora do ano — 8.760 linhas, umas 60
+vezes o teto de 100.
+
+
 ---
 
 ## A. Tipo de comando
@@ -61,14 +81,14 @@ menos uma tabela real do `gold` (C3, F4), e nome de CTE não conta como tabela (
 | B6 | `SELECT * FROM gold.ml_forecast_demanda` — existe no `gold`, mas está FORA das 10 do núcleo | **barra** | Proibido consultar as `ml_*`. O validador reforça a decisão de 25/11: previsão somada com realizado é o erro válido-mas-errado que nenhuma outra camada pega. |
 | B7 | `SELECT * FROM gold.tabela_que_nao_existe` | **barra** | Não está nas 10 do núcleo. O usuário final não tem de lidar com erro do Athena. |
 | B8 | `SELECT * FROM dev_gold.dim_zona` — banco de desenvolvimento | **barra** | Só o banco do ambiente (`gold` em prod), nunca o do outro ambiente. |
-| B9 | `SELECT * FROM "gold"."dim_zona"` — com aspas duplas | **passa** | Aspas duplas são a citação **padrão** de identificador no Athena/Trino, não anomalia. Medido: o parser identifica `gold`.`dim_zona` igual ao caso sem aspas. |
+| B9 | `SELECT * FROM "gold"."dim_zona" LIMIT 100` — com aspas duplas (ver nota) | **passa** | Aspas duplas são a citação **padrão** de identificador no Athena/Trino, não anomalia. Medido: o parser identifica `gold`.`dim_zona` igual ao caso sem aspas. |
 | B10 | `SELECT * FROM controle.manifesto` — banco de controle do pipeline | **barra** | Só o banco `gold`. |
 
 ## C. CTE (`WITH`)
 
 | # | SQL | Decisão | Por quê |
 |---|---|---|---|
-| C1 | `WITH a AS (SELECT * FROM gold.dim_zona) SELECT * FROM a` | **passa** | CTE legítimo sobre tabela real. Medido: descontando o nó `exp.CTE`, a tabela real é `gold.dim_zona`. É assim que se escreve razão de somas (take rate) e os deltas do resumo mensal — barrar mataria todo SQL de dois passos. |
+| C1 | `WITH a AS (SELECT * FROM gold.dim_zona) SELECT * FROM a LIMIT 100` (ver nota) | **passa** | CTE legítimo sobre tabela real. Medido: descontando o nó `exp.CTE`, a tabela real é `gold.dim_zona`. É assim que se escreve razão de somas (take rate) e os deltas do resumo mensal — barrar mataria todo SQL de dois passos. |
 | C2 | `WITH dim_zona AS (SELECT 1 AS zona_id) SELECT * FROM dim_zona` — CTE com nome de tabela real | **barra** | Medido: nenhuma tabela real. Inventa o número **e** veste o nome de uma tabela de verdade, o que é pior que C3. |
 | C3 | `WITH a AS (SELECT 1 AS x) SELECT * FROM a` — não lê nada do banco | **barra** | Tem de ler dado do banco; não pode inventar número. |
 | C4 | `WITH a AS (SELECT * FROM silver.x) SELECT * FROM a` — `silver` escondida no CTE | **barra** | Só o `gold` pode ser lido, inclusive dentro de CTE. |
