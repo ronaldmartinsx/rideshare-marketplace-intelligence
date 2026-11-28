@@ -8,6 +8,25 @@ Dois grupos, de propósito:
 O grupo 2 é o que avisa no dia em que alguém renomear `meta.metricas` e o contexto do agente
 silenciosamente perder as fórmulas — falha que não daria erro nenhum em produção.
 
+ONDE CADA GRUPO PODE RODAR (medido em 28/11/2026, rodando os dois de verdade)
+O `astro dev pytest` COPIA a pasta `airflow/` para um contêiner novo; ele não monta volume. A pasta
+`dbt/` é irmã de `airflow/`, um nível acima, e não é copiada — então o `_gold.yml` REAL não existe
+dentro do contêiner de teste. Os testes de contrato ganharam `@precisa_do_repo` e aparecem como
+`skipped` lá, com o motivo escrito.
+
+| onde                                | o _gold.yml real está alcançável? | resultado        |
+|-------------------------------------|-----------------------------------|------------------|
+| Mac, repositório inteiro no disco   | sim                               | 26 rodam         |
+| contêiner do `astro dev pytest`     | não (só airflow/ é copiado)       | 18 rodam, 8 skip |
+| contêiner `scheduler`, em produção  | SIM: o override monta ../dbt      | n/a (DAG, não teste) |
+
+A terceira linha é a que importa: em produção o arquivo ESTÁ lá, no caminho que config.NO_CONTEINER
+procura. Quem não o tem é só o contêiner de teste, que é descartável. Pular é honesto; falhar seria
+mentira, porque o teste não olhou o arquivo — ele não conseguiu abri-lo.
+
+A conferência completa, hoje, exige os dois lugares: contêiner para a REGRA, Mac para o CONTRATO.
+Não há CI neste repositório para somar os dois.
+
 A Glue nunca é chamada: o cliente é falso. Teste que depende de nuvem não roda em CI.
 """
 
@@ -17,6 +36,27 @@ import pytest
 import yaml
 
 from include.llm import config, contexto
+
+
+def _gold_yml_alcancavel() -> bool:
+    """O `_gold.yml` real abre daqui?
+
+    A pergunta NÃO é "estou no contêiner?" — é "consigo abrir o arquivo?". Assim o teste volta a
+    rodar sozinho em qualquer lugar onde o repositório esteja inteiro, sem flag nem variável.
+    """
+    try:
+        return config.caminho_gold_yml().is_file()
+    except FileNotFoundError:
+        return False
+
+
+precisa_do_repo = pytest.mark.skipif(
+    not _gold_yml_alcancavel(),
+    reason=(
+        "teste de CONTRATO: precisa do _gold.yml do repositório. "
+        "O astro dev pytest copia só airflow/, e dbt/ fica fora — rode no Mac."
+    ),
+)
 
 # ---------------------------------------------------------------------------
 # Dublê da Glue: devolve o schema combinado e anota o que foi pedido
@@ -194,6 +234,7 @@ def test_caminho_do_yml_respeita_a_variavel_de_ambiente(tmp_path: Path, monkeypa
 # ---------------------------------------------------------------------------
 
 
+@precisa_do_repo
 def test_as_10_tabelas_do_nucleo_existem_no_gold_yml():
     """Erro de digitação em config.TABELAS_NUCLEO viraria tabela sem semântica, sem aviso nenhum."""
     semantica = contexto.ler_semantica()
@@ -207,6 +248,7 @@ def test_o_nucleo_nao_inclui_tabela_de_ml():
     assert [t for t in config.TABELAS_NUCLEO if t.startswith("ml_")] == []
 
 
+@precisa_do_repo
 def test_as_4_fatos_reais_tem_metricas_definidas():
     """Toda métrica real precisa de `formula` OU `passos`. Nenhuma pode ficar sem definição.
 
@@ -224,6 +266,7 @@ def test_as_4_fatos_reais_tem_metricas_definidas():
             )
 
 
+@precisa_do_repo
 def test_metrica_por_passos_entra_no_texto_como_procedimento():
     """O percentil de espera: procedimento, não expressão. O texto não pode dizer "= None"."""
     semantica = contexto.ler_semantica()
@@ -242,6 +285,7 @@ def test_metrica_sem_definicao_nenhuma_falha_alto():
         contexto._linhas_da_metrica("inventada", {"cuidado": "só aviso, sem definição"})
 
 
+@precisa_do_repo
 def test_o_take_rate_real_continua_avisando_sobre_razao_de_somas():
     """O `cuidado` mais importante do projeto. Se ele sair do YAML, o agente perde a trava."""
     metricas = contexto.ler_semantica()["fct_demanda_zona_hora"]["metricas"]
@@ -249,6 +293,7 @@ def test_o_take_rate_real_continua_avisando_sobre_razao_de_somas():
     assert "SOMAS" in metricas["take_rate"]["cuidado"]
 
 
+@precisa_do_repo
 def test_as_fatos_reais_declaram_juncao_para_as_dimensoes():
     semantica = contexto.ler_semantica()
 
@@ -317,6 +362,7 @@ def test_dimensao_nao_recebe_linha_de_particao(yml: Path):
     assert "PARTIÇÃO" not in bloco_dim
 
 
+@precisa_do_repo
 def test_as_4_fatos_reais_tem_particao_detectada():
     """CONTRATO: se o regex parar de casar, o contexto perde a dica em SILÊNCIO e a conta sobe.
 
@@ -331,12 +377,14 @@ def test_as_4_fatos_reais_tem_particao_detectada():
         assert particoes[tabela] == ["source_month"], f"{tabela}: {particoes[tabela]}"
 
 
+@precisa_do_repo
 def test_as_6_dimensoes_reais_nao_tem_particao():
     particoes = contexto.ler_particoes(config.caminho_models(), config.TABELAS_NUCLEO)
 
     assert [t for t in config.TABELAS_NUCLEO if t.startswith("dim_") and t in particoes] == []
 
 
+@precisa_do_repo
 def test_o_formato_da_particao_cobre_a_particao_real():
     """Se um fato passar a usar outra coluna de partição, o formato dela precisa ser declarado."""
     particoes = contexto.ler_particoes(config.caminho_models(), config.TABELAS_NUCLEO)
