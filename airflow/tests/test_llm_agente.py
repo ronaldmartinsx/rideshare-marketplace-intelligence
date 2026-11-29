@@ -16,6 +16,8 @@ real prova, e ela vive no scripts/fase-6/perguntar.py.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from include.llm import agente, athena, config, prompt, validador
@@ -419,19 +421,40 @@ def test_o_banco_do_ambiente_aparece_na_instrucao(espiao, ambiente: str, banco: 
     assert f"`{banco}`" in api.pedidos[0]["system"][0]["text"]
 
 
-def test_o_agente_nao_importa_airflow():
-    """ADR 0024: os dois consumidores são o Streamlit (Mac) e a DAG. Nada daqui pode exigir Airflow."""
-    from pathlib import Path
+def _modulos_do_agente() -> list[Path]:
+    """Os .py de include/llm/. A guarda vale para o pacote inteiro, não só para este módulo."""
+    return sorted(Path(agente.__file__).parent.glob("*.py"))
 
-    fonte = Path(agente.__file__).read_text(encoding="utf-8")
-    assert "import airflow" not in fonte
-    assert "from airflow" not in fonte
+
+def test_nenhum_modulo_do_agente_importa_airflow():
+    """ADR 0024: dois consumidores, o Streamlit (Mac, sem Airflow) e a DAG (contêiner).
+
+    Esta guarda é o que mantém o ADR 0024 verdadeiro. Sem ela, um `from airflow...` conveniente
+    entra num commit qualquer e só é descoberto quando o app não abre no Mac — ou quando metade
+    dos testes para de rodar.
+    """
+    for caminho in _modulos_do_agente():
+        fonte = caminho.read_text(encoding="utf-8")
+        codigo = "\n".join(l for l in fonte.splitlines() if not l.lstrip().startswith("#"))
+        assert "import airflow" not in codigo, f"{caminho.name} passou a exigir Airflow"
+        assert "from airflow" not in codigo, f"{caminho.name} passou a exigir Airflow"
+
+
+@pytest.mark.parametrize("biblioteca", ["boto3", "anthropic", "awswrangler"])
+def test_biblioteca_de_nuvem_nao_e_importada_no_topo(biblioteca: str):
+    """Import de nuvem no topo impediria importar o módulo numa máquina sem ela.
+
+    É o que permite rodar todos estes testes sem boto3 e sem o SDK da Anthropic instalados. Quando
+    a biblioteca é mesmo necessária (`athena.sessao_de_perfil`), o import vai DENTRO da função.
+    """
+    for caminho in _modulos_do_agente():
+        for numero, linha in enumerate(caminho.read_text(encoding="utf-8").splitlines(), start=1):
+            if linha.startswith((f"import {biblioteca}", f"from {biblioteca}")):
+                pytest.fail(f"{caminho.name}:{numero} importa {biblioteca} no topo do módulo")
 
 
 def test_o_contexto_nao_e_montado_dentro_do_laco():
     """Montar aqui faria I/O por pergunta e, pior, poderia variar o prefixo entre duas perguntas."""
-    from pathlib import Path
-
     fonte = Path(agente.__file__).read_text(encoding="utf-8")
     assert "contexto.montar" not in fonte
     assert "ler_particoes" not in fonte

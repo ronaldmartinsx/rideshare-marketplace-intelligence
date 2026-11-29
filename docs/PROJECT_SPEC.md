@@ -580,7 +580,7 @@ rideshare-marketplace-intelligence/
 ├── airflow/                   # projeto Astro (dags/, include/, requirements.txt)
 ├── dbt/                       # models/staging, intermediate, marts; seeds; tests; macros
 ├── airflow/include/ml/        # treino, backtest, previsão (ADR 0022: não na raiz, para a DAG importar)
-├── llm/                       # agente NL2SQL, resumo mensal, perguntas-ouro
+├── airflow/include/llm/       # agente NL2SQL, resumo mensal (ADR 0022: não na raiz; ADR 0024: sem depender do Airflow)
 ├── powerbi/                   # .pbix, TopoJSON das zonas, prints
 └── .github/workflows/         # CI
 ```
@@ -765,7 +765,7 @@ rideshare-marketplace-intelligence/
   - conjunto de avaliação (perguntas-ouro);
   - alucinação numérica e a regra "LLM não calcula".
 - **Entregas:**
-  - o agente em `llm/`;
+  - o agente em `airflow/include/llm/` (ADR 0022 e ADR 0024);
   - as perguntas-ouro com o script de avaliação;
   - a DAG `llm_monthly_summary`.
 - **✍️ Ronald escreve:** as 20 a 30 perguntas-ouro com as respostas esperadas (exige entender o negócio).
