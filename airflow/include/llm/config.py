@@ -123,3 +123,26 @@ DIALETO = "athena"
 # entrada nova, a preço cheio. Medido em 28/11/2026 com as 10 colunas da fct_od_diario:
 # 100 linhas em CSV = 4.039 tokens = $0,0162, ou 5,3x o custo de uma pergunta inteira ($0,00304).
 TETO_LIMIT = 100
+
+
+# ---------------------------------------------------------------------------
+# A chamada à API (passo 4)
+# ---------------------------------------------------------------------------
+
+# Padrão atual da casa. NÃO baixar para economizar sem decisão do Ronald: trocar de modelo muda a
+# qualidade do SQL, e o cache é por modelo — trocar joga fora todo o cache acumulado.
+MODELO = "claude-opus-5-5"
+
+# `medium` é o padrão do claude-opus-5-5. Fixado de propósito, para ficar explícito o que está em
+# uso. Trocar o nível invalida o cache dos `messages`, logo é decisão, não detalhe.
+ESFORCO = "medium"
+
+# Teto de tokens da RESPOSTA. Não é meta, é cinto de segurança: bater nele corta a saída no meio e
+# obriga a repetir a chamada. Atenção: output_tokens inclui o raciocínio do modelo, que não aparece
+# no texto. 8192 foi o usado na medição de 26/11/2026, com folga larga para o SQL.
+MAX_TOKENS = 8192
+
+# Preços por milhão de tokens, conferidos na referência oficial em 25 e 29/11/2026.
+# escrita_cache = 1,25x a entrada (validade de 5 min); seria 2x para 1 hora.
+# leitura_cache = 1/20 da entrada neste modelo, não 1/10 como na maioria.
+PRECO = {"entrada": 4.00, "escrita_cache": 5.00, "leitura_cache": 0.20, "saida": 20.00}
