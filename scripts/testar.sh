@@ -33,6 +33,7 @@ ARQUIVOS=(
     "tests/test_llm_validador.py"
     "tests/test_llm_prompt.py"
     "tests/test_llm_athena.py"
+    "tests/test_llm_agente.py"
 )
 
 # As versões são as mesmas do contêiner, de propósito: parser diferente nas duas pontas seria um

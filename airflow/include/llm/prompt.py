@@ -127,7 +127,9 @@ def pedir_correcao(pergunta: str, sql_barrado: str, motivo: str) -> list[dict]:
     ]
 
 
-def pedir_resposta(pergunta: str, sql: str, csv: str, linhas: int) -> list[dict]:
+def pedir_resposta(
+    pergunta: str, sql: str, csv: str, linhas: int, truncado: bool = False
+) -> list[dict]:
     """Mensagem da chamada 2: a pergunta, o SQL que rodou e o resultado em CSV.
 
     O CSV é entrada NOVA (não entra no prefixo cacheado), então paga preço cheio de entrada:
@@ -137,13 +139,25 @@ def pedir_resposta(pergunta: str, sql: str, csv: str, linhas: int) -> list[dict]
 
     O número de linhas vai escrito porque o CSV pode estar truncado pelo `LIMIT`, e o modelo
     precisa saber que está vendo uma amostra para não falar como se fosse o total.
+
+    `truncado` é o corte do `config.TETO_LINHAS`, que o `athena.py` aplica nas consultas AGREGADAS
+    (as que passam sem `LIMIT`, pela regra R5). O aviso vai ANTES do CSV de propósito: depois de
+    300 linhas de números, uma ressalva no fim tem muito menos força. Resposta confiante sobre dado
+    cortado é o pior defeito possível num agente de dados — pior que erro, porque não parece erro.
     """
+    aviso = (
+        f"ATENÇÃO: o resultado foi CORTADO em {linhas} linhas e existem mais linhas que não "
+        f"couberam. Responda sobre o que está no CSV e diga que é uma amostra, não o total.\n\n"
+        if truncado
+        else ""
+    )
     return [
         {
             "role": "user",
             "content": (
                 f"TAREFA 2 (redigir a resposta)\n\n"
                 f"Pergunta: {pergunta}\n\n"
+                f"{aviso}"
                 f"SQL executado:\n{sql}\n\n"
                 f"Resultado ({linhas} linha(s)), em CSV com cabeçalho:\n{csv}"
             ),
