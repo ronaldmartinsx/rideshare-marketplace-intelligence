@@ -11,7 +11,9 @@ O que estes testes guardam, e por que cada um existe:
 
 from __future__ import annotations
 
+import ast
 import hashlib
+from pathlib import Path
 
 import pytest
 
@@ -141,3 +143,47 @@ def test_pedir_resposta_avisa_quantas_linhas_para_amostra_nao_virar_total():
     """Com LIMIT, o CSV pode ser amostra. O modelo tem de saber para não falar como se fosse tudo."""
     (mensagem,) = prompt.pedir_resposta(PERGUNTA, "SELECT 1", "a\n1", linhas=100)
     assert "100 linha(s)" in mensagem["content"]
+
+
+# ---------------------------------------------------------------------------
+# Guarda estática: nada que mude sozinho pode entrar no prefixo
+# ---------------------------------------------------------------------------
+# POR QUE ESTA GUARDA EXISTE (achado em 29/11/2026, respondendo a uma pergunta do Ronald)
+# O teste de determinismo acima roda sistema() cinco vezes e compara o sha256. Isso pega
+# `datetime.now()`, que muda a cada microssegundo — mas NÃO pega `date.today()`, porque as cinco
+# execuções acontecem no mesmo dia. E `date.today()` no prefixo é um problema real: não pelo custo
+# (o cache acerta dentro da rodada, já que a data só muda à meia-noite), mas porque a medição das
+# perguntas-ouro deixa de ser reproduzível — o prompt de hoje não é o de amanhã. É a mesma aula do
+# `ORDEM` do backtest da Fase 5: o que entra na medição não pode mudar sozinho.
+#
+# Se um dia o agente precisar saber a data, ela vai na MENSAGEM do usuário, depois do breakpoint.
+_FONTES_DE_VARIACAO = ("datetime", "date.today", "time.time", "uuid", "random", "os.environ")
+
+
+def test_o_prompt_nao_consulta_relogio_nem_sorteio():
+    """Guarda estática do prefixo, que o teste de determinismo não consegue dar."""
+    fonte = Path(prompt.__file__).read_text(encoding="utf-8")
+    # Comentários e docstrings explicam o problema citando os nomes; a guarda olha só o código.
+    codigo = "\n".join(
+        linha for linha in fonte.splitlines() if not linha.lstrip().startswith("#")
+    )
+    arvore = ast.parse(codigo)
+    usados = {
+        no.id for no in ast.walk(arvore) if isinstance(no, ast.Name)
+    } | {
+        no.attr for no in ast.walk(arvore) if isinstance(no, ast.Attribute)
+    } | {
+        alias.name.split(".")[0]
+        for no in ast.walk(arvore)
+        if isinstance(no, (ast.Import, ast.ImportFrom))
+        for alias in (no.names or [])
+    }
+    proibidos = {
+        fonte_proibida
+        for fonte_proibida in _FONTES_DE_VARIACAO
+        if fonte_proibida.split(".")[0] in usados
+    }
+    assert not proibidos, (
+        f"o prompt passou a usar {sorted(proibidos)}. Nada que mude sozinho pode entrar no "
+        "prefixo: quebra o cache e, pior, torna a medição das perguntas-ouro irreproduzível"
+    )
