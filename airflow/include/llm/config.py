@@ -146,3 +146,27 @@ MAX_TOKENS = 8192
 # escrita_cache = 1,25x a entrada (validade de 5 min); seria 2x para 1 hora.
 # leitura_cache = 1/20 da entrada neste modelo, não 1/10 como na maioria.
 PRECO = {"entrada": 4.00, "escrita_cache": 5.00, "leitura_cache": 0.20, "saida": 20.00}
+
+
+# ---------------------------------------------------------------------------
+# A execução no Athena (passo 4)
+# ---------------------------------------------------------------------------
+
+# Perfil do ~/.aws/config que o agente usa no Mac. NÃO é o rideshare-admin: rodar o agente como
+# admin passaria por cima da camada 1 do guardrail, e aí o teste do guardrail estaria testando
+# nada. Se este perfil não existir, o boto3 falha alto — que é o comportamento desejado.
+PERFIL_AWS = "rideshare-agente"
+
+# Teto de linhas trazidas do Athena para dentro do prompt da chamada 2.
+#
+# POR QUE EXISTE, se a regra R5 do validador já cobra LIMIT: a R5 só cobra LIMIT em consulta de
+# DETALHE. Consulta COM agregação passa sem LIMIT nenhum, e `group by zona_id, hora` devolve
+# milhares de linhas — todas entrando no prompt como entrada nova, a preço cheio de $4,00/milhão.
+#
+# POR QUE 300: é a maior dimensão do modelo (a dim_zona tem 263 zonas), então "métrica por zona"
+# cabe inteira. Acima disso o resultado deixou de ser resposta e virou extrato: ninguém lê 300
+# números em duas frases, e um resultado desse tamanho é sinal de que a pergunta saiu errada.
+# Escala do custo, a partir da medição de 28/11/2026 (100 linhas × 10 colunas = 4.039 tokens):
+# 300 linhas × 10 colunas ≈ 12 mil tokens ≈ $0,048. Resultado agregado costuma ter 2 a 4 colunas,
+# então o caso realista fica perto de $0,01.
+TETO_LINHAS = 300
