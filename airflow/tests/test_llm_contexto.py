@@ -24,8 +24,10 @@ A terceira linha é a que importa: em produção o arquivo ESTÁ lá, no caminho
 procura. Quem não o tem é só o contêiner de teste, que é descartável. Pular é honesto; falhar seria
 mentira, porque o teste não olhou o arquivo — ele não conseguiu abri-lo.
 
-A conferência completa, hoje, exige os dois lugares: contêiner para a REGRA, Mac para o CONTRATO.
-Não há CI neste repositório para somar os dois.
+A conferência completa exige os dois lugares: contêiner para a REGRA, Mac para o CONTRATO. Não há
+CI neste repositório para somar os dois, então quem soma é o `scripts/testar.sh`: ele roda as duas
+pontas e REPROVA se algum teste ficou sem resposta nas duas. Rode ele, não o pytest à mão — porque
+`18 passed, 8 skipped` parece verde, e não é a conferência completa.
 
 A Glue nunca é chamada: o cliente é falso. Teste que depende de nuvem não roda em CI.
 """
