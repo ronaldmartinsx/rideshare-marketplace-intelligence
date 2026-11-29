@@ -115,10 +115,12 @@ def sessao(perfil: str):
             "Crie-o apontando para o permission set RideshareAgenteGold e abra a sessão:\n"
             f"  aws sso login --profile {perfil}"
         )
-    except Exception as erro:  # credencial expirada é o caso comum aqui
+    except Exception as erro:  # token do SSO expirado é o caso comum aqui
         sys.exit(
             f"Não consegui usar o perfil {perfil!r}: {type(erro).__name__}: {erro}\n"
-            f"Se a sessão expirou (ela dura 1 hora): aws sso login --profile {perfil}"
+            f"Se o token do SSO expirou (TokenRetrievalError): aws sso login --profile {perfil}\n"
+            "Isso NÃO é a sessão de 1 hora do papel: essa o CLI renova sozinho enquanto o token\n"
+            "do SSO estiver válido. Quem obriga a abrir o navegador de novo é o token."
         )
 
 
@@ -135,7 +137,19 @@ def qual_identidade(sessao) -> str:
         return "(não consegui verificar)"
 
 
-def confirmar(perguntas: tuple[str, ...], perfil: str, ambiente: str, identidade: str) -> None:
+def confirmar(
+    perguntas: tuple[str, ...],
+    perfil: str,
+    ambiente: str,
+    identidade: str,
+    tamanho_do_prefixo: int,
+) -> None:
+    """A última parada antes de gastar.
+
+    Vem DEPOIS da montagem do contexto de propósito: montar é trabalho de graça (Glue + leitura de
+    arquivo), e falha de graça não deve acontecer depois de alguém já ter digitado SIM. De quebra,
+    o tamanho do prefixo aparece aqui — é o número que manda no custo de toda pergunta.
+    """
     teto = len(perguntas) * TETO_POR_PERGUNTA
     print("=" * 78)
     print("ESTE SCRIPT GASTA DINHEIRO DE VERDADE.")
@@ -143,6 +157,7 @@ def confirmar(perguntas: tuple[str, ...], perfil: str, ambiente: str, identidade
     print(f"  modelo:      {config.MODELO} (esforço {config.ESFORCO})")
     print(f"  perfil AWS:  {perfil}   ->  papel: {identidade}")
     print(f"  banco:       {config.BANCO[ambiente]}   workgroup: {config.WORKGROUP}")
+    print(f"  prefixo:     {tamanho_do_prefixo} caracteres (o que vai cacheado em toda chamada)")
     print(f"  teto do gasto: ${teto:.2f}  (até 3 chamadas por pergunta, mais a varredura do Athena)")
     print("=" * 78)
     if input('Digite "SIM" para continuar: ').strip() != "SIM":
@@ -189,15 +204,16 @@ def main() -> int:
     sessao_aws = sessao(args.perfil)
     identidade = qual_identidade(sessao_aws)
 
-    if not args.sim:
-        confirmar(perguntas, args.perfil, args.ambiente, identidade)
-
     # Montado UMA vez, fora do laço: é o prefixo cacheado, e remontá-lo por pergunta é exatamente
-    # o jeito de fazer o cache errar em toda chamada.
-    print("\nMontando o dicionário de dados (Glue + _gold.yml)...")
+    # o jeito de fazer o cache errar em toda chamada. Tudo aqui é de graça (Glue + leitura de
+    # arquivo), e vem ANTES da confirmação para que uma falha de graça não custe um SIM.
+    print("Montando o dicionário de dados (Glue + _gold.yml)...")
     contexto_texto = contexto.montar(sessao_aws.client("glue"), args.ambiente)
     particoes = contexto.ler_particoes(config.caminho_models(), config.TABELAS_NUCLEO)
-    print(f"  {len(contexto_texto)} caracteres, {len(particoes)} tabelas.")
+    print(f"  {len(contexto_texto)} caracteres, {len(particoes)} tabelas.\n")
+
+    if not args.sim:
+        confirmar(perguntas, args.perfil, args.ambiente, identidade, len(contexto_texto))
 
     import anthropic
 

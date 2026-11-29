@@ -211,3 +211,29 @@ def test_motivo_diz_a_coluna_que_falta() -> None:
     assert not veredito.ok
     assert "source_month" in veredito.motivo
     assert "fct_od_mensal" in veredito.motivo
+
+
+def test_a_forma_do_dict_de_producao_da_os_mesmos_52_vereditos() -> None:
+    """O `PARTICOES` acima tem 10 chaves; o `ler_particoes` de produção devolve 4.
+
+    POR QUE ESTE TESTE EXISTE (descoberto em 29/11/2026, rodando o perguntar.py de graça)
+    O fixture deste arquivo é escrito à mão com as 10 tabelas, as 6 dimensões com lista vazia. Mas
+    o `contexto.ler_particoes` lê o `partitioned_by` dos models e, por desenho, **não inclui** a
+    tabela que não tem partição: em produção o dicionário chega com 4 chaves, só os fatos.
+
+    As duas formas têm de valer o mesmo — "dimensão com lista vazia" e "dimensão ausente do
+    dicionário" significam a mesma coisa: não há partição para exigir. Se um dia alguém usar as
+    chaves do dicionário como lista de tabelas permitidas (que é trabalho da R3, pelo
+    `config.TABELAS_NUCLEO`), as 6 dimensões passariam a ser barradas EM PRODUÇÃO e os 52 testes
+    continuariam verdes. Este teste é o que impede isso.
+    """
+    so_fatos = {tabela: colunas for tabela, colunas in PARTICOES.items() if colunas}
+    assert len(so_fatos) == 4, "sanidade: a forma de produção tem só os 4 fatos"
+
+    for linha, sql, _passa, _regra in CASOS:
+        com_dez = validador.validar(sql, PARTICOES)
+        com_quatro = validador.validar(sql, so_fatos)
+        assert (com_dez.ok, com_dez.regra) == (com_quatro.ok, com_quatro.regra), (
+            f"linha {linha}: o veredito mudou com a forma de produção do dicionário — "
+            f"10 chaves deu {com_dez.regra or 'passa'}, 4 chaves deu {com_quatro.regra or 'passa'}"
+        )
