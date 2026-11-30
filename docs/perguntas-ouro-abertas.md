@@ -1,9 +1,13 @@
-# Perguntas-ouro do agente NL2SQL (Fase 6)
+# Perguntas-ouro ABERTAS do agente NL2SQL (Fase 6)
+
+São **30 perguntas-ouro** no total. Este arquivo tem as **20 abertas**; as outras **10 lacradas**
+ficam em `docs/perguntas-ouro-lacradas.md`, fora do Git. Não são dois tipos de pergunta — é a
+mesma família, guardada em dois lugares, pelo motivo da Seção 2.
 
 A régua do agente. Enquanto este arquivo não existir preenchido, o agente é uma demonstração: ele
 responde, e ninguém sabe se responde certo.
 
-- **Status:** molde escrito em 30/11/2026. As 20 perguntas são ✍️ do Ronald, em 4 blocos de 5.
+- **Status:** estrutura escrita em 30/11/2026. As 20 perguntas são ✍️ do Ronald, em 4 blocos de 5.
 - **Decidido em 30/11/2026:** as 10 lacradas ficam fora do Git (ver Seção 2) e o Claude nunca as lê.
 - **Relacionado:** spec 12 (Fase 6, "✍️ Ronald escreve"), spec 1 "a", `docs/validacao/fase-6.md`
 
@@ -29,16 +33,18 @@ texto com texto.
 
 | | quantas | onde mora | o Claude vê? |
 |---|---|---|---|
-| **de molde** | 20 | aqui, commitadas | **sim** — é com elas que a instrução é ajustada |
-| **lacradas** | 10 | `docs/perguntas-lacradas.md`, fora do Git | **nunca**, até a medição terminar |
+| **abertas** | 20 | aqui, commitadas | **sim** — é com elas que a instrução é ajustada |
+| **lacradas** | 10 | `docs/perguntas-ouro-lacradas.md`, fora do Git | **nunca**, até a medição terminar |
 
-**O número que vai no README é o das 10 lacradas.** O das 20 de molde serve para melhorar o agente;
+**O número que vai no README é o das 10 lacradas.** O das 20 abertas serve para melhorar o agente;
 publicá-lo seria publicar a nota de uma prova cujo gabarito foi estudado.
 
 Por que isso é regra e não exagero, em duas linhas do próprio projeto: em 29/11/2026 duas perguntas
 reais fizeram eu mexer na instrução **duas vezes** no mesmo dia (unidade no SQL e formato do número).
 Se aquelas duas fossem lacradas, os 22,36% e o $0,00593 estariam contaminados — não por má-fé, por
-mecanismo. **A régua virou molde** é a frase da aula 3.
+mecanismo. **A régua virou molde** é a frase da aula 3 — e é justamente por essa frase que o
+conjunto de 20 deixou de ser chamado "de molde" em 30/11/2026: virar molde é o que não pode
+acontecer com as 10, e usar a mesma palavra para as duas coisas confundia.
 
 ### Emenda de 30/11/2026: as lacradas são publicadas DEPOIS
 
@@ -47,7 +53,7 @@ prova. Então o ciclo é:
 
 ```
 1. Ronald escreve as 10 fora do Git      ->  Claude nunca vê
-2. as 20 de molde ajustam a instrução    ->  Claude ajusta à vontade
+2. as 20 ABERTAS ajustam a instrução     ->  Claude ajusta à vontade
 3. instrução CONGELADA (commit marcado)  ->  ninguém mexe mais no prompt
 4. avaliação roda nas 10 lacradas        ->  o número do README sai aqui
 5. as 10 entram no repositório           ->  qualquer pessoa confere
@@ -198,7 +204,7 @@ de dados, e é a família que um conjunto-ouro mal feito esquece.
 
 ## 10. Depois dos 4 blocos
 
-1. As 10 lacradas, em `docs/perguntas-lacradas.md` — mesma cobertura, mesmas famílias, perguntas
+1. As 10 lacradas, em `docs/perguntas-ouro-lacradas.md` — mesma cobertura, mesmas famílias, perguntas
    diferentes. Sugestão de divisão: 3 M · 1 G · 2 N · 1 F · 1 J · 2 H.
 2. O script de avaliação (Claude), que roda o agente nas 20, compara número e desfecho, e reporta
    **acurácia por família** — média geral esconde que ele vai bem no fácil e mal no `NAO_RESPONDIVEL`.

@@ -83,8 +83,8 @@ data/
 # Claude deixa de ser régua e vira molde — qualquer ajuste de prompt passa a ser
 # ajuste CONTRA a prova, e o número do README vira autoelogio.
 # Elas são publicadas DEPOIS da medição, com a instrução congelada (ver
-# docs/perguntas-ouro.md, Seção 2). Quando isso acontecer, apagar esta entrada.
-docs/perguntas-lacradas.md
+# docs/perguntas-ouro-abertas.md, Seção 2). Quando isso acontecer, apagar esta entrada.
+docs/perguntas-ouro-lacradas.md
 
 # =============================================================
 # Sistema operacional
