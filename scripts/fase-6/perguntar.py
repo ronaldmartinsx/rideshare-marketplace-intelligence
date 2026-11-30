@@ -26,15 +26,14 @@ ANTES DE RODAR (as duas pendências de 29/11/2026)
       Sem isso o script para e explica. Rodar como `rideshare-admin` FUNCIONA e é pior que não
       rodar: a camada 1 do guardrail não estaria sendo testada, e o resultado diria "passou" sobre
       uma trava desligada.
-  P2. chave da API no ambiente, sem deixar rastro no histórico do shell:
-        export ANTHROPIC_API_KEY=$(grep '^ANTHROPIC_API_KEY=' airflow/.env | cut -d= -f2-)
+  P2. nada a fazer: o script lê a chave do `airflow/.env` sozinho quando ela não está no ambiente.
+      Uma variável já exportada tem precedência, para dar para usar outra chave quando quiser.
 
 USO (o `python3` do sistema não serve: faltam sqlglot, boto3 e anthropic)
 As versões são as MESMAS do contêiner, de propósito — um parser diferente aqui seria um validador
 que aprova no Mac e barra em produção. É o mesmo ambiente efêmero que o scripts/testar.sh usa:
 
     cd /Users/ronald/Downloads/rideshare-marketplace-intelligence
-    export ANTHROPIC_API_KEY=$(grep '^ANTHROPIC_API_KEY=' airflow/.env | cut -d= -f2-)
 
     uv run --no-project \\
         --with "sqlglot==30.23.0" --with "PyYAML==6.0.3" \\
@@ -55,7 +54,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "airflow"))
 
-from include.llm import agente, config, contexto  # noqa: E402
+from include.llm import agente, config, contexto, prompt  # noqa: E402
 
 # A primeira é a MESMA pergunta da medição de 26/11/2026, de propósito: é o único jeito de comparar
 # o custo de hoje com o de antes do guardrail. A segunda é diferente para provar o cache — se o
@@ -84,14 +83,48 @@ def argumentos() -> argparse.Namespace:
     return analisador.parse_args()
 
 
+CAMINHO_DO_ENV = Path(__file__).resolve().parents[2] / "airflow" / ".env"
+
+
+def chave_do_env(caminho: Path = CAMINHO_DO_ENV) -> str | None:
+    """A ANTHROPIC_API_KEY do airflow/.env, se o arquivo existir e tiver a linha.
+
+    POR QUE ISTO EXISTE (29/11/2026)
+    O `airflow/.env` não é lido pelo shell: quem lê é o Astro, ao subir os contêineres. Então rodar
+    este script exigia um `export` que copiava a chave do arquivo para o ambiente — um comando a
+    mais, na mão, mexendo em segredo. Foi um comando desse tipo que vazou a chave no chat em
+    25/11/2026. Menos oportunidade de manusear a chave é menos oportunidade de vazá-la.
+
+    A precedência é a do ambiente: variável já definida MANDA, e o arquivo é só o plano B. Quem
+    quer usar outra chave (ou uma conta diferente) faz `export` e este arquivo não interfere.
+
+    Não devolve a chave para o terminal, não a imprime e não a escreve em lugar nenhum: ela só vai
+    para `os.environ` deste processo, que morre quando o script termina.
+    """
+    if not caminho.is_file():
+        return None
+    for linha in caminho.read_text(encoding="utf-8").splitlines():
+        if linha.startswith("ANTHROPIC_API_KEY="):
+            # split em "=" com maxsplit=1: a chave pode conter "=" e não pode ser cortada ao meio.
+            valor = linha.split("=", 1)[1].strip().strip("'\"")
+            return valor or None
+    return None
+
+
 def conferir_o_ambiente(perfil: str) -> None:
     """Para ANTES de gastar, com instrução no lugar de rastro de pilha."""
     if not os.environ.get("ANTHROPIC_API_KEY"):
-        sys.exit(
-            "Falta a ANTHROPIC_API_KEY no ambiente (pendência P2). No terminal:\n"
-            "  export ANTHROPIC_API_KEY=$(grep '^ANTHROPIC_API_KEY=' airflow/.env | cut -d= -f2-)\n"
-            "Não digite a chave na linha de comando: ela ficaria no histórico do shell."
-        )
+        do_arquivo = chave_do_env()
+        if do_arquivo:
+            os.environ["ANTHROPIC_API_KEY"] = do_arquivo
+            print(f"Chave da API lida de {CAMINHO_DO_ENV.name} (o ambiente não tinha).")
+        else:
+            sys.exit(
+                "Falta a ANTHROPIC_API_KEY, e não achei a linha no airflow/.env.\n"
+                f"Procurei em: {CAMINHO_DO_ENV}\n"
+                "Se a chave estiver em outro lugar, exporte-a lendo do arquivo — nunca digitada,\n"
+                "porque digitada ela fica no histórico do shell."
+            )
 
     if perfil != config.PERFIL_AWS:
         print(
@@ -212,8 +245,12 @@ def main() -> int:
     particoes = contexto.ler_particoes(config.caminho_models(), config.TABELAS_NUCLEO)
     print(f"  {len(contexto_texto)} caracteres, {len(particoes)} tabelas.\n")
 
+    # O prefixo cacheado é o bloco `system` INTEIRO: instrução + contexto. Medir só o contexto
+    # mostraria um número menor que o que de fato é pago em toda chamada.
+    prefixo = prompt.sistema(contexto_texto, args.ambiente)[0]["text"]
+
     if not args.sim:
-        confirmar(perguntas, args.perfil, args.ambiente, identidade, len(contexto_texto))
+        confirmar(perguntas, args.perfil, args.ambiente, identidade, len(prefixo))
 
     import anthropic
 

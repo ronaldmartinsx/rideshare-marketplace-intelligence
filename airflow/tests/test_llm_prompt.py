@@ -90,6 +90,37 @@ def test_a_instrucao_cobre_cada_regra_do_validador(regra: str):
     assert regra in prompt.instrucao()
 
 
+def test_a_tarefa_1_manda_converter_unidade_na_consulta():
+    """Decidido em 29/11/2026, depois da 1a medição real: `0.2236326527629818` na resposta.
+
+    A regra 1 da TAREFA 2 proíbe o modelo de converter para 22,36% — isso é multiplicar e
+    arredondar, ou seja, calcular. Então a conversão tem de acontecer onde calcular é permitido e
+    auditável: dentro do SQL que o validador leu e aprovou.
+    """
+    texto = prompt.instrucao()
+    assert "round(" in texto
+    assert "* 100, 2" in texto
+    assert "_pct" in texto, "o nome da coluna tem de dizer a unidade"
+
+
+def test_a_tarefa_2_define_a_fronteira_entre_formatar_e_calcular():
+    """A fronteira que o Ronald aprovou: os DÍGITOS são os mesmos ou não são.
+
+    Sem um critério verificável, "formate o número" virava licença para o modelo escrever
+    "20,5 milhões" — que é arredondar, ou seja, inventar um número que não está no CSV.
+    """
+    texto = prompt.instrucao()
+    assert "PODE" in texto and "NÃO PODE" in texto
+    assert "20.491.199" in texto, "o exemplo do que pode: só separador de milhar"
+    assert "20,5 milhões" in texto, "o contraexemplo: dígito que desaparece"
+
+
+def test_a_tarefa_2_proibe_markdown():
+    """A resposta é lida em terminal e em app, não em renderizador de markdown."""
+    texto = prompt.instrucao()
+    assert "sem markdown" in texto.lower()
+
+
 def test_a_instrucao_proibe_calcular_na_tarefa_2():
     """O coração do "LLM não calcula": o número vem do Athena, o modelo só redige em volta."""
     texto = prompt.instrucao()

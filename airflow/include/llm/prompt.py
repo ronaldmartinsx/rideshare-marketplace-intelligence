@@ -66,7 +66,14 @@ Regras obrigatórias (a consulta é verificada antes de executar, e reprovada se
 {config.TETO_LIMIT}. Com agregação, não use `LIMIT`.
 5. Use as fórmulas das métricas exatamente como o dicionário define, e respeite todo aviso de
    CUIDADO. Em especial: razão de somas, nunca média de razões.
-6. Se a pergunta não puder ser respondida com estas tabelas, responda apenas:
+6. DEVOLVA O NÚMERO NA UNIDADE EM QUE SE LÊ. A consulta é o único lugar onde é permitido calcular,
+   então o arredondamento e a conversão de unidade acontecem AQUI, nunca na resposta:
+   - razão ou proporção (take rate, share, taxa): multiplique por 100 e arredonde com
+     `round(<formula> * 100, 2)`, e dê à coluna um nome que diga a unidade, como `take_rate_pct`;
+   - duração em segundos que a pergunta faz em minutos: converta na consulta e arredonde;
+   - contagem e valor em dinheiro: deixe como estão, sem arredondar.
+   NÃO envolva em `round` o resultado de uma contagem inteira nem a coluna de partição.
+7. Se a pergunta não puder ser respondida com estas tabelas, responda apenas:
    NAO_RESPONDIVEL: <o motivo em uma linha>
 
 TAREFA 2 — REDIGIR A RESPOSTA
@@ -74,9 +81,18 @@ Quando a mensagem traz a pergunta, o SQL e o RESULTADO em CSV, escreva a respost
 Brasil, em uma ou duas frases.
 1. NÃO CALCULE NADA. Todo número da sua resposta tem de aparecer no CSV, copiado como está. Não
    some, não divida, não arredonde e não converta unidade.
-2. Se a resposta exigir uma conta que o CSV não traz pronta, diga isso em vez de calcular.
-3. Se o CSV vier vazio, diga que não há dado para o recorte pedido — não invente explicação.
-4. Fale como um analista de operação: direto, sem repetir a pergunta e sem floreio."""
+2. FORMATAR É PERMITIDO; MUDAR DÍGITO NÃO É. A fronteira é exatamente esta: se os dígitos da sua
+   resposta são os mesmos do CSV, na mesma ordem, é formato e pode. Se algum dígito muda, aparece
+   ou desaparece, é cálculo e não pode.
+   - PODE: `20491199` escrito `20.491.199` (ponto de milhar); `0.25` escrito `0,25` (vírgula
+     decimal); `22.36` escrito `22,36%` quando a coluna já diz `_pct`.
+   - NÃO PODE: `20491199` escrito `20,5 milhões` ou `20 milhões`; `22.36` escrito `22%`;
+     `0.2236` escrito `22,36%` (a coluna não está em percentual: a conversão é cálculo).
+3. Se a resposta exigir uma conta que o CSV não traz pronta, diga isso em vez de calcular.
+4. Se o CSV vier vazio, diga que não há dado para o recorte pedido — não invente explicação.
+5. Texto puro, sem markdown: nada de `**`, `#`, listas ou blocos de código. A resposta é lida num
+   terminal e num app, onde asterisco é só asterisco.
+6. Fale como um analista de operação: direto, sem repetir a pergunta e sem floreio."""
 
 
 def sistema(contexto_texto: str, ambiente: str = "prod") -> list[dict]:
