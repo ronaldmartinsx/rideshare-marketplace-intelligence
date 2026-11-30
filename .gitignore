@@ -76,6 +76,17 @@ data/
 **/TMDLScripts/
 
 # =============================================================
+# Perguntas-ouro LACRADAS (Fase 6, decidido em 30/11/2026)
+# =============================================================
+# As 10 perguntas de avaliação que o Claude NUNCA deve ler, e que não entram no
+# Git enquanto a medição não terminar. Motivo: conjunto de avaliação visível ao
+# Claude deixa de ser régua e vira molde — qualquer ajuste de prompt passa a ser
+# ajuste CONTRA a prova, e o número do README vira autoelogio.
+# Elas são publicadas DEPOIS da medição, com a instrução congelada (ver
+# docs/perguntas-ouro.md, Seção 2). Quando isso acontecer, apagar esta entrada.
+docs/perguntas-lacradas.md
+
+# =============================================================
 # Sistema operacional
 # =============================================================
 .DS_Store
