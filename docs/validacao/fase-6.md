@@ -92,15 +92,37 @@ SELECT (SUM(tarifa_base_total) - SUM(repasse_motorista_total)) / SUM(tarifa_base
 FROM gold.fct_demanda_zona_hora WHERE source_month = '2026-09'
 ```
 
-**Escopo honesto desta prova:** as duas pontas concordam até a precisão exibida (4 dígitos
-significativos). O relatório mostra 22,36% arredondado e o agente devolveu o float completo; não
-foi comparado dígito a dígito além disso.
+### 2.1 Segunda rodada (29/11, à tarde): o agente passou a devolver no formato do relatório
+
+Depois da regra 6 da TAREFA 1 (conversão de unidade dentro do SQL), o modelo reescreveu a consulta
+sozinho e a resposta saiu pronta para leitura:
+
+```sql
+SELECT ROUND((SUM(tarifa_base_total) - SUM(repasse_motorista_total)) / SUM(tarifa_base_total) * 100, 2)
+       AS take_rate_pct
+FROM gold.fct_demanda_zona_hora WHERE source_month = '2026-09'
+```
+
+> "O take rate de setembro de 2026 foi de 22,36%, calculado como razão das somas sobre as corridas
+> com tarifa válida."
+
+E a segunda pergunta: **"Em agosto de 2026 foram 20.491.199 corridas válidas."** — separador de
+milhar, sem markdown, dígitos idênticos ao CSV. A fronteira "formatar × calcular" funcionou na
+prática, não só no teste.
+
+**O arredondamento mudou de lugar, e isso é o ponto:** ele acontece no Athena, dentro de um SQL que
+a camada 3 leu e aprovou — auditável e repetível. A regra "LLM não calcula" continua inteira: o
+modelo copiou `22.36` e só trocou o ponto pela vírgula.
+
+**Escopo honesto desta prova:** as duas pontas concordam em `22,36%`, que é a precisão em que as duas
+exibem. O float completo (`0.2236326527629818`, da primeira rodada) não foi comparado dígito a dígito
+com o interno da medida DAX.
 
 E o que isso prova, exatamente: que a fonte única de métricas **é** única na prática, não só no
 desenho. Um LLM escrevendo SQL do zero chegou ao mesmo número que uma medida DAX escrita por uma
 pessoa meses antes, porque as duas leem a mesma definição.
 
-### 2.1 As frases da resposta também vieram do dicionário
+### 2.2 As frases da resposta também vieram do dicionário
 
 Checado contra o `_gold.yml` em 29/11/2026, porque "parece invenção" não é o mesmo que "é invenção":
 
@@ -113,55 +135,69 @@ Nenhuma alucinação nas duas primeiras perguntas reais.
 
 ---
 
-## 3. O custo por pergunta, medido (29/11/2026)
+## 3. O custo por pergunta, medido duas vezes (29/11/2026)
 
-Modelo `claude-opus-5-5`, esforço `medium`, prefixo de 15.216 caracteres (~6.630 tokens na medição;
-~7.280 depois das duas regras novas de 29/11).
+Modelo `claude-opus-5-5`, esforço `medium`. Duas medições no mesmo dia, antes e depois das duas
+regras novas da instrução (unidade no SQL + fronteira formatar/calcular). A segunda existe porque a
+primeira achou dois defeitos de apresentação; o que ela mostrou de custo não era o objetivo.
 
-| | pergunta 1 (cache frio) | pergunta 2 (cache morno) |
+### 3.1 As duas medições
+
+| | A: antes das regras | B: depois das regras |
 |---|---|---|
-| chamadas à API | 2 | 2 |
-| entrada não cacheada | 229 | 196 |
-| escrita de cache | 6.630 | 0 |
-| **leitura de cache** | 6.630 | **13.260** |
-| saída (inclui raciocínio) | 181 | 442 |
-| **custo** | **$0,03901** | **$0,01228** |
+| prefixo (tokens) | 6.630 | **7.264** (+634) |
+| instrução (caracteres) | 2.152 | 3.497 |
+| **pergunta 1** (cache frio) | $0,03901 | **$0,04162** |
+| **pergunta 2** (cache morno) | $0,01228 | **$0,00593** |
+| saída da pergunta 2 (tokens) | 442 | **112** |
+| custo médio das duas | $0,02564 | **$0,02377** |
 
-**Custo por pergunta: $0,02564.** A estimativa anterior era ~$0,008 — errada por 3,2×.
+**O número da fase é o da pergunta 2 da medição B: $0,00593.** É o caso que se repete — perguntas
+seguidas, cache morno. A pergunta 1 paga a escrita do cache uma única vez por rodada.
 
-### 3.1 Onde o dinheiro vai, no estado estável
+### 3.2 A lição contraintuitiva, confirmada pela SEGUNDA vez
 
-Abrindo a pergunta 2, que é o caso que se repete:
+O prefixo cresceu 634 tokens e a pergunta morna ficou **2,07× mais barata**. A causa está numa linha:
+a **saída caiu de 442 para 112 tokens**.
 
-| ponta | tokens | custo | fatia |
-|---|---|---|---|
-| **saída** | 442 | $0,00884 | **72%** |
-| leitura de cache | 13.260 | $0,00265 | 22% |
-| entrada nova (o CSV) | 196 | $0,00078 | 6% |
+| ponta | medição A | medição B |
+|---|---|---|
+| **saída** | $0,00884 (**72%**) | $0,00224 (**38%**) |
+| leitura de cache | $0,00265 (22%) | $0,00291 (49%) |
+| entrada nova (o CSV) | $0,00078 (6%) | $0,00078 (13%) |
 
-O erro da estimativa não foi no cache — o cache funcionou como projetado, e a pergunta 2 custou
-**3,2× menos** que a 1. O erro foi em **qual ponta domina**: a saída custa $20/M, ou seja **100× o
-preço da leitura de cache por token**. São 442 tokens de saída onde a resposta visível tem ~40; o
-resto é raciocínio, numa tarefa cuja instrução diz "NÃO CALCULE NADA".
+Por que a saída despencou: as regras novas dizem ao modelo **exatamente** como formatar o número e
+em que unidade devolvê-lo. Sem elas, ele deliberava — e deliberação é `output_tokens`, a $20/M.
+Instrução mais longa, no prefixo cacheado a $0,20/M, **comprou** o silêncio dele.
 
-### 3.2 Por que não baixar o esforço na chamada 2 (resolvido por aritmética, sem medir)
+Esta é a mesma lição medida em 26/11/2026 (prefixo +426 tokens, saída −272 tokens, 2,8× mais barato).
+Duas medições independentes, mesma direção: **a escrita custa 100× a leitura cacheada, então dar a
+resposta de antemão é o investimento mais rentável do prompt.**
+
+Registro honesto: ao commitar as regras eu previ "+$0,0003 por pergunta". O medido foi
+**−$0,0064 por pergunta**. Eu contei o crescimento do prefixo e não contei o encolhimento da saída —
+tendo a medição de 26/11 anotada, que ensina exatamente isso. Lição com duas camadas: não estimar o
+que dá para medir, e **medição guardada que não é aplicada não vale nada.**
+
+### 3.3 Por que não baixar o esforço na chamada 2 (resolvido por aritmética, sem medir)
 
 O único jeito de cortar a saída é reduzir o `effort`, que é parâmetro por chamada. Esforço diferente
-muda a chave do cache: a chamada 2 passaria a pagar escrita (6.630 × $5/M = **$0,0332**) em vez de
-leitura (**$0,00133**), para economizar ~$0,006 de saída. Fica **5× pior**. Decidido: esforço
-idêntico nas duas chamadas.
+muda a chave do cache: a chamada 2 passaria a pagar escrita (7.264 × $5/M = **$0,0363**) em vez de
+leitura (**$0,00145**), para economizar no máximo ~$0,002 de saída. Fica **25× pior**. Decidido:
+esforço idêntico nas duas chamadas, e há teste garantindo.
 
-### 3.3 O cache, confirmado
+### 3.4 Orçamento das perguntas-ouro, revisado
 
-`cache_read_input_tokens = 13.260` na pergunta 2 — as duas chamadas leram o prefixo que a pergunta 1
+30 perguntas seguidas com cache morno: **~$0,21** (era ~$0,40 com a medição A). Crédito disponível:
+$10, com recarga automática desligada de propósito (saldo baixo = HTTP 400 e falha alta, em vez de
+gasto silencioso).
+
+### 3.5 O cache, confirmado
+
+`cache_read_input_tokens = 14.528` na pergunta 2 (medição B) — as duas chamadas leram o prefixo que a pergunta 1
 escreveu. É a prova de que o bloco `system` sai idêntico byte a byte entre as chamadas e entre as
 perguntas. O `perguntar.py` falha com código 1 se isso deixar de acontecer, porque **cache que não
 acerta não dá erro: só fatura 25× mais alto.**
-
-### 3.4 Orçamento das perguntas-ouro
-
-30 perguntas seguidas, com cache morno: ~**$0,40**. Crédito disponível: $10, com recarga automática
-desligada de propósito (saldo baixo = HTTP 400 e falha alta, em vez de gasto silencioso).
 
 ---
 
@@ -169,8 +205,8 @@ desligada de propósito (saldo baixo = HTTP 400 e falha alta, em vez de gasto si
 
 | defeito | onde apareceu | conserto |
 |---|---|---|
-| `0.2236326527629818` na resposta | 1ª medição real | a conversão de unidade passou para o SQL (`round(x * 100, 2)`), que é o único lugar onde calcular é permitido e auditável. A regra anti-alucinação **proíbe** o modelo de converter |
-| markdown (`**20491199**`) na resposta | 1ª medição real | proibido na TAREFA 2: a resposta é lida em terminal e em app |
+| `0.2236326527629818` na resposta | 1ª medição real | a conversão de unidade passou para o SQL (`round(x * 100, 2)`), o único lugar onde calcular é permitido e auditável. A regra anti-alucinação **proíbe** o modelo de converter. **Verificado em execução na 2ª rodada: saiu `22,36%`** |
+| markdown (`**20491199**`) na resposta | 1ª medição real | proibido na TAREFA 2: a resposta é lida em terminal e em app. **Verificado em execução: saiu `20.491.199`** |
 | fronteira "formatar × calcular" indefinida | consequência do conserto acima | regra escrita e verificável: se os **dígitos** são os mesmos, na mesma ordem, é formato e pode (`20.491.199`); se algum dígito muda, aparece ou desaparece, é cálculo (`20,5 milhões`) |
 | `cut -d= -f2` corta a chave ao meio | ao tirar o `export` da mão | o `perguntar.py` lê o `airflow/.env` com `split("=", 1)`. A chave do projeto não tem `=`, então o comando anterior funcionava por sorte |
 | rótulo do prefixo na tela da confirmação | rodada seca | mostrava só o contexto (11.717) quando o pago é o `system` inteiro (15.216) |

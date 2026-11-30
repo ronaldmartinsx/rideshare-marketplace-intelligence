@@ -121,7 +121,8 @@ DIALETO = "athena"
 # leu 160,8 MB na fct_od_diario — o Athena varre igual, quem segura gasto é o teto de 1 GiB do
 # workgroup (camada 2). O LIMIT protege outra coisa: o resultado volta para DENTRO do modelo como
 # entrada nova, a preço cheio. Medido em 28/11/2026 com as 10 colunas da fct_od_diario:
-# 100 linhas em CSV = 4.039 tokens = $0,0162, ou 5,3x o custo de uma pergunta inteira ($0,00304).
+# 100 linhas em CSV = 4.039 tokens = $0,0162, ou **2,7x** o custo de uma pergunta inteira
+# ($0,00593, medido em 29/11/2026 com cache morno; antes eu usava a estimativa de $0,00304).
 TETO_LIMIT = 100
 
 

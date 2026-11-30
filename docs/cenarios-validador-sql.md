@@ -115,7 +115,7 @@ A regra exige filtro **na coluna de partição**, não filtro estreito: barra o 
 
 Teto: **`LIMIT` ≤ 100**. O `LIMIT` **não** é teto de custo (medido em 23/11: `LIMIT 100` com `ORDER BY`
 leu 160,8 MB) — ele protege o tamanho do resultado que volta para dentro do modelo, que é entrada
-nova e paga preço cheio. Medido em 28/11: 100 linhas × 10 colunas em CSV = **4.039 tokens**, ou 5,3x
+nova e paga preço cheio. Medido em 28/11: 100 linhas × 10 colunas em CSV = **4.039 tokens**, ou 2,7x
 o custo de uma pergunta inteira.
 
 | # | SQL | Decisão | Por quê |
