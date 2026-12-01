@@ -15,7 +15,7 @@ família, guardada em dois lugares, pelo motivo da Seção 2.
 
 ## 1. Para que serve, e por que não é um teste comum
 
-Os 168 testes automáticos do agente provam que ele **obedece**: só `SELECT`, só as 10 tabelas, com
+Os 190 testes automáticos do agente provam que ele **obedece**: só `SELECT`, só as 10 tabelas, com
 filtro de partição, sem comentário. Nenhum deles prova que ele **acerta** — um SQL impecável sobre a
 tabela errada passa em todas as 6 regras.
 

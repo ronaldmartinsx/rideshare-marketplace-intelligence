@@ -84,6 +84,12 @@ data/
 # ajuste CONTRA a prova, e o número do README vira autoelogio.
 # Elas são publicadas DEPOIS da medição, com a instrução congelada (ver
 # docs/perguntas-ouro-abertas.md, Seção 2). Quando isso acontecer, apagar esta entrada.
+# O padrao vem PRIMEIRO e e largo de proposito: qualquer arquivo em docs/ com "lacrad"
+# no nome. Motivo (30/11/2026): o arquivo apareceu como `perguntas_ouro_lacradas.md`,
+# com SUBLINHADOS, e a regra exata so cobria a grafia com hifens -- ele ficou fora do
+# ignore e um `git add -A` o teria commitado num repositorio PUBLICO, quebrando o lacre
+# para sempre. Regra de ignore que depende de digitar o nome igual nao protege nada.
+docs/*lacrad*
 docs/perguntas-ouro-lacradas.md
 # Detalhe de uma rodada de avaliacao: numa rodada LACRADA ele tem o conteudo das 10
 # perguntas, entao versiona-lo por acidente quebraria o lacre para sempre.

@@ -35,7 +35,7 @@ varre mais de 1 GiB, o que é gasto deliberado. Fica anotado como **não verific
 
 ### 1.3 Camada 3 — o validador de SQL
 
-52 cenários decididos pelo Ronald em 27 e 28/11/2026 (13 passa, 39 barra), em
+**56** cenários decididos pelo Ronald em 27, 28 e 30/11/2026 (15 passa, 41 barra), em
 [`docs/cenarios-validador-sql.md`](../cenarios-validador-sql.md), cada um virado em teste.
 
 Evidência de que a camada 3 funciona em produção, não só em teste — os bytes varridos das duas
@@ -57,7 +57,7 @@ Descoberto em 29/11/2026, numa rodada seca do `perguntar.py`. O fixture dos test
 chaves (as 6 dimensões com lista vazia); o `contexto.ler_particoes` devolve **4** em produção,
 porque por desenho não inclui tabela sem `partitioned_by`.
 
-Os 52 cenários foram rodados nas duas formas e comparados veredito por veredito:
+Os 52 cenários de então foram rodados nas duas formas e comparados veredito por veredito:
 **zero divergência**. "Dimensão com lista vazia" e "dimensão ausente do dicionário" significam a
 mesma coisa para a R4. Agora com teste permanente, para que usar as chaves do dicionário como lista
 de tabelas permitidas (trabalho da R3, pelo `config.TABELAS_NUCLEO`) não passe verde no teste e
@@ -213,16 +213,98 @@ acerta não dá erro: só fatura 25× mais alto.**
 
 ---
 
-## 5. Cobertura de testes (29/11/2026)
+## 5. Cobertura de testes (30/11/2026)
 
 | arquivo | testes | o que garante |
 |---|---|---|
 | `test_llm_contexto.py` | 26 | o dicionário de dados reflete o `_gold.yml` e a Glue (8 são de contrato, com `skipif`: só o Mac alcança o `dbt/`) |
-| `test_llm_validador.py` | 57 | os 52 cenários + a equivalência das duas formas do dicionário de partições |
-| `test_llm_prompt.py` | 26 | a fronteira do cache, o determinismo do prefixo, instrução e validador em sincronia |
+| `test_llm_validador.py` | 61 | os 56 cenários + a equivalência das duas formas do dicionário de partições |
+| `test_llm_prompt.py` | 29 | a fronteira do cache, o determinismo do prefixo, instrução e validador em sincronia |
 | `test_llm_athena.py` | 28 | execução só do que foi aprovado, teto de linhas, erro da AWS chegando inteiro |
-| `test_llm_agente.py` | 31 | o laço, as 4 saídas sem resposta e quantas chamadas pagas cada caminho gasta |
-| **total** | **168** | zero chamada real à API ou à AWS |
+| `test_llm_agente.py` | 31 |
+| `test_llm_perguntas_ouro.py` | 17 | os 14 SQL de referência das perguntas-ouro passam pelas 6 regras (CONTRATO, com `skipif`) | o laço, as 4 saídas sem resposta e quantas chamadas pagas cada caminho gasta |
+| **total** | **190** | zero chamada real à API ou à AWS |
 
 Conferidos nas duas pontas pelo [`scripts/testar.sh`](../../scripts/testar.sh), que cruza
 contêiner e Mac por identificador de teste e **reprova quem ficou sem resposta nos dois lugares**.
+
+---
+
+## 6. O conjunto-ouro achou três defeitos no guardrail (30/11/2026)
+
+O Ronald escreveu as 20 perguntas abertas e os 14 SQL de referência, e rodou os números no Athena.
+Passando esses SQL pelo validador, **3 foram barrados** — e nenhum dos 52 cenários da tabela cobria
+nenhum dos três casos.
+
+| pergunta | regra | o que estava errado |
+|---|---|---|
+| **J01** | R4 | filtro de partição **sem apelido** dentro de uma CTE que lê um fato só era descartado como ambíguo, porque a consulta inteira tinha dois fatos. A checagem era global; passou a ser do `SELECT` onde o predicado mora |
+| **H02** | R4 | `OR` em que **todos** os ramos filtram a partição era descartado. `AND` é a **união** das garantias, `OR` é a **interseção** — em `particao AND 1=1 OR 1=1` a interseção é vazia (linha F5, continua barrando), e em `particao BETWEEN a AND b OR particao BETWEEN c AND d` não é |
+| **M07** | R5 | **não era defeito.** A R5 exigir `LIMIT` quando a agregação está nas CTE está certo: `with a as (... group by zona) select * from a` devolve 263 linhas. Conserto: `limit 1` na M07 e na J01, que não muda o número |
+
+Decisões do Ronald em 30/11/2026: aceitou as mudanças de R4 (B e C). Cenários **D12 a D15**
+acrescentados (52 → 56), sendo **D13 e D15 os pares que provam que nada foi afrouxado** — se eles
+passassem, a correção teria aberto um buraco.
+
+Um erro de redação meu apareceu junto: a instrução dizia *"com agregação, não use `LIMIT`"* e a R5
+**aceita**. As perguntas G01, G02 e H01 são de "top 1" e precisam de `limit 1`. Reescrito:
+`LIMIT` ≤ 100 é sempre permitido, obrigatório sem agregação, e **"em dúvida, ponha: ele nunca
+reprova"**.
+
+**A leitura que importa:** o conjunto-ouro pagou o próprio custo antes de rodar uma única pergunta.
+Três defeitos de guardrail achados de graça, com SQL escrito por uma pessoa que conhece o negócio —
+coisa que 190 testes automáticos não tinham achado, porque testes verificam o que alguém pensou em
+verificar.
+
+### 6.1 Regressão permanente
+
+`airflow/tests/test_llm_perguntas_ouro.py` lê os 14 SQL **do próprio documento** e afirma que o
+guardrail não impede nenhuma pergunta-ouro. Se alguém apertar uma regra e com isso bloquear uma
+resposta correta, o teste quebra. Teste de CONTRATO (precisa de `docs/`, que o `astro dev pytest`
+não copia), com `skipif`, conferido no Mac pelo `scripts/testar.sh`.
+
+### 6.2 Dois defeitos no script de avaliação, achados antes de gastar
+
+Ao responder uma pergunta do Ronald sobre resultado de várias linhas:
+
+1. **data não casava.** O gabarito guarda `2025-12-19` (formato do Athena) e o agente responde
+   "19 de dezembro de 2025" — a comparação por dígitos falhava (`20251219` não está em `19122025`).
+   G01 e H01 dariam `CONFERIR` sempre, por grafia e não por erro. Agora ano, mês e dia são
+   procurados como **componentes**. Dois sub-bugs apareceram testando isso: **"maio" é substring de
+   "maior"** (sem `\b`, a H01 dava acerto para a resposta errada "março de 2026") e "março" não
+   casava com "marco" (faltava normalizar acento).
+2. **coluna repetida sobrescrevia em silêncio**, e metade do gabarito ia embora — com o script
+   dando ACERTO se o valor sobrevivente aparecesse. Resultado de várias linhas ainda não é
+   suportado; agora o script **para** em vez de mentir.
+
+### 6.3 Incidente: gasto sem autorização ($0,04830)
+
+Ao extrair a montagem de ambiente dos scripts para `scripts/fase-6/_comum.py`, o recorte foi de
+`"# Montado UMA vez"` até `"import anthropic"` — e, como o arquivo havia sido reordenado no dia
+anterior para montar **antes** de confirmar, o intervalo **engoliu o bloco da confirmação de
+gasto**. O script passou a gastar sem perguntar, e isso só foi descoberto ao rodá-lo acreditando que
+um "NAO" o barraria.
+
+A correção não foi "recortar com mais cuidado" — é a promessa que não se cumpre. Foi a mesma solução
+do `athena.executar`, que recebe um `Veredito` e não uma string: **`_comum.cliente_da_api()` levanta
+`RuntimeError` se `confirmar_gasto()` não rodou.** Não existe cliente da API sem confirmação.
+Trava que é um passo a lembrar um dia é esquecida; trava que é pré-requisito não dá.
+
+### 6.4 O lacre quase foi perdido por um sublinhado
+
+No fim do dia apareceu `docs/perguntas_ouro_lacradas.md`, com **sublinhados**, enquanto o
+`.gitignore` tinha a regra exata para a grafia com **hífens**. O arquivo ficou **fora** do ignore, e
+um `git add -A` o teria commitado num repositório **público** — quebrando o lacre para sempre.
+
+Conferido no histórico: **nunca entrou em commit nenhum**. Corrigido com um padrão largo,
+`docs/*lacrad*`, que pega qualquer grafia. **Regra de ignore que depende de digitar o nome igual não
+protege nada.**
+
+### 6.5 Princípio adotado para a rodada lacrada
+
+> **Nada deve aparecer pela primeira vez na rodada lacrada.**
+
+Toda capacidade que as 10 exercitam precisa ter sido exercitada pelas 20 abertas antes. Caminho que
+roda pela primeira vez já valendo nota não está medido — está sendo estreado. Consequências diretas:
+resultado de **várias linhas** e pergunta de **conceito** (a TAREFA 3, levantada pelo Ronald em
+30/11) só podem aparecer nas lacradas depois de existirem nas abertas.
