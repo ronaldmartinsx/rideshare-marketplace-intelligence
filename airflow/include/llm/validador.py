@@ -284,52 +284,83 @@ def _r3_tabelas_permitidas(raiz: exp.Expression, banco: str) -> Veredito | None:
 # ---------------------------------------------------------------------------
 # R4: todo fato precisa de predicado na coluna de partição
 # ---------------------------------------------------------------------------
-def _conjuncoes_de_topo(no: exp.Expression | None) -> list[exp.Expression]:
-    """Os pedaços de um predicado que valem SEMPRE, descendo só pelos AND.
+def _colunas_amarradas(no: exp.Expression | None) -> list[exp.Column]:
+    """As colunas que o predicado GARANTE estarem amarradas a literal, qualquer que seja a linha.
 
-    POR QUE ISSO É O CORAÇÃO DA LINHA F5: em `WHERE source_month = '2026-09' AND 1=1 OR 1=1`, o
-    AND aperta mais que o OR, então a árvore é `(partição AND 1=1) OR 1=1` — e o OR no topo joga
-    o filtro no lixo: basta o lado direito ser verdade. Descendo só pelos AND, um OR no caminho
-    devolve lista vazia, e nenhum predicado dali conta. Pedir mais que isso (provar que um
-    predicado nunca é sempre-verdadeiro) é problema que não se resolve em código honesto.
+    A regra é de álgebra, não de sintaxe, e são duas linhas:
 
-    Ponte com SQL: é a diferença entre `WHERE a AND b` (as duas valem) e `WHERE a OR b` (nenhuma
-    das duas está garantida).
+        AND  ->  UNIÃO das garantias dos ramos      (as duas valem, logo valem as duas garantias)
+        OR   ->  INTERSEÇÃO das garantias dos ramos (vale uma das duas, logo só o que há em ambas)
+
+    POR QUE A INTERSEÇÃO, E POR QUE ISSO MUDOU EM 30/11/2026
+    Até então, qualquer `OR` no caminho zerava tudo (linha F5: `partição AND 1=1 OR 1=1` — basta o
+    lado direito ser verdade e o filtro não vale nada). A regra estava certa no caso dela e estrita
+    demais em geral: a pergunta-ouro H02 escreveu
+
+        source_month BETWEEN '2024-01' AND '2024-09' OR source_month BETWEEN '2026-01' AND '2026-09'
+
+    e foi barrada por engano. Ali o `OR` **poda**: os dois ramos amarram `source_month` a literais, e
+    o Athena abre 18 partições em vez de 33. A interseção separa os dois casos sem precisar provar
+    tautologia — em F5 a interseção é vazia (o ramo `1=1` não amarra coluna nenhuma), em D12 não é.
+    Cenários D12 (passa) e D13 (barra). Decidido pelo Ronald em 30/11/2026.
+
+    Ponte com o Power BI: `AND` entre dois filtros é o cartão de filtro somado; `OR` é a seleção
+    múltipla. O que você pode afirmar depois de um `OR` é só o que vale em TODAS as opções marcadas.
     """
     if no is None:
         return []
     if isinstance(no, exp.Paren):
-        return _conjuncoes_de_topo(no.this)
+        return _colunas_amarradas(no.this)
+
     if isinstance(no, exp.And):
-        return [
-            parte
-            for filho in no.flatten()
-            for parte in _conjuncoes_de_topo(filho)
-        ]
+        return [coluna for ramo in no.flatten() for coluna in _colunas_amarradas(ramo)]
+
     if isinstance(no, exp.Or):
-        return []
-    return [no]
+        ramos = [_colunas_amarradas(ramo) for ramo in no.flatten()]
+        if not ramos or any(not ramo for ramo in ramos):
+            return []
+        # Interseção por (apelido, nome). O apelido entra na chave de propósito: `h.source_month`
+        # num ramo e `source_month` no outro são garantias sobre tabelas possivelmente diferentes,
+        # e tratá-las como iguais seria creditar um filtro que pode não existir.
+        comuns = set.intersection(*({(c.table, c.name) for c in ramo} for ramo in ramos))
+        return [c for c in ramos[0] if (c.table, c.name) in comuns]
+
+    uma = _coluna_amarrada_a_literal(no)
+    return [uma] if uma is not None else []
 
 
-def _predicados_disponiveis(raiz: exp.Expression) -> list[exp.Expression]:
-    """Todo predicado garantido da consulta: WHERE, HAVING e ON, em qualquer profundidade.
+def _garantias_por_escopo(raiz: exp.Expression) -> list[tuple[exp.Column, exp.Select]]:
+    """Cada coluna amarrada a literal, junto com o `SELECT` em que aquela garantia vale.
 
-    Os três lugares existem porque filtro de partição aparece legitimamente nos três, e o Athena
-    poda igual. O ON entra de graça aqui, e é ele que torna a linha D8 interessante: o predicado
-    está lá, mas compara a partição com uma COLUNA, e a checagem de literal o descarta.
+    POR QUE O ESCOPO ANDA JUNTO, E POR QUE ISSO MUDOU EM 30/11/2026
+    Antes, os predicados eram juntados numa lista só, sem dizer de onde vinham — e aí a checagem de
+    ambiguidade de uma coluna sem apelido era feita contra os fatos da consulta INTEIRA. A
+    pergunta-ouro J01 foi barrada por isso: ela tem dois fatos, cada um na sua CTE, cada CTE com
+    `source_month = '2026-03'` sem apelido. Dentro de cada CTE existe um fato só — o Athena resolve
+    sem reclamar —, mas a R4 via "dois fatos" e não creditava nenhum.
+
+    Guardando o `SELECT` de origem, a ambiguidade passa a ser avaliada onde ela realmente existe.
+    Cenários D14 (passa) e D15 (barra). Decidido pelo Ronald em 30/11/2026.
+
+    WHERE, HAVING e ON entram, porque filtro de partição aparece legitimamente nos três e o Athena
+    poda igual nos três. O `ON` é atribuído ao `SELECT` que contém o `JOIN`, que é o escopo em que
+    aquele apelido existe.
     """
-    predicados: list[exp.Expression] = []
+    garantias: list[tuple[exp.Column, exp.Select]] = []
 
     for select in raiz.find_all(exp.Select):
-        where = select.args.get("where")
-        having = select.args.get("having")
-        predicados += _conjuncoes_de_topo(where.this if where else None)
-        predicados += _conjuncoes_de_topo(having.this if having else None)
+        for clausula in ("where", "having"):
+            no = select.args.get(clausula)
+            if no is not None:
+                garantias += [(coluna, select) for coluna in _colunas_amarradas(no.this)]
 
-    for juncao in raiz.find_all(exp.Join):
-        predicados += _conjuncoes_de_topo(juncao.args.get("on"))
+        for juncao in select.iter_expressions():
+            if isinstance(juncao, exp.Join):
+                garantias += [
+                    (coluna, select) for coluna in _colunas_amarradas(juncao.args.get("on"))
+                ]
 
-    return predicados
+    return garantias
 
 
 def _coluna_amarrada_a_literal(predicado: exp.Expression) -> exp.Column | None:
@@ -359,6 +390,27 @@ def _coluna_amarrada_a_literal(predicado: exp.Expression) -> exp.Column | None:
     return coluna
 
 
+def _tabelas_do_escopo(select: exp.Select, nomes_cte: set[str]) -> list[exp.Table]:
+    """As tabelas reais que o `SELECT` referencia DIRETAMENTE: o seu FROM e os seus JOIN.
+
+    Direta é a palavra: subconsulta e CTE não entram, porque os apelidos delas não valem aqui. É
+    isto que faz a ambiguidade ser avaliada no escopo certo (ver `_garantias_por_escopo`).
+    """
+    # Os filhos DIRETOS do nó, em vez de `select.args["from"]`: no sqlglot 30 essa chave se chama
+    # `from_` (porque `from` é palavra reservada do Python), e um dia pode mudar de novo. Pedir os
+    # filhos e filtrar por tipo não depende do nome da chave. Descoberto em 30/11/2026, quando a
+    # chave errada fez 12 dos 56 cenários falharem de uma vez.
+    candidatos = [
+        no.this
+        for no in select.iter_expressions()
+        if isinstance(no, (exp.From, exp.Join))
+    ]
+    return [
+        no for no in candidatos
+        if isinstance(no, exp.Table) and no.name not in nomes_cte
+    ]
+
+
 def _de_quem_e_a_tabela(raiz: exp.Expression) -> dict[str, str]:
     """{apelido ou nome usado no SQL -> nome da tabela}, para saber de QUEM é `a.source_month`."""
     mapa: dict[str, str] = {}
@@ -372,18 +424,21 @@ def _r4_filtro_de_particao(
     raiz: exp.Expression,
     particoes: Mapping[str, Iterable[str]],
 ) -> Veredito | None:
-    """Cada FATO referenciado precisa do SEU predicado de partição, contra literal, em AND de topo.
+    """Cada FATO referenciado precisa do SEU predicado de partição, contra literal e garantido.
 
     "Fato" aqui não é lista escrita à mão: é tabela que tem partição, lida do `partitioned_by` do
     model do dbt. As 6 dimensões vêm com lista vazia e passam livres (linha D9) — não existe
     partição para exigir.
 
-    As quatro linhas que esta função separa, e que nenhuma busca por texto separaria:
+    As linhas que esta função separa, e que nenhuma busca por texto separaria:
       - D2 `>= '2024-01'` PASSA: faixa na coluna de partição é intenção declarada;
       - D6 `GROUP BY source_month` BARRA: a partição aparece, mas não como filtro — não poda nada;
       - D7 `hora_embarque >= ...` BARRA: filtro existe, na coluna errada (o bug real de 26/11);
-      - D10 (dois fatos, um filtrado) BARRA: a exigência é por tabela, não por consulta.
+      - D10 (dois fatos, um filtrado) BARRA: a exigência é por tabela, não por consulta;
+      - D12 `OR` com os dois ramos filtrando PASSA; D13, com um ramo sem filtro, BARRA;
+      - D14 (dois fatos, cada um na sua CTE, sem apelido) PASSA; D15 (dois no mesmo SELECT) BARRA.
     """
+    nomes_cte = _nomes_de_cte(raiz)
     de_quem = _de_quem_e_a_tabela(raiz)
 
     fatos_referenciados = {
@@ -395,21 +450,19 @@ def _r4_filtro_de_particao(
         return None
 
     filtrados: set[str] = set()
-    for predicado in _predicados_disponiveis(raiz):
-        coluna = _coluna_amarrada_a_literal(predicado)
-        if coluna is None:
-            continue
-
+    for coluna, escopo in _garantias_por_escopo(raiz):
         if coluna.table:
+            # Com apelido não há ambiguidade: o apelido já diz de quem é a coluna.
             donos = [de_quem.get(coluna.table)]
         else:
-            # Coluna sem apelido (`source_month`, não `f.source_month`) só conta quando um único
-            # fato pode ser o dono. Com dois fatos, o próprio Athena acusaria ambiguidade — e
-            # chutar o dono aqui deixaria passar a linha D10.
+            # Sem apelido, só conta se UM único fato DESTE escopo tiver essa partição. Com dois, o
+            # próprio Athena acusaria ambiguidade — e chutar o dono deixaria passar a D15.
             candidatos = [
-                nome for nome, colunas in fatos_referenciados.items() if coluna.name in colunas
+                tabela.name
+                for tabela in _tabelas_do_escopo(escopo, nomes_cte)
+                if coluna.name in fatos_referenciados.get(tabela.name, set())
             ]
-            donos = candidatos if len(candidatos) == 1 else []
+            donos = list(set(candidatos)) if len(set(candidatos)) == 1 else []
 
         for dono in donos:
             if dono and coluna.name in fatos_referenciados.get(dono, set()):

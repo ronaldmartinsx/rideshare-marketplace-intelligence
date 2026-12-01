@@ -90,6 +90,21 @@ def test_a_instrucao_cobre_cada_regra_do_validador(regra: str):
     assert regra in prompt.instrucao()
 
 
+def test_a_instrucao_permite_limit_com_agregacao():
+    """Achado A de 30/11/2026: a instrução dizia "com agregação, não use LIMIT" e a R5 ACEITA.
+
+    As perguntas-ouro G01, G02 e H01 são de "top 1" e o SQL certo PRECISA de `limit 1`. A instrução
+    proibia o uso legítimo (ranking) junto com o abusivo (truncar resposta completa). Instrução mais
+    estrita que o validador faz o modelo evitar SQL que passaria — e aí ele devolve 31 linhas para a
+    TAREFA 2 escolher o máximo, onde ele não pode calcular.
+    """
+    texto = prompt.instrucao()
+    assert "SEMPRE permitido" in texto
+    assert "ranking" in texto
+    assert "nunca reprova" in texto
+    assert "não use `LIMIT`" not in texto, "a proibição absoluta não pode voltar"
+
+
 def test_a_tarefa_1_manda_converter_unidade_na_consulta():
     """Decidido em 29/11/2026, depois da 1a medição real: `0.2236326527629818` na resposta.
 

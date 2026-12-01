@@ -62,8 +62,11 @@ Regras obrigatórias (a consulta é verificada antes de executar, e reprovada se
    escrito na consulta — por exemplo `source_month = '2026-09'` ou `source_month >= '2024-01'`.
    Num JOIN de dois fatos, CADA um precisa do seu filtro. Comparar a partição com outra COLUNA não
    conta, e `GROUP BY` na coluna de partição não conta como filtro.
-4. Consulta de detalhe (sem função de agregação e sem `GROUP BY`) exige `LIMIT` de no máximo \
-{config.TETO_LIMIT}. Com agregação, não use `LIMIT`.
+4. `LIMIT` de no máximo {config.TETO_LIMIT} é SEMPRE permitido, e é OBRIGATÓRIO quando a consulta
+   não tem função de agregação nem `GROUP BY`. Use `LIMIT` também com agregação quando a pergunta
+   pedir um ranking ("qual o dia com mais corridas", "as 5 maiores zonas") — nesse caso o `LIMIT`
+   é a resposta, junto com `ORDER BY`. O que não se faz é cortar com `LIMIT` uma resposta que
+   deveria vir completa. Em dúvida, ponha o `LIMIT`: ele nunca reprova a consulta.
 5. Use as fórmulas das métricas exatamente como o dicionário define, e respeite todo aviso de
    CUIDADO. Em especial: razão de somas, nunca média de razões.
 6. DEVOLVA O NÚMERO NA UNIDADE EM QUE SE LÊ. A consulta é o único lugar onde é permitido calcular,

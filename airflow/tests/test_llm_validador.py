@@ -112,6 +112,40 @@ CASOS = [
         "R4",
     ),
     ("D11", "WITH a AS (SELECT * FROM gold.fct_od_mensal) SELECT count(*) FROM a", False, "R4"),
+    # D12 a D15: decididos em 30/11/2026, depois de as perguntas-ouro H02 e J01 serem barradas
+    # por engano. D13 e D15 são os pares que provam que a regra não foi afrouxada demais.
+    (
+        "D12",
+        "SELECT count(*) FROM gold.fct_od_mensal WHERE source_month BETWEEN '2024-01' AND "
+        "'2024-03' OR source_month BETWEEN '2026-01' AND '2026-03'",
+        True,
+        "",
+    ),
+    (
+        "D13",
+        "SELECT count(*) FROM gold.fct_od_mensal WHERE source_month = '2026-09' "
+        "OR zona_origem_id = 1",
+        False,
+        "R4",
+    ),
+    (
+        "D14",
+        "WITH a AS (SELECT sum(qtd_corridas) q FROM gold.fct_od_mensal "
+        "WHERE source_month = '2026-03'), "
+        "b AS (SELECT sum(qtd_corridas) q FROM gold.fct_demanda_zona_hora "
+        "WHERE source_month = '2026-03') "
+        "SELECT a.q, b.q FROM a CROSS JOIN b LIMIT 1",
+        True,
+        "",
+    ),
+    (
+        "D15",
+        "SELECT 1 FROM gold.fct_od_mensal a "
+        "JOIN gold.fct_demanda_zona_hora b ON a.zona_origem_id = b.zona_origem_id "
+        "WHERE source_month = '2026-09' LIMIT 10",
+        False,
+        "R4",
+    ),
     # --- E. LIMIT -----------------------------------------------------------
     ("E1", "SELECT count(*) FROM gold.fct_od_mensal WHERE source_month = '2026-09'", True, ""),
     (
@@ -179,11 +213,15 @@ def test_linha_da_tabela(linha: str, sql: str, passa: bool, regra: str) -> None:
         )
 
 
-def test_as_52_linhas_estao_cobertas() -> None:
-    """Guarda contra esquecimento: a tabela tem 52 cenários, 13 passam e 39 barram."""
-    assert len(CASOS) == 52
-    assert sum(1 for caso in CASOS if caso[2]) == 13
-    assert sum(1 for caso in CASOS if not caso[2]) == 39
+def test_as_56_linhas_estao_cobertas() -> None:
+    """Guarda contra esquecimento: a tabela tem 56 cenários, 15 passam e 41 barram.
+
+    Eram 52 (13/39) até 30/11/2026, quando as perguntas-ouro acharam dois casos em que a R4 barrava
+    SQL correto. D12/D14 passam (as regras novas) e D13/D15 barram (as regras não afrouxaram).
+    """
+    assert len(CASOS) == 56
+    assert sum(1 for caso in CASOS if caso[2]) == 15
+    assert sum(1 for caso in CASOS if not caso[2]) == 41
 
 
 def test_controle_hifen_duplo_dentro_de_string_nao_e_comentario() -> None:

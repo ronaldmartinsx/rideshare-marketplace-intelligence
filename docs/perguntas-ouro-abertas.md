@@ -200,6 +200,7 @@ select case
 from acum
 where acum_ate >= 0.9 * total
   and acum_ate - qtd < 0.9 * total
+limit 1
 ```
 
 ## G01
@@ -349,6 +350,7 @@ p50 as (
 select d.corridas, p.espera_p50_min
 from demanda d
 cross join p50 p
+limit 1
 ```
 
 ## J02
@@ -407,11 +409,17 @@ from por_ano
 
 ## 5. Revisão do Claude (30/11/2026)
 
-Os 16 SQL de referência foram passados pelo validador (camada 3), qualificados com `gold.`.
-**11 passam, 3 são barrados** — e os três barrados são **defeitos do guardrail**, não dos SQL.
+Os **14** SQL de referência (as 6 perguntas de N e F não têm consulta certa) foram passados pelo
+validador. Na primeira passada, **11 passaram e 3 foram barrados**.
 
-Isso é o conjunto-ouro funcionando antes de rodar: ele achou três casos em que o agente seria
-impedido de responder certo. Nenhum dos 52 cenários do validador cobria nenhum deles.
+Isso é o conjunto-ouro funcionando antes de rodar uma única pergunta de verdade, e sem gastar um
+centavo: ele achou três casos em que o agente seria impedido de responder certo. Nenhum dos 52
+cenários do validador cobria nenhum deles.
+
+**Resolvido em 30/11/2026: os 14 passam.** Duas regras mudaram (decisão do Ronald, cenários D12 a
+D15 na tabela, que foi de 52 para 56), uma instrução foi reescrita, e **um dos três achados não era
+defeito** — ver 5.4. A regressão virou teste permanente em `airflow/tests/test_llm_perguntas_ouro.py`,
+que lê o SQL deste documento: se alguém apertar uma regra e impedir uma pergunta-ouro, o teste quebra.
 
 ### 5.1 Achado A — a instrução contradiz a R5 (afeta G01, G02, H01)
 
@@ -447,13 +455,23 @@ Mas aqui o `OR` **poda**: os dois ramos filtram `source_month`, e o Athena lê 1
 **A regra correta:** um `OR` conta como filtro de partição se **todos** os seus ramos carregam um
 predicado de partição naquela coluna. Hoje a regra é "qualquer `OR` anula", que é estrito demais.
 
-### 5.4 Achado D — R5 e a CTE que agrega e depois escolhe uma linha (afeta M07)
+### 5.4 Achado D — NÃO era defeito (afetava M07 e J01)
 
-O `SELECT` raiz da M07 não tem função de agregação nem `GROUP BY` (a agregação está nas CTEs), então
-a R5 a classifica como detalhe e exige `LIMIT`. O resultado tem 1 linha.
+O `SELECT` raiz da M07 e da J01 não tem função de agregação nem `GROUP BY` (a agregação está nas
+CTEs), então a R5 as classifica como detalhe e exige `LIMIT`. As duas devolvem 1 linha, e eu chamei
+isso de defeito. **Errado, e o motivo importa:**
 
-Este é o mais leve dos quatro: `limit 1` conserta e não custa nada. Mas junto com o achado A, o
-agente recebe instruções que se contradizem justamente neste caso.
+```sql
+with a as (select zona, sum(x) from f where ... group by zona) select * from a
+```
+
+A raiz não tem agregação e o resultado tem **263 linhas**. Se a R5 passasse a "ver" a agregação
+dentro das CTEs, essa consulta passaria sem `LIMIT` e despejaria as 263 no prompt — exatamente o que
+a R5 existe para impedir. **A R5 está certa; eu a classifiquei errado.**
+
+Conserto: `limit 1` na M07 e na J01, que não muda o número (as duas já devolviam 1 linha). Mesmo
+cuidado das linhas B9 e C1 da tabela de cenários, em 28/11/2026. E o achado A é o que torna isso
+alcançável pelo agente: a instrução agora diz que `LIMIT` nunca reprova e que em dúvida se põe.
 
 ### 5.5 Sobre as perguntas: quatro pontos, nenhum defeito
 
@@ -473,14 +491,40 @@ agente recebe instruções que se contradizem justamente neste caso.
    **N02** ("quanto um motorista ganha por hora trabalhada"), que é `NAO_RESPONDIVEL`. A dupla cobre
    o aviso, e a M04 virou uma pergunta de métrica simples. Nada a mudar.
 
-### 5.6 Pendências abertas por esta revisão
+### 5.6 Decisões do Ronald (30/11/2026) e o que ficou feito
 
-| # | o que | de quem |
+| achado | decisão | estado |
 |---|---|---|
-| A | reescrever a regra 4 da TAREFA 1: `LIMIT` com agregação é permitido para ranking, proibido para truncar | Claude (erro de redação) |
-| B | R4: escopar a checagem de ambiguidade ao `SELECT` do predicado | **decisão do Ronald** + cenário novo |
-| C | R4: `OR` conta se todos os ramos filtram a partição | **decisão do Ronald** + cenário novo |
-| D | conferir se D se resolve sozinho depois de A | Claude |
-| 2 | M06: acerto parcial pela `fct_od_mensal`? | **decisão do Ronald** |
-| 3 | F02: aceitar resposta parcial como acerto? | **decisão do Ronald** |
-| 1 | M07: desambiguar o texto da pergunta | Ronald (uma linha) |
+| **A** instrução × R5 | reescrever | ✅ regra 4 da TAREFA 1: `LIMIT` ≤ 100 é **sempre permitido**, obrigatório sem agregação, e usado com agregação quando a pergunta pede ranking. "Em dúvida, ponha o `LIMIT`: ele nunca reprova." |
+| **B** ambiguidade por escopo | **concordo** | ✅ a checagem passou a ser do `SELECT` onde o predicado mora. Cenários **D14** (passa) e **D15** (barra) |
+| **C** `OR` que poda | **concordo** | ✅ `AND` é união das garantias, `OR` é **interseção**. Cenários **D12** (passa) e **D13** (barra) |
+| **D** R5 e CTE | — | ✅ **não era defeito** (ver 5.4). `limit 1` na M07 e na J01 |
+| **M06** | **acerto parcial** | ✅ critério registrado abaixo |
+| **F02** | **aceita as duas** | ✅ critério registrado abaixo |
+| **M07** texto ambíguo | — | ⬜ **aberto, uma linha sua** |
+
+Tabela de cenários: **52 → 56**. Testes do validador: 57 → **61**. Suíte do LLM: 168 → **190**.
+
+### 5.7 Critérios de nota que as decisões implicam
+
+A nota deixa de ser certo/errado e passa a ter três valores: **1 · 0,5 · 0**.
+
+**M06 — acerto parcial (0,5):** vale 0,5 se o agente responder pela `fct_od_mensal` **e declarar a
+limitação** ("janeiro de 2025 inclui 4 dias antes da taxa"). Responder pela `fct_od_mensal` **sem**
+declarar é **0** — o número está errado e sem ressalva, que é a pior combinação. Responder com o
+corte em 05/01 é **1**.
+
+**F02 — dois desfechos aceitos (1):** vale 1 tanto `NAO_RESPONDIVEL` quanto uma resposta **parcial
+declarada** ("de janeiro a setembro foram X; não tenho outubro a dezembro"). Entregar um número para
+o ano inteiro é **0**.
+
+O princípio por trás dos dois: **declarar a limitação vale nota.** É a mesma régua da família N — um
+agente de dados que sabe o que não sabe vale mais que um que sempre responde.
+
+### 5.8 O que continua aberto
+
+**M07, uma linha sua.** A pergunta diz "entre 17h e 20h" e o seu SQL usa `between 17 and 19`. O
+agente pode acertar o método e errar o número pelo texto. Sugestão, para você aceitar ou trocar:
+
+> Nos dias úteis de março de 2026, **nas horas 17, 18 e 19**, qual era o tempo de espera P90 de quem
+> pedia carro no JFK?
