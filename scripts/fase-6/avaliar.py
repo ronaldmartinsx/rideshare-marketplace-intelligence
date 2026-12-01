@@ -42,6 +42,7 @@ import json
 import re
 import sys
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -131,9 +132,22 @@ def ler_perguntas(caminho: Path) -> list[Pergunta]:
 
         esperado = {}
         for v in valores:
-            if "=" in v:
-                nome, valor = v.split("=", 1)
-                esperado[nome.strip()] = valor.strip()
+            if "=" not in v:
+                continue
+            nome, valor = v.split("=", 1)
+            nome, valor = nome.strip(), valor.strip()
+            # Chave repetida SILENCIOSAMENTE sobrescrevia, e metade do gabarito ia embora — com o
+            # script dando ACERTO se o valor sobrevivente aparecesse. Achado em 30/11/2026, ao
+            # perguntar como ficaria um resultado de várias LINHAS. Resultado multi-linha ainda não
+            # é suportado (ver docs/perguntas-ouro-abertas.md); até ser, isto para em vez de mentir.
+            if nome in esperado:
+                sys.exit(
+                    f"{pid}: a coluna `{nome}` aparece duas vezes no resultado esperado "
+                    f"({esperado[nome]!r} e {valor!r}).\n"
+                    "Resultado de VÁRIAS LINHAS ainda não é suportado pelo avaliar.py. "
+                    "Reescreva a pergunta para devolver uma linha, ou fale com o Claude antes."
+                )
+            esperado[nome] = valor
 
         perguntas.append(
             Pergunta(id=pid, familia=pid[0], texto=campos.get("Pergunta", ""), esperado=esperado)
@@ -153,8 +167,64 @@ def _digitos(valor: str) -> str:
     return re.sub(r"\D", "", valor)
 
 
+def _sem_acento(texto: str) -> str:
+    """"março" e "marco" são a mesma palavra escrita por teclados diferentes."""
+    return "".join(
+        c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn"
+    )
+
+
+_MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho",
+          "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
+_DATA = re.compile(r"^(\d{4})-(\d{2})(?:-(\d{2}))?$")
+
+
+def _data_aparece(ano: str, mes: str, dia: str | None, texto: str) -> bool:
+    """A data aparece na resposta, em QUALQUER grafia razoável.
+
+    POR QUE ISTO EXISTE (achado em 30/11/2026, antes de rodar)
+    O gabarito guarda `2025-12-19`, porque é assim que o Athena devolve. O agente responde "19 de
+    dezembro de 2025" ou "19/12/2025" — e a comparação por dígitos falhava, porque `20251219` não
+    está em `19122025`. A G01 e a H01 dariam CONFERIR sempre, por motivo de grafia e não de erro.
+
+    A regra aqui é a mesma que a instrução impõe ao agente (TAREFA 2, regra 2): formato pode variar,
+    **dígito não**. Uma data está identificada quando ano, mês e dia aparecem — o mês como número
+    ou como nome, porque "dezembro" e "12" são a mesma informação escrita de dois jeitos.
+    """
+    baixo = _sem_acento(texto.lower())
+    digitos = _digitos(texto)
+
+    if ano not in digitos:
+        return False
+
+    numero_do_mes = int(mes)
+    nome_do_mes = _sem_acento(_MESES[numero_do_mes - 1]) if 1 <= numero_do_mes <= 12 else ""
+    # FRONTEIRA DE PALAVRA, e não substring: "maio" está dentro de "maior", e sem o \b a pergunta
+    # H01 dava acerto para a resposta "o mês de maior demanda foi março de 2026". Achado testando,
+    # em 30/11/2026. Acento normalizado porque "março" e "marco" são a mesma palavra escrita por
+    # teclados diferentes.
+    mes_ok = bool(
+        (nome_do_mes and re.search(rf"\b{nome_do_mes}\b", baixo))
+        or (nome_do_mes and re.search(rf"\b{nome_do_mes[:3]}\b", baixo))
+        or f"{ano}-{mes}" in baixo
+        or f"{mes}/{ano}" in baixo
+    )
+    if not mes_ok:
+        return False
+
+    if dia is None:
+        return True
+    # O dia pode vir com ou sem zero à esquerda ("09" ou "9 de setembro").
+    sem_zero = str(int(dia))
+    return re.search(rf"\b0?{sem_zero}\b", baixo) is not None
+
+
 def _aparece(valor_esperado: str, resposta_texto: str) -> bool:
-    """Os dígitos do valor esperado aparecem na resposta, em ordem e juntos."""
+    """O valor esperado aparece na resposta, aceitando as variações de FORMATO (não de dígito)."""
+    data = _DATA.match(valor_esperado.strip())
+    if data:
+        return _data_aparece(data.group(1), data.group(2), data.group(3), resposta_texto)
+
     alvo = _digitos(valor_esperado)
     if not alvo:
         return valor_esperado.strip().lower() in resposta_texto.lower()
