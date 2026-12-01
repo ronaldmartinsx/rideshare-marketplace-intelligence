@@ -530,3 +530,49 @@ Pergunta de desenho levantada por ele no mesmo dia, ainda sem decisão: o agente
 pergunta de CONCEITO ("o que significa take rate?"), com a definição que está no dicionário? Hoje
 cai em `NAO_RESPONDIVEL`. Se entrar, vira uma TAREFA 3 na instrução e uma família **C** nas
 perguntas-ouro. Ver a conversa de 30/11/2026.
+
+---
+
+## Anexo A — o que existe para perguntar
+
+Esta seção existia no molde, foi derrubada por descuido quando as 20 perguntas entraram, e voltou em
+30/11/2026. Ela é o que permite escrever pergunta nova sem abrir o `_gold.yml`.
+
+As 6 dimensões (`dim_zona`, `dim_operadora`, `dim_faixa_espera`, `dim_tempo_hora`, `dim_mes`,
+`dim_periodo_espera`) **não têm métrica**: servem para filtrar e dar nome. Os 4 fatos têm 14
+métricas, e **7 vêm com aviso de `cuidado`** — são as 7 armadilhas da família M.
+
+| tabela | grão | métricas |
+|---|---|---|
+| `fct_demanda_zona_hora` | hora de embarque (local NY) × zona de origem × operadora | `corridas_validas`, `take_rate`⚠, `receita_por_milha`⚠, `receita_por_minuto`⚠, `repasse_por_hora_de_corrida`⚠, `share_operadora`, `corridas_destino_cbd`⚠ |
+| `fct_espera_histograma` | mês × hora do dia × tipo de dia × zona × operadora × faixa de espera | `espera_percentil`⚠ (por **passos**, não fórmula) |
+| `fct_od_diario` | **dia** de embarque × origem × destino × operadora | `corridas_validas`, `receita_por_milha` |
+| `fct_od_mensal` | **mês** × origem × destino × operadora | `corridas_validas`, `corridas_entrando_no_cbd`⚠, `receita_por_milha` |
+
+### Os 7 avisos, na letra do `_gold.yml`
+
+| métrica | `cuidado` |
+|---|---|
+| `take_rate` | Razão das SOMAS, nunca média de take rates. Só corridas com tarifa > 0. |
+| `receita_por_milha` | Numerador e denominador das mesmas corridas (tarifa válida). |
+| `receita_por_minuto` | Minuto de corrida (embarque ao desembarque), das mesmas corridas com tarifa válida. |
+| `repasse_por_hora_de_corrida` | **NÃO é o ganho por hora do motorista:** o dado não tem tempo ocioso nem id de motorista. |
+| `corridas_destino_cbd` | Destino pela lista de zonas da MTA, não pela taxa (ADR 0007). Antes × depois: corte em 2025-01-05. |
+| `espera_percentil` | Percentil **NÃO soma nem tira média** entre recortes: sempre recalcular a partir das faixas. |
+| `corridas_entrando_no_cbd` | Destino pela lista de zonas da MTA (ADR 0007). jan/2025 mistura 4 dias antes da taxa. |
+
+### Coisas que o dado NÃO tem (matéria-prima da família N)
+
+Cancelamento · identidade do motorista · tempo ocioso · ganho líquido do motorista · identidade do
+passageiro · gorjeta · avaliação/nota · clima · trânsito. Previsão existe (tabelas `ml_*`), mas está
+**fora** do contexto do agente de propósito, para ele não somar realizado com previsto.
+
+Período: **2024-01 a 2026-09** (33 meses). Coluna de partição: `source_month`, texto `AAAA-MM`.
+
+Para ver o dicionário **exatamente** como o agente o recebe (colunas, tipos, junções):
+
+```bash
+aws sso login --profile rideshare-agente
+uv run --no-project --with "PyYAML==6.0.3" --with boto3 \
+    python scripts/fase-6/mostrar_contexto.py
+```
