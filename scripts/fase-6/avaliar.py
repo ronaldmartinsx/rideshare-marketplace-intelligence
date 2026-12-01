@@ -231,14 +231,23 @@ def main() -> int:
 
     print(f"{len(perguntas)} pergunta(s) lida(s) de "
           f"{'perguntas-ouro-lacradas.md' if args.lacrado else 'perguntas-ouro-abertas.md'}.")
-    if not cego:
+    # O parsing aparece quando NÃO é rodada lacrada de verdade. No `--seco` ele aparece mesmo com
+    # `--lacrado`, de propósito: sem ver o que o script entendeu, não há como conferir o arquivo
+    # antes de gastar. É a tela de quem ESCREVEU as perguntas — com o aviso de não colar no chat.
+    #
+    # Em 30/11/2026 ficou claro que isso vale para o Claude também: ele tentou rodar
+    # `--seco --lacrado` para conferir o formato e a permissão foi negada, corretamente. Quem roda
+    # qualquer coisa que toque no arquivo lacrado é o Ronald, no terminal dele.
+    if not cego or args.seco:
         for p in perguntas:
             alvo = NAO_RESPONDIVEL if p.desfecho == "nao_respondivel" else ", ".join(
-                f"{k}={v}" for k, v in p.esperado.items()) or "(sem valor esperado!)"
+                f"{k}={v}" for k, v in p.esperado.items()) or "(SEM VALOR ESPERADO — confira o formato!)"
             print(f"  {p.id}  ->  {alvo}")
 
     if args.seco:
         print("\n--seco: nada foi gasto. O parsing está acima; confira antes de rodar de verdade.")
+        if args.lacrado:
+            print("  ATENÇÃO: esta saída revela as perguntas lacradas. NÃO cole no chat.")
         return 0
 
     estado = _comum.preparar(args.perfil, args.ambiente)
