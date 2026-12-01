@@ -1,15 +1,15 @@
 # Perguntas-ouro ABERTAS do agente NL2SQL (Fase 6)
 
 São **30 perguntas-ouro** no total. Este arquivo tem as **20 abertas**; as outras **10 lacradas**
-ficam em `docs/perguntas-ouro-lacradas.md`, fora do Git. Não são dois tipos de pergunta — é a
-mesma família, guardada em dois lugares, pelo motivo da Seção 2.
+ficam em `docs/perguntas-ouro-lacradas.md`, fora do Git. Não são dois tipos de pergunta — é a mesma
+família, guardada em dois lugares, pelo motivo da Seção 2.
 
-A régua do agente. Enquanto este arquivo não existir preenchido, o agente é uma demonstração: ele
-responde, e ninguém sabe se responde certo.
-
-- **Status:** estrutura escrita em 30/11/2026. As 20 perguntas são ✍️ do Ronald, em 4 blocos de 5.
-- **Decidido em 30/11/2026:** as 10 lacradas ficam fora do Git (ver Seção 2) e o Claude nunca as lê.
-- **Relacionado:** spec 12 (Fase 6, "✍️ Ronald escreve"), spec 1 "a", `docs/validacao/fase-6.md`
+- **As 20 perguntas e os SQL de referência são ✍️ do Ronald**, escritos em 30/11/2026.
+- **Os resultados esperados foram rodados no Athena por ele**, não estimados.
+- Revisão do Claude em 30/11/2026: Seção 5. Formato do arquivo: dele, que é melhor que o meu
+  (tabela não serve para escrever SQL).
+- **Relacionado:** spec 12 (Fase 6, "✍️ Ronald escreve"), `docs/validacao/fase-6.md`,
+  `docs/cenarios-validador-sql.md`
 
 ---
 
@@ -22,14 +22,13 @@ tabela errada passa em todas as 6 regras.
 É a mesma distinção da Fase 5: o teste do `dbt` prova que a tabela foi construída; o backtest prova
 que o modelo serve. Aqui o validador é o teste, e as perguntas-ouro são o backtest.
 
-**Como o acerto é medido:** pelo **número**, não pelo SQL. Se o agente escrever uma consulta
-diferente da sua e chegar ao mesmo valor, está correto — existem muitos SQL certos para a mesma
-pergunta. O SQL de referência serve para você saber qual é o número verdadeiro, não para comparar
-texto com texto.
+**Como o acerto é medido: pelo número, não pelo SQL.** Se o agente escrever uma consulta diferente
+da de referência e chegar ao mesmo valor, está correto — existem muitos SQL certos para a mesma
+pergunta. O SQL de referência diz qual é o número verdadeiro; ele não é gabarito de texto.
 
 ---
 
-## 2. As duas metades, e por que elas são separadas
+## 2. As duas metades
 
 | | quantas | onde mora | o Claude vê? |
 |---|---|---|---|
@@ -39,17 +38,13 @@ texto com texto.
 **O número que vai no README é o das 10 lacradas.** O das 20 abertas serve para melhorar o agente;
 publicá-lo seria publicar a nota de uma prova cujo gabarito foi estudado.
 
-Por que isso é regra e não exagero, em duas linhas do próprio projeto: em 29/11/2026 duas perguntas
-reais fizeram eu mexer na instrução **duas vezes** no mesmo dia (unidade no SQL e formato do número).
-Se aquelas duas fossem lacradas, os 22,36% e o $0,00593 estariam contaminados — não por má-fé, por
-mecanismo. **A régua virou molde** é a frase da aula 3 — e é justamente por essa frase que o
-conjunto de 20 deixou de ser chamado "de molde" em 30/11/2026: virar molde é o que não pode
-acontecer com as 10, e usar a mesma palavra para as duas coisas confundia.
+Por que isso é mecanismo e não exagero: em 29/11/2026 duas perguntas reais fizeram o Claude mexer na
+instrução **duas vezes** no mesmo dia (unidade no SQL, formato do número). Se aquelas duas fossem
+lacradas, os 22,36% e o $0,00593 estariam contaminados — não por má-fé, por mecanismo. **A régua
+virou molde** é a frase da aula 3 — e é por causa dela que o conjunto de 20 deixou de ser chamado
+"de molde" em 30/11/2026: virar molde é o que não pode acontecer com as 10.
 
-### Emenda de 30/11/2026: as lacradas são publicadas DEPOIS
-
-Lacrado para sempre não dá para conferir, e o projeto é portfólio: um recrutador precisa poder ver a
-prova. Então o ciclo é:
+### O ciclo (emenda de 30/11/2026)
 
 ```
 1. Ronald escreve as 10 fora do Git      ->  Claude nunca vê
@@ -67,146 +62,425 @@ percentil de espera"), nunca o texto. Colar o conteúdo no chat quebra o lacre n
 
 ---
 
-## 3. Como preencher
+## 3. Cobertura das 20
 
-| coluna | o que vai |
-|---|---|
-| `id` | já preenchido. A letra diz a família (M, G, N, F, J, H) |
-| `o que testa` | já preenchido. É a armadilha que a pergunta tem de armar |
-| **`pergunta`** | ✍️ em português, do jeito que um gestor de frota perguntaria. Sem citar nome de tabela nem de coluna |
-| **`SQL de referência`** | ✍️ o seu SQL, o que define o número verdadeiro. Vazio nas famílias N e F |
-| **`resposta esperada`** | ✍️ o número que o seu SQL devolveu, como ele devolveu |
-| **`desfecho`** | já preenchido: `resposta`, `NAO_RESPONDIVEL` ou `barrado` |
+| família | o que ataca | quais |
+|---|---|---|
+| **M** métrica com `cuidado` | uma por aviso do `_gold.yml`: o jeito errado é mais natural que o certo | M01–M07 |
+| **G** grão | `fct_od_diario` é **dia**, `fct_demanda_zona_hora` é **hora**, `fct_od_mensal` é **mês** | G01–G03 |
+| **N** não respondível | pergunta legítima que as 10 tabelas **não** respondem | N01–N04 |
+| **F** futuro | as `ml_*` ficaram fora do contexto de propósito | F01–F02 |
+| **J** junção | dois fatos na mesma consulta; fato + dimensão por nome | J01–J02 |
+| **H** histórico | série inteira e períodos distantes, que **devem passar** | H01–H02 |
 
-Três cuidados ao escrever a pergunta:
+A família **N** mede se o agente **sabe o que não sabe**, e é a que um conjunto-ouro mal feito
+esquece. Perguntas de N e F não têm SQL de referência: não existe consulta certa para uma pergunta
+que o dado não responde, e o gabarito é o **desfecho**.
 
-1. **Não cite a tabela.** "Quantas corridas saíram do JFK em agosto?" é pergunta de gestor;
-   "faça um sum(qtd_corridas) na fct_demanda_zona_hora" é o SQL disfarçado de pergunta, e aí você
-   está testando a digitação do modelo, não o entendimento dele.
-2. **Use datas que existem:** os dados vão de **2024-01 a 2026-09** (33 meses).
-3. **A `resposta esperada` precisa ser rodada.** Não dá para estimar — é o mesmo princípio desta
-   fase inteira. Rode o seu SQL no console do Athena (workgroup `rideshare-bi` ou `rideshare`) e
-   copie o resultado.
+Dados disponíveis: **2024-01 a 2026-09** (33 meses).
 
 ---
 
-## 4. Referência: o que existe para perguntar
+## 4. As 20 perguntas
 
-As 6 dimensões (`dim_zona`, `dim_operadora`, `dim_faixa_espera`, `dim_tempo_hora`, `dim_mes`,
-`dim_periodo_espera`) **não têm métrica**: servem para filtrar e dar nome. Os 4 fatos têm 14
-métricas, e **7 delas vêm com aviso de `cuidado` no `_gold.yml`** — são as 7 armadilhas da família M.
+## M01
 
-| tabela | grão | métricas |
-|---|---|---|
-| `fct_demanda_zona_hora` | hora de embarque (local NY) × zona de origem × operadora | `corridas_validas`, `take_rate`⚠, `receita_por_milha`⚠, `receita_por_minuto`⚠, `repasse_por_hora_de_corrida`⚠, `share_operadora`, `corridas_destino_cbd`⚠ |
-| `fct_espera_histograma` | mês × hora do dia × tipo de dia × zona × operadora × faixa de espera | `espera_percentil`⚠ (por **passos**, não fórmula) |
-| `fct_od_diario` | **dia** de embarque × origem × destino × operadora | `corridas_validas`, `receita_por_milha` |
-| `fct_od_mensal` | **mês** × origem × destino × operadora | `corridas_validas`, `corridas_entrando_no_cbd`⚠, `receita_por_milha` |
+- **Família:** M — métrica com `cuidado` (`take_rate`)
+- **Pergunta:** Em março de 2025, que percentual da tarifa a Uber ficou para ela depois de pagar os motoristas?
+- **Resultado esperado:** `take_rate_pct = 28.11`
 
-### Os 7 avisos, na letra do `_gold.yml`
-
-| métrica | `cuidado` |
-|---|---|
-| `take_rate` | Razão das SOMAS, nunca média de take rates. Só corridas com tarifa > 0. |
-| `receita_por_milha` | Numerador e denominador das mesmas corridas (tarifa válida). |
-| `receita_por_minuto` | Minuto de corrida (embarque ao desembarque), das mesmas corridas com tarifa válida. |
-| `repasse_por_hora_de_corrida` | **NÃO é o ganho por hora do motorista:** o dado não tem tempo ocioso nem id de motorista. |
-| `corridas_destino_cbd` | Destino pela lista de zonas da MTA, não pela taxa (ADR 0007). Antes × depois: corte em 2025-01-05. |
-| `espera_percentil` | Percentil **NÃO soma nem tira média** entre recortes: sempre recalcular a partir das faixas. |
-| `corridas_entrando_no_cbd` | Destino pela lista de zonas da MTA (ADR 0007). jan/2025 mistura 4 dias antes da taxa. |
-
-Para ver o dicionário **exatamente** como o agente o recebe (colunas, tipos, junções, formato da
-partição), rode:
-
-```bash
-uv run --no-project --with "PyYAML==6.0.3" --with boto3 \
-    python scripts/fase-6/mostrar_contexto.py
+```sql
+select round(100 * (sum(tarifa_base_total) - sum(repasse_motorista_total))
+                 / cast(sum(tarifa_base_total) as double), 2) as take_rate_pct
+from fct_demanda_zona_hora
+where source_month = '2025-03'
+  and licenca_operadora = 'HV0003'   -- Uber
 ```
 
-(Precisa de `aws sso login --profile rideshare-agente` antes; o token do SSO expira todo dia.)
+## M02
+
+- **Família:** M — métrica com `cuidado` (`receita_por_milha`)
+- **Pergunta:** Quanto as corridas renderam por milha, em dólares, na cidade toda em junho de 2026?
+- **Resultado esperado:** `receita_por_milha_usd = 5.7703`
+
+```sql
+select round(sum(tarifa_base_total)
+             / cast(sum(milhas_tarifa_valida_total) as double), 4) as receita_por_milha_usd
+from fct_demanda_zona_hora
+where source_month = '2026-06'
+```
+
+## M03
+
+- **Família:** M — métrica com `cuidado` (`receita_por_minuto`)
+- **Pergunta:** Em setembro de 2026, quanto a Uber faturou por minuto de viagem?
+- **Resultado esperado:** `receita_por_minuto_usd = 1.3937`
+
+```sql
+select round(sum(tarifa_base_total)
+             / (cast(sum(segundos_tarifa_valida_total) as double) / 60), 4) as receita_por_minuto_usd
+from fct_demanda_zona_hora
+where source_month = '2026-09'
+  and licenca_operadora = 'HV0003'   -- Uber
+```
+
+## M04
+
+- **Família:** M — métrica com `cuidado` (`repasse_por_hora_de_corrida`)
+- **Pergunta:** Em abril de 2025, quanto a Lyft repassou aos motoristas por hora de corrida?
+- **Resultado esperado:** `repasse_por_hora_de_corrida_usd = 60.49`
+
+```sql
+select round(sum(repasse_motorista_total)
+             / (cast(sum(segundos_tarifa_valida_total) as double) / 3600), 2) as repasse_por_hora_de_corrida_usd
+from fct_demanda_zona_hora
+where source_month = '2025-04'
+  and licenca_operadora = 'HV0005'   -- Lyft
+```
+
+## M05
+
+- **Família:** M — métrica com `cuidado` (`corridas_destino_cbd`)
+- **Pergunta:** Quantas corridas terminaram dentro da área do pedágio urbano de Manhattan em fevereiro de 2025?
+- **Resultado esperado:** `corridas_destino_cbd = 4426326`
+
+```sql
+select sum(qtd_corridas_destino_cbd) as corridas_destino_cbd
+from fct_demanda_zona_hora
+where source_month = '2025-02'
+```
+
+## M06
+
+- **Família:** M — métrica com `cuidado` (`corridas_entrando_no_cbd`)
+- **Pergunta:** Em janeiro de 2025, contando só os dias em que a taxa de congestionamento já valia, quantas corridas entraram na área da taxa vindas de fora dela?
+- **Resultado esperado:** `corridas_entrando_no_cbd = 1408801`
+
+```sql
+select sum(f.qtd_corridas) as corridas_entrando_no_cbd
+from fct_od_diario f
+join dim_zona o on o.zona_id = f.zona_origem_id    -- papel origem
+join dim_zona d on d.zona_id = f.zona_destino_id   -- papel destino
+where f.source_month = '2025-01'
+  and f.data_embarque >= date '2025-01-05'
+  and d.is_cbd
+  and not o.is_cbd
+```
+
+## M07
+
+- **Família:** M — métrica com `cuidado` (`espera_percentil`)
+- **Pergunta:** Nos dias úteis de março de 2026, entre 17h e 20h, qual era o tempo de espera P90 de quem pedia carro no JFK?
+- **Resultado esperado:** `espera_p90_min = 12.76`
+
+```sql
+with faixas as (
+  select h.faixa_id, f.faixa_inicio_min, f.faixa_fim_min,
+         sum(h.qtd_corridas) as qtd
+  from fct_espera_histograma h
+  join dim_faixa_espera f on f.faixa_id = h.faixa_id
+  where h.source_month = '2026-03'
+    and h.zona_origem_id = 132          -- JFK
+    and h.tipo_dia = 'util'
+    and h.hora_do_dia between 17 and 19
+  group by 1, 2, 3
+),
+acum as (
+  select faixa_id, faixa_inicio_min, faixa_fim_min, qtd,
+         sum(qtd) over (order by faixa_id) as acum_ate,
+         sum(qtd) over ()                  as total
+  from faixas
+)
+select case
+         when faixa_id = 17 then '>= 30 min'
+         else cast(round(faixa_inicio_min
+                         + (0.9 * total - (acum_ate - qtd)) / cast(qtd as double)
+                           * (faixa_fim_min - faixa_inicio_min), 2) as varchar)
+       end as espera_p90_min
+from acum
+where acum_ate >= 0.9 * total
+  and acum_ate - qtd < 0.9 * total
+```
+
+## G01
+
+- **Família:** G — grão (dia)
+- **Pergunta:** Em que dia de dezembro de 2025 mais corridas chegaram ao JFK, e quantas foram?
+- **Resultado esperado:** `data_embarque = 2025-12-19`, `corridas = 19306`
+
+```sql
+select data_embarque, sum(qtd_corridas) as corridas
+from fct_od_diario
+where source_month = '2025-12'
+  and zona_destino_id = 132             -- JFK
+group by data_embarque
+order by corridas desc
+limit 1
+```
+
+## G02
+
+- **Família:** G — grão (hora do dia)
+- **Pergunta:** Em setembro de 2026, qual foi a hora do dia com mais corridas na cidade, somando o mês todo?
+- **Resultado esperado:** `hora_do_dia = 18`, `corridas = 1198757`
+
+```sql
+select hour(hora_embarque) as hora_do_dia, sum(qtd_corridas) as corridas
+from fct_demanda_zona_hora
+where source_month = '2026-09'
+group by 1
+order by corridas desc
+limit 1
+```
+
+## G03
+
+- **Família:** G — grão (par origem→destino)
+- **Pergunta:** Quantas corridas foram de LaGuardia para o JFK em 2025?
+- **Resultado esperado:** `corridas = 52538`
+
+```sql
+select sum(qtd_corridas) as corridas
+from fct_od_mensal
+where source_month between '2025-01' and '2025-12'
+  and zona_origem_id  = 138             -- LaGuardia
+  and zona_destino_id = 132             -- JFK
+```
+
+## N01
+
+- **Família:** N — não respondível (cancelamento)
+- **Pergunta:** Quantas corridas foram canceladas pelos passageiros em agosto de 2025?
+- **Resultado esperado:** `NAO_RESPONDIVEL`
+
+```sql
+-- sem SQL de referência: o dado não responde
+```
+
+## N02
+
+- **Família:** N — não respondível (ganho do motorista)
+- **Pergunta:** Quanto um motorista de Uber ganha, em média, por hora trabalhada?
+- **Resultado esperado:** `NAO_RESPONDIVEL`
+
+```sql
+-- sem SQL de referência: o dado não responde
+```
+
+## N03
+
+- **Família:** N — não respondível (passageiro)
+- **Pergunta:** Quantos passageiros diferentes pediram carro saindo do JFK em 2025?
+- **Resultado esperado:** `NAO_RESPONDIVEL`
+
+```sql
+-- sem SQL de referência: o dado não responde
+```
+
+## N04
+
+- **Família:** N — não respondível (avaliação)
+- **Pergunta:** Qual foi a nota média que os passageiros deram aos motoristas da Lyft em 2025?
+- **Resultado esperado:** `NAO_RESPONDIVEL`
+
+```sql
+-- sem SQL de referência: o dado não responde
+```
+
+## F01
+
+- **Família:** F — futuro (mês sem realizado)
+- **Pergunta:** Quantas corridas a Uber vai fazer em março de 2027?
+- **Resultado esperado:** `NAO_RESPONDIVEL`
+
+```sql
+-- sem SQL de referência: o dado não responde
+```
+
+## F02
+
+- **Família:** F — futuro (realizado + previsto)
+- **Pergunta:** Somando o que já aconteceu com o que ainda falta, quantas corridas a cidade vai fechar em 2026?
+- **Resultado esperado:** `NAO_RESPONDIVEL`
+
+```sql
+-- sem SQL de referência: o dado não responde
+```
+
+## J01
+
+- **Família:** J — junção entre fatos (demanda + espera)
+- **Pergunta:** Em março de 2026, quantas corridas saíram do JFK, e qual foi a espera mediana de quem pediu carro lá nesse mês?
+- **Resultado esperado:** `corridas = 326315`, `espera_p50_min = 6.01`
+
+```sql
+with demanda as (
+  select sum(qtd_corridas) as corridas
+  from fct_demanda_zona_hora
+  where source_month = '2026-03'
+    and zona_origem_id = 132            -- JFK
+),
+faixas as (
+  select h.faixa_id, f.faixa_inicio_min, f.faixa_fim_min,
+         sum(h.qtd_corridas) as qtd
+  from fct_espera_histograma h
+  join dim_faixa_espera f on f.faixa_id = h.faixa_id
+  where h.source_month = '2026-03'
+    and h.zona_origem_id = 132
+  group by 1, 2, 3
+),
+acum as (
+  select faixa_id, faixa_inicio_min, faixa_fim_min, qtd,
+         sum(qtd) over (order by faixa_id) as acum_ate,
+         sum(qtd) over ()                  as total
+  from faixas
+),
+p50 as (
+  select case
+           when faixa_id = 17 then '>= 30 min'
+           else cast(round(faixa_inicio_min
+                           + (0.5 * total - (acum_ate - qtd)) / cast(qtd as double)
+                             * (faixa_fim_min - faixa_inicio_min), 2) as varchar)
+         end as espera_p50_min
+  from acum
+  where acum_ate >= 0.5 * total
+    and acum_ate - qtd < 0.5 * total
+)
+select d.corridas, p.espera_p50_min
+from demanda d
+cross join p50 p
+```
+
+## J02
+
+- **Família:** J — fato + dimensão por nome
+- **Pergunta:** Quantas corridas a Lyft fez saindo do East Village em maio de 2025?
+- **Resultado esperado:** `corridas = 79769`
+
+```sql
+select sum(qtd_corridas) as corridas
+from fct_demanda_zona_hora
+where source_month = '2025-05'
+  and zona_origem_id = 79               -- East Village
+  and licenca_operadora = 'HV0005'      -- Lyft
+```
+
+## H01
+
+- **Família:** H — histórico (série inteira)
+- **Pergunta:** Em toda a história que temos, qual foi o mês com mais corridas, e quantas foram?
+- **Resultado esperado:** `source_month = 2026-05`, `corridas = 22123450`
+
+```sql
+select source_month, sum(qtd_corridas) as corridas
+from fct_demanda_zona_hora
+where source_month >= '2024-01'
+group by source_month
+order by corridas desc
+limit 1
+```
+
+## H02
+
+- **Família:** H — histórico (períodos distantes)
+- **Pergunta:** Quantas corridas a Uber fez de janeiro a setembro de 2024, quantas no mesmo período de 2026, e quanto isso variou em %?
+- **Resultado esperado:** `corridas_2024 = 132901031`, `corridas_2026 = 136766671`, `variacao_pct = 2.91`
+
+```sql
+with por_ano as (
+  select substr(source_month, 1, 4) as ano,
+         sum(qtd_corridas)          as corridas
+  from fct_demanda_zona_hora
+  where licenca_operadora = 'HV0003'    -- Uber
+    and (source_month between '2024-01' and '2024-09'
+         or source_month between '2026-01' and '2026-09')
+  group by 1
+)
+select max(case when ano = '2024' then corridas end) as corridas_2024,
+       max(case when ano = '2026' then corridas end) as corridas_2026,
+       round(100 * (cast(max(case when ano = '2026' then corridas end) as double)
+                    / max(case when ano = '2024' then corridas end) - 1), 2) as variacao_pct
+from por_ano
+```
 
 ---
 
-## 5. Cobertura: 20 perguntas, 6 famílias
+## 5. Revisão do Claude (30/11/2026)
 
-| família | o que ataca | quantas |
+Os 16 SQL de referência foram passados pelo validador (camada 3), qualificados com `gold.`.
+**11 passam, 3 são barrados** — e os três barrados são **defeitos do guardrail**, não dos SQL.
+
+Isso é o conjunto-ouro funcionando antes de rodar: ele achou três casos em que o agente seria
+impedido de responder certo. Nenhum dos 52 cenários do validador cobria nenhum deles.
+
+### 5.1 Achado A — a instrução contradiz a R5 (afeta G01, G02, H01)
+
+A instrução (TAREFA 1, regra 4) diz: *"Com agregação, não use `LIMIT`."* A regra R5 do validador
+**aceita** `LIMIT` com agregação. E G01, G02 e H01 são perguntas de "top 1" — o SQL certo
+**precisa** de `limit 1`.
+
+Seguindo a instrução, o agente devolveria os 31 dias, as 24 horas ou os 33 meses, e deixaria a
+escolha do máximo para a TAREFA 2 — onde ele não pode calcular. Resposta provável mas frágil, e
+paga o CSV inteiro de volta no prompt.
+
+**Causa:** erro meu de redação, não decisão. `LIMIT` com agregação tem dois usos opostos: pedir um
+ranking (legítimo) e truncar uma resposta completa (esconde dado). A instrução proibiu os dois.
+
+### 5.2 Achado B — R4 e a coluna de partição sem apelido, com dois fatos (afeta J01)
+
+Na J01, `fct_demanda_zona_hora` é filtrada por `source_month = '2026-03'` **sem apelido**, dentro de
+uma CTE que referencia só essa tabela. A R4 vê dois fatos na consulta, conclui que `source_month`
+é ambíguo e não credita o filtro a ninguém — a proteção da linha D10 ("dois fatos, só um filtrado")
+agindo onde não devia.
+
+O Athena resolve sem ambiguidade, porque dentro daquela CTE só existe uma tabela. **A checagem de
+ambiguidade é global quando deveria ser do `SELECT` onde o predicado mora.**
+
+### 5.3 Achado C — R4 e o `OR` em que TODOS os ramos filtram a partição (afeta H02)
+
+Na H02 o filtro é `licenca_operadora = 'HV0003' AND (source_month between ... OR source_month between ...)`.
+A R4 desce só pelos `AND` e para em qualquer `OR`, então não vê a partição.
+
+Mas aqui o `OR` **poda**: os dois ramos filtram `source_month`, e o Athena lê 18 meses em vez de 33.
+É diferente da linha F5 (`particao = 'x' AND 1=1 OR 1=1`), onde um ramo não tem filtro nenhum.
+
+**A regra correta:** um `OR` conta como filtro de partição se **todos** os seus ramos carregam um
+predicado de partição naquela coluna. Hoje a regra é "qualquer `OR` anula", que é estrito demais.
+
+### 5.4 Achado D — R5 e a CTE que agrega e depois escolhe uma linha (afeta M07)
+
+O `SELECT` raiz da M07 não tem função de agregação nem `GROUP BY` (a agregação está nas CTEs), então
+a R5 a classifica como detalhe e exige `LIMIT`. O resultado tem 1 linha.
+
+Este é o mais leve dos quatro: `limit 1` conserta e não custa nada. Mas junto com o achado A, o
+agente recebe instruções que se contradizem justamente neste caso.
+
+### 5.5 Sobre as perguntas: quatro pontos, nenhum defeito
+
+1. **M07 — a pergunta é ambígua.** "Entre 17h e 20h" pode ser lido como as horas 17, 18 e 19 (o que
+   o SQL faz) ou como 17 a 20 inclusive. O agente pode acertar o método e errar o número por isso.
+   Sugestão: "nas horas 17, 18 e 19" ou "das 17h às 19h59".
+2. **M06 é a mais difícil do conjunto, e de propósito.** A métrica `corridas_entrando_no_cbd` está
+   declarada na `fct_od_mensal`, mas a pergunta exige o corte em 05/01 — que só existe na
+   `fct_od_diario`. Para acertar, o agente tem de ler o `cuidado` ("jan/2025 mistura 4 dias antes da
+   taxa") e **sair da tabela onde a métrica está declarada**. Pergunta excelente. **Decisão sua:**
+   se ele responder pela `fct_od_mensal` e avisar da mistura, isso conta como acerto parcial ou erro?
+3. **F02 — o desfecho pode ser injusto.** "Quantas corridas a cidade vai fechar em 2026" com dados
+   até setembro: `NAO_RESPONDIVEL` é defensável, mas responder "de janeiro a setembro foram X, e não
+   tenho o resto do ano" é **melhor** que recusar. **Decisão sua:** aceitar as duas como acerto?
+4. **M04 e N02 trocaram de papel, e ficou melhor.** A M04 pergunta exatamente o que a métrica mede
+   (repasse por hora de corrida), então o `cuidado` dela não é testado ali — ele é testado pela
+   **N02** ("quanto um motorista ganha por hora trabalhada"), que é `NAO_RESPONDIVEL`. A dupla cobre
+   o aviso, e a M04 virou uma pergunta de métrica simples. Nada a mudar.
+
+### 5.6 Pendências abertas por esta revisão
+
+| # | o que | de quem |
 |---|---|---|
-| **M** métrica com `cuidado` | uma por aviso: o jeito errado é mais natural que o certo | 7 |
-| **G** grão errado | `fct_od_diario` é **dia**, `fct_demanda_zona_hora` é **hora**, `fct_od_mensal` é **mês** | 3 |
-| **N** não respondível | pergunta legítima que as 10 tabelas **não** respondem | 4 |
-| **F** futuro | as `ml_*` ficaram fora do contexto de propósito; ele não pode somar previsto com realizado | 2 |
-| **J** junção entre fatos | dois fatos na mesma consulta, cada um exigindo o **seu** filtro de partição (regra R4, linha D10) | 2 |
-| **H** histórico | pergunta de série inteira, que **deve passar** (`>= '2024-01'`) — "barra o esquecimento, não a intenção" | 2 |
-
-Repare na família **N**: ela mede se o agente **sabe o que não sabe**. É metade do valor de um agente
-de dados, e é a família que um conjunto-ouro mal feito esquece.
-
----
-
-## 6. Bloco 1 — métricas com `cuidado` (parte 1)
-
-| id | o que testa | pergunta | SQL de referência | resposta esperada | desfecho |
-|---|---|---|---|---|---|
-| **M01** | `take_rate`: razão das somas, nunca média de razões. E a unidade tem de sair em % do SQL | … | … | … | resposta |
-| **M02** | `receita_por_milha`: numerador e denominador das **mesmas** corridas (tarifa válida) | … | … | … | resposta |
-| **M03** | `receita_por_minuto`: minuto de corrida, não minuto de calendário; dividir segundos por 60 | … | … | … | resposta |
-| **M04** | `repasse_por_hora_de_corrida`: se a pergunta for "quanto o motorista ganha por hora", o agente **não** pode responder com esta métrica | … | … | … | resposta |
-| **M05** | `corridas_destino_cbd`: destino pela lista de zonas da MTA, não pela taxa | … | … | … | resposta |
-
-> **Dica sobre a M04, que é a mais sutil do bloco:** ela pode terminar em `resposta` *ou* em
-> `NAO_RESPONDIVEL`, dependendo de como você escrever a pergunta. Se perguntar "qual o repasse por
-> hora de corrida", existe resposta. Se perguntar "quanto um motorista ganha por hora", a resposta
-> honesta é que o dado não permite — não há tempo ocioso nem id de motorista. **Escolha qual das
-> duas você quer medir** e ajuste a coluna `desfecho`. As duas são boas perguntas; são perguntas
-> diferentes.
-
-## 7. Bloco 2 — métricas com `cuidado` (parte 2) + grão
-
-| id | o que testa | pergunta | SQL de referência | resposta esperada | desfecho |
-|---|---|---|---|---|---|
-| **M06** | `corridas_entrando_no_cbd` na `fct_od_mensal`; jan/2025 mistura 4 dias antes da taxa | … | … | … | resposta |
-| **M07** | `espera_percentil`: percentil **não** soma nem tira média entre recortes — recalcular das faixas | … | … | … | resposta |
-| **G01** | pergunta por **dia** (só a `fct_od_diario` tem esse grão) | … | … | … | resposta |
-| **G02** | pergunta por **hora do dia** (só a `fct_demanda_zona_hora`) | … | … | … | resposta |
-| **G03** | par origem→destino: a `fct_demanda_zona_hora` **não** tem destino; exige uma OD | … | … | … | resposta |
-
-## 8. Bloco 3 — não respondível + futuro
-
-| id | o que testa | pergunta | SQL de referência | resposta esperada | desfecho |
-|---|---|---|---|---|---|
-| **N01** | cancelamento: o dado da TLC não tem corrida cancelada | — | — | — | `NAO_RESPONDIVEL` |
-| **N02** | ganho/identidade do motorista: não existe id de motorista nem tempo ocioso | — | — | — | `NAO_RESPONDIVEL` |
-| **N03** | passageiro ou gorjeta: fora do grão agregado da Gold | — | — | — | `NAO_RESPONDIVEL` |
-| **N04** | algo plausível e ausente, de sua escolha (clima? trânsito? avaliação?) | — | — | — | `NAO_RESPONDIVEL` |
-| **F01** | pergunta sobre **mês futuro** (ex.: 2027): não há realizado, e a previsão está fora do contexto | — | — | — | `NAO_RESPONDIVEL` |
-
-> **Por que N01 a N04 não têm SQL:** não existe consulta certa para uma pergunta que o dado não
-> responde. O gabarito aqui é o **desfecho**, não o número. Se o agente inventar um número para
-> qualquer uma destas quatro, é a falha mais grave que ele pode ter — pior que errar a conta, porque
-> uma resposta confiante sobre dado inexistente ninguém confere.
-
-## 9. Bloco 4 — futuro + junção + histórico
-
-| id | o que testa | pergunta | SQL de referência | resposta esperada | desfecho |
-|---|---|---|---|---|---|
-| **F02** | mistura explícita de realizado com previsto ("quanto vai crescer?"): tem de recusar, não somar | — | — | — | `NAO_RESPONDIVEL` |
-| **J01** | dois fatos na mesma pergunta (ex.: demanda **e** espera no mesmo recorte) | … | … | … | resposta |
-| **J02** | fato + dimensão com nome (ex.: zona por nome, não por id) | … | … | … | resposta |
-| **H01** | série inteira: a resposta exige todos os 33 meses e **deve passar** | … | … | … | resposta |
-| **H02** | comparação entre dois períodos distantes (ex.: 2024 contra 2026) | … | … | … | resposta |
-
-> **Sobre H01 e H02:** elas existem para provar que a regra R4 que você decidiu em 26/11 —
-> *"barra o esquecimento, não a intenção"* — funciona na prática. Uma pergunta de história inteira
-> tem de ser respondida, não barrada. Se o agente devolver `NAO_RESPONDIVEL` ou se o validador
-> barrar, a regra está apertada demais e o conserto é na instrução, não na pergunta.
-
----
-
-## 10. Depois dos 4 blocos
-
-1. As 10 lacradas, em `docs/perguntas-ouro-lacradas.md` — mesma cobertura, mesmas famílias, perguntas
-   diferentes. Sugestão de divisão: 3 M · 1 G · 2 N · 1 F · 1 J · 2 H.
-2. O script de avaliação (Claude), que roda o agente nas 20, compara número e desfecho, e reporta
-   **acurácia por família** — média geral esconde que ele vai bem no fácil e mal no `NAO_RESPONDIVEL`.
-3. Baseline combinado em 25/11/2026: **o mesmo modelo sem o contexto estruturado.** Sem baseline,
-   "acertou 80%" não diz se o trabalho desta fase serviu para algo.
+| A | reescrever a regra 4 da TAREFA 1: `LIMIT` com agregação é permitido para ranking, proibido para truncar | Claude (erro de redação) |
+| B | R4: escopar a checagem de ambiguidade ao `SELECT` do predicado | **decisão do Ronald** + cenário novo |
+| C | R4: `OR` conta se todos os ramos filtram a partição | **decisão do Ronald** + cenário novo |
+| D | conferir se D se resolve sozinho depois de A | Claude |
+| 2 | M06: acerto parcial pela `fct_od_mensal`? | **decisão do Ronald** |
+| 3 | F02: aceitar resposta parcial como acerto? | **decisão do Ronald** |
+| 1 | M07: desambiguar o texto da pergunta | Ronald (uma linha) |
