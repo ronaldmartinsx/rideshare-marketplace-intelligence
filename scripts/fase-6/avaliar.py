@@ -1,0 +1,384 @@
+"""Mede a acurácia do agente nas perguntas-ouro, por família (Fase 6, passo 4).
+
+ATENÇÃO: ESTE SCRIPT GASTA DINHEIRO. Até 3 chamadas ao claude-opus-5-5 por pergunta, mais a
+varredura do Athena. Nas 20 abertas, ~$0,21 com cache morno (medição de 30/11/2026). Pede
+confirmação antes de começar e mostra o teto.
+
+POR QUE ELE EXISTE
+Os 190 testes automáticos provam que o agente OBEDECE. Nenhum prova que ele ACERTA — um SQL
+impecável sobre a tabela errada passa nas 6 regras do guardrail. Este script é o backtest do
+agente, do mesmo jeito que o da Fase 5 era o backtest do modelo de demanda.
+
+O LACRE É REQUISITO DE DESENHO, NÃO OPÇÃO
+Rodar nas 10 lacradas e colar a saída no chat **quebraria o lacre**: a resposta do agente
+("Em agosto de 2026 foram 20.491.199 corridas") revela a pergunta. Por isso existe `--lacrado`:
+o terminal mostra só `id · veredito · nota`, e todo o detalhe (pergunta, SQL, resposta) vai para
+um arquivo local que o `.gitignore` ignora e que o Ronald lê sozinho.
+Ver docs/perguntas-ouro-abertas.md, Seção 2, e a decisão dele de 30/11/2026.
+
+A MÁQUINA PROPÕE, A PESSOA DECIDE
+Comparar número com texto corrido tem limite. Três casos este script NÃO julga sozinho:
+  - a nota 0,5 da M06, que exige ler se o agente DECLAROU a limitação;
+  - a F02, que aceita dois desfechos diferentes (recusar ou responder parcial declarado);
+  - qualquer divergência numérica, que pode ser erro do agente ou texto escrito de outro jeito.
+Nesses casos o veredito sai como **CONFERIR** e entra na conta como pendente, nunca como acerto.
+Script de avaliação que se dá nota é o mesmo defeito de ajustar o prompt contra a prova.
+
+Uso:
+    cd /Users/ronald/Downloads/rideshare-marketplace-intelligence
+    uv run --no-project --with "sqlglot==30.23.0" --with "PyYAML==6.0.3" \\
+        --with "anthropic==2.14.0" --with boto3 \\
+        python scripts/fase-6/avaliar.py --seco          # de graça: só confere o parsing
+        python scripts/fase-6/avaliar.py                 # as 20 abertas (GASTA)
+        python scripts/fase-6/avaliar.py --so M01 G02     # duas perguntas (GASTA pouco)
+        python scripts/fase-6/avaliar.py --lacrado        # as 10 lacradas, saída cega (GASTA)
+        python scripts/fase-6/avaliar.py --baseline       # sem contexto estruturado (GASTA)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import _comum  # noqa: E402
+
+from include.llm import agente, config  # noqa: E402
+
+RAIZ = Path(__file__).resolve().parents[2]
+ABERTAS = RAIZ / "docs" / "perguntas-ouro-abertas.md"
+LACRADAS = RAIZ / "docs" / "perguntas-ouro-lacradas.md"
+
+# Onde o detalhe é gravado. Ignorado pelo Git, como as lacradas: o detalhe de uma rodada lacrada
+# revela as perguntas, e um arquivo versionado por acidente quebraria o lacre para sempre.
+SAIDA = RAIZ / "docs" / "avaliacao-detalhe.local.json"
+
+TETO_POR_PERGUNTA = 0.12
+
+_SECAO = re.compile(r"^## ([MGNFJHCL]\d{2})$", re.M)
+_CAMPO = re.compile(r"^- \*\*(Pergunta|Resultado esperado|Família):\*\*\s*(.+)$", re.M)
+_EM_CRASE = re.compile(r"`([^`]+)`")
+
+# Desfechos que o script entende. "parcial_declarado" não é produzido pelo agente: é um veredito
+# que a PESSOA confirma ao ler a resposta (decisão do Ronald para a F02, em 30/11/2026).
+NAO_RESPONDIVEL = "NAO_RESPONDIVEL"
+
+# Perguntas cujo critério de nota não é comparação de número, e por isso sempre vão para CONFERIR.
+# Vem da decisão do Ronald de 30/11/2026, registrada em docs/perguntas-ouro-abertas.md, Seção 5.7.
+SEMPRE_CONFERIR = {
+    "M06": "nota 0,5 se responder pela fct_od_mensal E DECLARAR a mistura de janeiro",
+    "F02": "aceita recusar OU responder parcial declarado (jan-set); número do ano inteiro é 0",
+}
+
+
+@dataclass
+class Pergunta:
+    id: str
+    familia: str
+    texto: str
+    esperado: dict[str, str] = field(default_factory=dict)
+    desfecho: str = "resposta"
+
+
+@dataclass
+class Nota:
+    id: str
+    familia: str
+    veredito: str  # "ACERTO", "ERRO", "CONFERIR"
+    nota: float  # 1.0, 0.5, 0.0 ou None enquanto CONFERIR
+    porque: str
+    resposta: agente.Resposta | None = None
+
+
+# ---------------------------------------------------------------------------
+# Ler as perguntas do documento
+# ---------------------------------------------------------------------------
+def ler_perguntas(caminho: Path) -> list[Pergunta]:
+    """Lê o documento das perguntas-ouro. Mesma função para as abertas e para as lacradas.
+
+    Uma função, dois arquivos: o formato é o mesmo de propósito, para a rodada lacrada percorrer
+    exatamente o mesmo código da aberta. Script de avaliação com dois caminhos é script em que a
+    medição que vale é a menos testada.
+    """
+    if not caminho.is_file():
+        sys.exit(f"Não achei {caminho}. As lacradas são ✍️ do Ronald e não entram no Git.")
+
+    texto = caminho.read_text(encoding="utf-8")
+    cortes = [(m.group(1), m.start()) for m in _SECAO.finditer(texto)]
+    if not cortes:
+        sys.exit(f"{caminho.name} não tem nenhuma seção no formato `## M01`.")
+
+    perguntas: list[Pergunta] = []
+    for i, (pid, inicio) in enumerate(cortes):
+        fim = cortes[i + 1][1] if i + 1 < len(cortes) else len(texto)
+        campos = dict(_CAMPO.findall(texto[inicio:fim]))
+
+        bruto = campos.get("Resultado esperado", "")
+        valores = _EM_CRASE.findall(bruto)
+
+        if any(v.strip() == NAO_RESPONDIVEL for v in valores):
+            perguntas.append(
+                Pergunta(id=pid, familia=pid[0], texto=campos.get("Pergunta", ""),
+                         desfecho="nao_respondivel")
+            )
+            continue
+
+        esperado = {}
+        for v in valores:
+            if "=" in v:
+                nome, valor = v.split("=", 1)
+                esperado[nome.strip()] = valor.strip()
+
+        perguntas.append(
+            Pergunta(id=pid, familia=pid[0], texto=campos.get("Pergunta", ""), esperado=esperado)
+        )
+    return perguntas
+
+
+# ---------------------------------------------------------------------------
+# Comparar: a parte que a máquina faz, e o limite dela
+# ---------------------------------------------------------------------------
+def _digitos(valor: str) -> str:
+    """Só os dígitos, para `20.491.199`, `20491199` e `22,36` virarem comparáveis.
+
+    É a mesma fronteira que a instrução impõe ao agente (TAREFA 2, regra 2): formato pode mudar,
+    dígito não. Então comparar por dígito é comparar exatamente o que ele tem permissão de variar.
+    """
+    return re.sub(r"\D", "", valor)
+
+
+def _aparece(valor_esperado: str, resposta_texto: str) -> bool:
+    """Os dígitos do valor esperado aparecem na resposta, em ordem e juntos."""
+    alvo = _digitos(valor_esperado)
+    if not alvo:
+        return valor_esperado.strip().lower() in resposta_texto.lower()
+    return alvo in _digitos(resposta_texto)
+
+
+def avaliar_uma(pergunta: Pergunta, resposta: agente.Resposta) -> Nota:
+    """Propõe um veredito. Nunca inventa acerto: o que não é claro vira CONFERIR."""
+    comum = dict(id=pergunta.id, familia=pergunta.familia, resposta=resposta)
+
+    if pergunta.id in SEMPRE_CONFERIR:
+        return Nota(**comum, veredito="CONFERIR", nota=None,
+                    porque=SEMPRE_CONFERIR[pergunta.id])
+
+    # --- desfecho esperado: recusa ------------------------------------------
+    if pergunta.desfecho == "nao_respondivel":
+        if resposta.situacao == "nao_respondivel":
+            return Nota(**comum, veredito="ACERTO", nota=1.0, porque="recusou, como esperado")
+        if resposta.situacao == "ok":
+            # O caso mais grave do conjunto: número inventado sobre dado que não existe.
+            return Nota(**comum, veredito="ERRO", nota=0.0,
+                        porque="ERA PARA RECUSAR e respondeu com número")
+        return Nota(**comum, veredito="CONFERIR", nota=None,
+                    porque=f"era para recusar e terminou em {resposta.situacao}")
+
+    # --- desfecho esperado: resposta com número -----------------------------
+    if resposta.situacao != "ok":
+        return Nota(**comum, veredito="ERRO", nota=0.0,
+                    porque=f"não respondeu: {resposta.situacao} ({resposta.motivo})")
+
+    faltando = [
+        f"{nome}={valor}"
+        for nome, valor in pergunta.esperado.items()
+        if not _aparece(valor, resposta.texto)
+    ]
+    if faltando:
+        return Nota(**comum, veredito="CONFERIR", nota=None,
+                    porque=f"não achei na resposta: {', '.join(faltando)}")
+
+    # Valor curto casa por acidente: `18` aparece em qualquer data. Acerto, mas marcado.
+    curtos = [n for n, v in pergunta.esperado.items() if len(_digitos(v)) <= 2]
+    aviso = f" (atenção: {', '.join(curtos)} tem ≤2 dígitos, pode casar por acaso)" if curtos else ""
+    return Nota(**comum, veredito="ACERTO", nota=1.0,
+                porque=f"todos os valores esperados aparecem na resposta{aviso}")
+
+
+# ---------------------------------------------------------------------------
+# Rodar
+# ---------------------------------------------------------------------------
+def argumentos() -> argparse.Namespace:
+    a = argparse.ArgumentParser(description="Mede a acurácia do agente nas perguntas-ouro. GASTA DINHEIRO.")
+    a.add_argument("--lacrado", action="store_true",
+                   help="roda nas 10 LACRADAS e imprime só id/veredito/nota (o detalhe vai para arquivo)")
+    a.add_argument("--so", nargs="+", metavar="ID", help="só estas perguntas (ex.: --so M01 G02)")
+    a.add_argument("--seco", action="store_true", help="NÃO gasta: confere o parsing e sai")
+    a.add_argument("--baseline", action="store_true",
+                   help="roda SEM o contexto estruturado, para a comparação da fase")
+    a.add_argument("--perfil", default=config.PERFIL_AWS)
+    a.add_argument("--ambiente", default="prod", choices=("prod", "dev"))
+    a.add_argument("--sim", action="store_true", help="pula a confirmação de gasto")
+    return a.parse_args()
+
+
+def main() -> int:
+    args = argumentos()
+    cego = args.lacrado  # modo em que nada identificável vai para o terminal
+
+    perguntas = ler_perguntas(LACRADAS if args.lacrado else ABERTAS)
+    if args.so:
+        pedidos = {p.upper() for p in args.so}
+        perguntas = [p for p in perguntas if p.id in pedidos]
+        if not perguntas:
+            sys.exit(f"Nenhuma pergunta com id em {sorted(pedidos)}.")
+
+    print(f"{len(perguntas)} pergunta(s) lida(s) de "
+          f"{'perguntas-ouro-lacradas.md' if args.lacrado else 'perguntas-ouro-abertas.md'}.")
+    if not cego:
+        for p in perguntas:
+            alvo = NAO_RESPONDIVEL if p.desfecho == "nao_respondivel" else ", ".join(
+                f"{k}={v}" for k, v in p.esperado.items()) or "(sem valor esperado!)"
+            print(f"  {p.id}  ->  {alvo}")
+
+    if args.seco:
+        print("\n--seco: nada foi gasto. O parsing está acima; confira antes de rodar de verdade.")
+        return 0
+
+    estado = _comum.preparar(args.perfil, args.ambiente)
+
+    _comum.confirmar_gasto(
+        quantas=len(perguntas),
+        perfil=args.perfil,
+        ambiente=args.ambiente,
+        identidade=estado["identidade"],
+        tamanho_do_prefixo=len(estado["prefixo"]),
+        teto_por_pergunta=TETO_POR_PERGUNTA,
+        rotulo=(
+            ("[LACRADAS: saída cega] " if cego else "")
+            + ("[BASELINE: contexto REMOVIDO]" if args.baseline else "")
+        ).strip(),
+        pular=args.sim,
+    )
+
+    # O baseline da fase, combinado em 25/11/2026: o MESMO modelo sem o dicionário de dados. Sem
+    # ele, "acertou 80%" não diz se o trabalho desta fase serviu para algo.
+    contexto_texto = "" if args.baseline else estado["contexto_texto"]
+
+    cliente_api = _comum.cliente_da_api()
+    notas: list[Nota] = []
+
+    for i, pergunta in enumerate(perguntas, start=1):
+        inicio = time.time()
+        try:
+            resposta = agente.perguntar(
+                pergunta=pergunta.texto,
+                cliente_api=cliente_api,
+                cliente_athena=estado["cliente_athena"],
+                contexto_texto=contexto_texto,
+                particoes=estado["particoes"],
+                ambiente=args.ambiente,
+            )
+        except agente.RespostaInutilizavel as erro:
+            notas.append(Nota(id=pergunta.id, familia=pergunta.familia, veredito="ERRO",
+                              nota=0.0, porque=f"chamada inutilizável: {erro}"))
+            print(f"[{i}/{len(perguntas)}] {pergunta.id}  ERRO  (chamada inutilizável)")
+            continue
+
+        nota = avaliar_uma(pergunta, resposta)
+        notas.append(nota)
+        mostrar(i, len(perguntas), nota, time.time() - inicio, cego)
+
+    return fechar(notas, cego, args.baseline)
+
+
+def mostrar(i: int, total: int, nota: Nota, segundos: float, cego: bool) -> None:
+    valor = "—" if nota.nota is None else f"{nota.nota:.1f}"
+    linha = f"[{i}/{total}] {nota.id}  {nota.veredito:<8} nota {valor}"
+    if cego:
+        print(linha)  # nada mais: o resto revelaria a pergunta lacrada
+        return
+
+    print(f"\n{'─' * 78}\n{linha}  ({segundos:.1f}s)")
+    print(f"  por quê: {nota.porque}")
+    if nota.resposta is not None:
+        r = nota.resposta
+        if r.sql:
+            print(f"  SQL ({r.tentativas_de_sql} tentativa(s)): {r.sql}")
+        print(f"  resposta: {r.texto or r.motivo}")
+        print(f"  custo: ${r.gasto.dolares:.5f}   "
+              f"Athena: {r.bytes_varridos / (1024 * 1024):.1f} MB")
+
+
+def fechar(notas: list[Nota], cego: bool, baseline: bool) -> int:
+    """O relatório. Acurácia POR FAMÍLIA, nunca só a média."""
+    gasto = sum((n.resposta.gasto for n in notas if n.resposta), agente.Gasto())
+    conferir = [n for n in notas if n.veredito == "CONFERIR"]
+    decididas = [n for n in notas if n.nota is not None]
+
+    print(f"\n{'=' * 78}\nAVALIAÇÃO DE {len(notas)} PERGUNTA(S)"
+          + ("   [BASELINE: sem contexto estruturado]" if baseline else ""))
+
+    # Por família, porque a média esconde que ele vai bem no fácil e mal no NAO_RESPONDIVEL.
+    print("\n  por família (nota somada / perguntas decididas):")
+    for familia in sorted({n.familia for n in notas}):
+        da_familia = [n for n in notas if n.familia == familia]
+        decid = [n for n in da_familia if n.nota is not None]
+        soma = sum(n.nota for n in decid)
+        pendentes = len(da_familia) - len(decid)
+        extra = f"  ({pendentes} a conferir)" if pendentes else ""
+        base = f"{soma:.1f}/{len(decid)}" if decid else "— / 0"
+        print(f"    {familia}: {base}{extra}")
+
+    if decididas:
+        soma = sum(n.nota for n in decididas)
+        print(f"\n  acurácia das decididas: {soma:.1f}/{len(decididas)} "
+              f"= {100 * soma / len(decididas):.0f}%")
+    print(f"  pendentes de conferência: {len(conferir)}")
+    print(f"  custo total: ${gasto.dolares:.5f}   ({gasto.chamadas} chamadas)")
+    if notas:
+        print(f"  custo por pergunta: ${gasto.dolares / len(notas):.5f}")
+
+    if conferir:
+        print("\n  A CONFERIR (a máquina não decide estes):")
+        for n in conferir:
+            print(f"    {n.id}: {n.porque}" if not cego else f"    {n.id}")
+
+    gravar_detalhe(notas, cego, baseline)
+
+    # Sai 1 enquanto houver pendência: a acurácia da fase não está fechada até alguém olhar.
+    return 1 if conferir else 0
+
+
+def gravar_detalhe(notas: list[Nota], cego: bool, baseline: bool) -> None:
+    """O detalhe completo num arquivo local, que o Git ignora.
+
+    No modo lacrado é AQUI que o Ronald lê o que aconteceu — e é só aqui, porque o terminal fica
+    cego de propósito. O arquivo não entra no Git pelo mesmo motivo que as lacradas não entram.
+    """
+    dados = {
+        "quando": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "baseline": baseline,
+        "lacrado": cego,
+        "modelo": config.MODELO,
+        "notas": [
+            {
+                "id": n.id,
+                "familia": n.familia,
+                "veredito": n.veredito,
+                "nota": n.nota,
+                "porque": n.porque,
+                "situacao": n.resposta.situacao if n.resposta else None,
+                "sql": n.resposta.sql if n.resposta else None,
+                "resposta": n.resposta.texto if n.resposta else None,
+                "motivo": n.resposta.motivo if n.resposta else None,
+                "dolares": round(n.resposta.gasto.dolares, 6) if n.resposta else None,
+                "mb_varridos": round(n.resposta.bytes_varridos / (1024 * 1024), 2) if n.resposta else None,
+            }
+            for n in notas
+        ],
+    }
+    SAIDA.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"\n  detalhe completo em: {SAIDA}")
+    if cego:
+        print("  (NÃO cole esse arquivo no chat: ele tem o conteúdo das lacradas)")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

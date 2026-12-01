@@ -85,6 +85,9 @@ data/
 # Elas são publicadas DEPOIS da medição, com a instrução congelada (ver
 # docs/perguntas-ouro-abertas.md, Seção 2). Quando isso acontecer, apagar esta entrada.
 docs/perguntas-ouro-lacradas.md
+# Detalhe de uma rodada de avaliacao: numa rodada LACRADA ele tem o conteudo das 10
+# perguntas, entao versiona-lo por acidente quebraria o lacre para sempre.
+docs/avaliacao-detalhe.local.json
 
 # =============================================================
 # Sistema operacional

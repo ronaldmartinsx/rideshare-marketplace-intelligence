@@ -52,9 +52,15 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "airflow"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from include.llm import agente, config, contexto, prompt  # noqa: E402
+import _comum  # noqa: E402
+
+from include.llm import agente, config  # noqa: E402
+
+# A montagem de ambiente (chave, perfil, identidade, contexto) mora no _comum.py, compartilhada
+# com o avaliar.py. Copiada em dois lugares, a leitura da CHAVE seria duas chances de alguém
+# "simplificar" errado — foi exatamente ali que nasceu o bug do `cut -d= -f2`.
 
 # A primeira é a MESMA pergunta da medição de 26/11/2026, de propósito: é o único jeito de comparar
 # o custo de hoje com o de antes do guardrail. A segunda é diferente para provar o cache — se o
@@ -81,120 +87,6 @@ def argumentos() -> argparse.Namespace:
     )
     analisador.add_argument("--sim", action="store_true", help="pula a confirmação de gasto")
     return analisador.parse_args()
-
-
-CAMINHO_DO_ENV = Path(__file__).resolve().parents[2] / "airflow" / ".env"
-
-
-def chave_do_env(caminho: Path = CAMINHO_DO_ENV) -> str | None:
-    """A ANTHROPIC_API_KEY do airflow/.env, se o arquivo existir e tiver a linha.
-
-    POR QUE ISTO EXISTE (29/11/2026)
-    O `airflow/.env` não é lido pelo shell: quem lê é o Astro, ao subir os contêineres. Então rodar
-    este script exigia um `export` que copiava a chave do arquivo para o ambiente — um comando a
-    mais, na mão, mexendo em segredo. Foi um comando desse tipo que vazou a chave no chat em
-    25/11/2026. Menos oportunidade de manusear a chave é menos oportunidade de vazá-la.
-
-    A precedência é a do ambiente: variável já definida MANDA, e o arquivo é só o plano B. Quem
-    quer usar outra chave (ou uma conta diferente) faz `export` e este arquivo não interfere.
-
-    Não devolve a chave para o terminal, não a imprime e não a escreve em lugar nenhum: ela só vai
-    para `os.environ` deste processo, que morre quando o script termina.
-    """
-    if not caminho.is_file():
-        return None
-    for linha in caminho.read_text(encoding="utf-8").splitlines():
-        if linha.startswith("ANTHROPIC_API_KEY="):
-            # split em "=" com maxsplit=1: a chave pode conter "=" e não pode ser cortada ao meio.
-            valor = linha.split("=", 1)[1].strip().strip("'\"")
-            return valor or None
-    return None
-
-
-def conferir_o_ambiente(perfil: str) -> None:
-    """Para ANTES de gastar, com instrução no lugar de rastro de pilha."""
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        do_arquivo = chave_do_env()
-        if do_arquivo:
-            os.environ["ANTHROPIC_API_KEY"] = do_arquivo
-            print(f"Chave da API lida de {CAMINHO_DO_ENV.name} (o ambiente não tinha).")
-        else:
-            sys.exit(
-                "Falta a ANTHROPIC_API_KEY, e não achei a linha no airflow/.env.\n"
-                f"Procurei em: {CAMINHO_DO_ENV}\n"
-                "Se a chave estiver em outro lugar, exporte-a lendo do arquivo — nunca digitada,\n"
-                "porque digitada ela fica no histórico do shell."
-            )
-
-    if perfil != config.PERFIL_AWS:
-        print(
-            f"\n  !!  ATENÇÃO: rodando com o perfil {perfil!r}, e não {config.PERFIL_AWS!r}.\n"
-            "      A CAMADA 1 do guardrail (identidade só-leitura da Gold) NÃO está sendo testada.\n"
-            "      O que passar aqui não prova que passaria com a identidade do agente.\n"
-        )
-
-
-def sessao(perfil: str):
-    import boto3
-    from botocore.exceptions import ProfileNotFound
-
-    try:
-        sessao = boto3.Session(profile_name=perfil)
-        sessao.client("sts").get_caller_identity()  # força a credencial a ser resolvida agora
-        return sessao
-    except ProfileNotFound:
-        sys.exit(
-            f"O perfil {perfil!r} não existe no ~/.aws/config (pendência P1).\n"
-            "Crie-o apontando para o permission set RideshareAgenteGold e abra a sessão:\n"
-            f"  aws sso login --profile {perfil}"
-        )
-    except Exception as erro:  # token do SSO expirado é o caso comum aqui
-        sys.exit(
-            f"Não consegui usar o perfil {perfil!r}: {type(erro).__name__}: {erro}\n"
-            f"Se o token do SSO expirou (TokenRetrievalError): aws sso login --profile {perfil}\n"
-            "Isso NÃO é a sessão de 1 hora do papel: essa o CLI renova sozinho enquanto o token\n"
-            "do SSO estiver válido. Quem obriga a abrir o navegador de novo é o token."
-        )
-
-
-def qual_identidade(sessao) -> str:
-    """O nome do papel, SEM o ID da conta.
-
-    O repositório é público e a saída daqui é colada no chat: o ARN inteiro traz o ID da conta.
-    Mostrar só o papel responde a única pergunta que importa — qual identidade está consultando.
-    """
-    try:
-        arn = sessao.client("sts").get_caller_identity()["Arn"]
-        return arn.split("/")[1] if "/" in arn else "(indeterminado)"
-    except Exception:
-        return "(não consegui verificar)"
-
-
-def confirmar(
-    perguntas: tuple[str, ...],
-    perfil: str,
-    ambiente: str,
-    identidade: str,
-    tamanho_do_prefixo: int,
-) -> None:
-    """A última parada antes de gastar.
-
-    Vem DEPOIS da montagem do contexto de propósito: montar é trabalho de graça (Glue + leitura de
-    arquivo), e falha de graça não deve acontecer depois de alguém já ter digitado SIM. De quebra,
-    o tamanho do prefixo aparece aqui — é o número que manda no custo de toda pergunta.
-    """
-    teto = len(perguntas) * TETO_POR_PERGUNTA
-    print("=" * 78)
-    print("ESTE SCRIPT GASTA DINHEIRO DE VERDADE.")
-    print(f"  perguntas:   {len(perguntas)}")
-    print(f"  modelo:      {config.MODELO} (esforço {config.ESFORCO})")
-    print(f"  perfil AWS:  {perfil}   ->  papel: {identidade}")
-    print(f"  banco:       {config.BANCO[ambiente]}   workgroup: {config.WORKGROUP}")
-    print(f"  prefixo:     {tamanho_do_prefixo} caracteres (o que vai cacheado em toda chamada)")
-    print(f"  teto do gasto: ${teto:.2f}  (até 3 chamadas por pergunta, mais a varredura do Athena)")
-    print("=" * 78)
-    if input('Digite "SIM" para continuar: ').strip() != "SIM":
-        sys.exit("Cancelado. Nada foi gasto.")
 
 
 def mostrar(numero: int, resposta: agente.Resposta, segundos: float) -> None:
@@ -233,29 +125,19 @@ def main() -> int:
     args = argumentos()
     perguntas = tuple(args.perguntas) or PERGUNTAS_PADRAO
 
-    conferir_o_ambiente(args.perfil)
-    sessao_aws = sessao(args.perfil)
-    identidade = qual_identidade(sessao_aws)
+    estado = _comum.preparar(args.perfil, args.ambiente)
 
-    # Montado UMA vez, fora do laço: é o prefixo cacheado, e remontá-lo por pergunta é exatamente
-    # o jeito de fazer o cache errar em toda chamada. Tudo aqui é de graça (Glue + leitura de
-    # arquivo), e vem ANTES da confirmação para que uma falha de graça não custe um SIM.
-    print("Montando o dicionário de dados (Glue + _gold.yml)...")
-    contexto_texto = contexto.montar(sessao_aws.client("glue"), args.ambiente)
-    particoes = contexto.ler_particoes(config.caminho_models(), config.TABELAS_NUCLEO)
-    print(f"  {len(contexto_texto)} caracteres, {len(particoes)} tabelas.\n")
+    _comum.confirmar_gasto(
+        quantas=len(perguntas),
+        perfil=args.perfil,
+        ambiente=args.ambiente,
+        identidade=estado["identidade"],
+        tamanho_do_prefixo=len(estado["prefixo"]),
+        teto_por_pergunta=TETO_POR_PERGUNTA,
+        pular=args.sim,
+    )
 
-    # O prefixo cacheado é o bloco `system` INTEIRO: instrução + contexto. Medir só o contexto
-    # mostraria um número menor que o que de fato é pago em toda chamada.
-    prefixo = prompt.sistema(contexto_texto, args.ambiente)[0]["text"]
-
-    if not args.sim:
-        confirmar(perguntas, args.perfil, args.ambiente, identidade, len(prefixo))
-
-    import anthropic
-
-    cliente_api = anthropic.Anthropic()  # lê a chave do ambiente; nada de chave no código
-    cliente_athena = sessao_aws.client("athena")
+    cliente_api = _comum.cliente_da_api()
 
     respostas: list[agente.Resposta] = []
     for numero, pergunta in enumerate(perguntas, start=1):
@@ -264,9 +146,9 @@ def main() -> int:
             resposta = agente.perguntar(
                 pergunta=pergunta,
                 cliente_api=cliente_api,
-                cliente_athena=cliente_athena,
-                contexto_texto=contexto_texto,
-                particoes=particoes,
+                cliente_athena=estado['cliente_athena'],
+                contexto_texto=estado['contexto_texto'],
+                particoes=estado['particoes'],
                 ambiente=args.ambiente,
             )
         except agente.RespostaInutilizavel as erro:

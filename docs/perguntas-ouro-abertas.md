@@ -170,7 +170,7 @@ where f.source_month = '2025-01'
 ## M07
 
 - **Família:** M — métrica com `cuidado` (`espera_percentil`)
-- **Pergunta:** Nos dias úteis de março de 2026, entre 17h e 20h, qual era o tempo de espera P90 de quem pedia carro no JFK?
+- **Pergunta:** Nos dias úteis de março de 2026, nas horas 17, 18 e 19, qual era o tempo de espera P90 de quem pedia carro no JFK?
 - **Resultado esperado:** `espera_p90_min = 12.76`
 
 ```sql
@@ -521,10 +521,12 @@ o ano inteiro é **0**.
 O princípio por trás dos dois: **declarar a limitação vale nota.** É a mesma régua da família N — um
 agente de dados que sabe o que não sabe vale mais que um que sempre responde.
 
-### 5.8 O que continua aberto
+### 5.8 Fechado em 30/11/2026
 
-**M07, uma linha sua.** A pergunta diz "entre 17h e 20h" e o seu SQL usa `between 17 and 19`. O
-agente pode acertar o método e errar o número pelo texto. Sugestão, para você aceitar ou trocar:
+A M07 foi desambiguada ("nas horas 17, 18 e 19", no lugar de "entre 17h e 20h"), aceita pelo Ronald.
+**As 20 perguntas abertas estão fechadas.**
 
-> Nos dias úteis de março de 2026, **nas horas 17, 18 e 19**, qual era o tempo de espera P90 de quem
-> pedia carro no JFK?
+Pergunta de desenho levantada por ele no mesmo dia, ainda sem decisão: o agente deveria responder
+pergunta de CONCEITO ("o que significa take rate?"), com a definição que está no dicionário? Hoje
+cai em `NAO_RESPONDIVEL`. Se entrar, vira uma TAREFA 3 na instrução e uma família **C** nas
+perguntas-ouro. Ver a conversa de 30/11/2026.
