@@ -159,7 +159,59 @@ def preparar(perfil: str, ambiente: str) -> dict:
 # `Veredito` e não uma string: quando a trava é um PASSO que se pode esquecer, um dia se esquece.
 # Quando ela é um PRÉ-REQUISITO de tipo, não dá para esquecer. Aqui: não existe cliente da API sem
 # confirmação, porque `cliente_da_api()` se recusa a existir antes dela.
-_AUTORIZADO = False
+# Guarda a ORIGEM da autorização, não um "sim". Booleano responde "pode gastar?"; a origem
+# responde "quem deixou?", que é a pergunta que se faz depois de um gasto inesperado.
+_AUTORIZADO: str | None = None
+
+
+class TetoDaSessaoEstourado(RuntimeError):
+    """A sessão já gastou o que podia. Levanta em vez de perguntar de novo.
+
+    Existe por causa do app Streamlit (ADR 0010): no terminal, quem autoriza uma rodada vê o teto
+    dela e vai até o fim. No app, a janela fica aberta, e cada pergunta é um clique — sem teto de
+    sessão, uma aba esquecida aberta a tarde inteira come o crédito de $10 um clique por vez.
+    """
+
+
+def autorizar(origem: str, gasto_acumulado: float = 0.0, teto: float | None = None) -> None:
+    """A ÚNICA porta que libera `cliente_da_api()`. Duas entradas, as duas explícitas.
+
+    POR QUE UMA PORTA SÓ, E NÃO UM ARGUMENTO `pular` EM CADA CHAMADOR
+    O `confirmar_gasto()` pergunta no terminal, com `input()`. O app Streamlit não tem terminal —
+    e o caminho preguiçoso seria chamar `confirmar_gasto(..., pular=True)`, que é exatamente
+    desarmar a trava nascida do incidente de 30/11/2026 (gasto de $0,04830 sem autorização, porque
+    uma refatoração engoliu o bloco da confirmação).
+
+    Então a trava deixa de ser "o terminal perguntou" e passa a ser "alguém autorizou, e está
+    registrado quem". No terminal, a origem é o "SIM" digitado; no app, é o clique num botão que
+    mostra o custo ANTES. O app fica mais seguro que o terminal, não menos: no terminal se autoriza
+    a rodada inteira uma vez, no app cada pergunta é um clique.
+
+    O teto da sessão entra aqui, e não no app, pelo mesmo motivo de sempre nesta fase: trava que é
+    um PASSO a lembrar é esquecida; trava que é PRÉ-REQUISITO não dá.
+    """
+    global _AUTORIZADO
+
+    origem = origem.strip()
+    if not origem:
+        raise ValueError(
+            "autorizar() exige dizer QUEM autorizou. Autorização anônima é o mesmo que "
+            "nenhuma: depois de um gasto inesperado, ninguém sabe por onde ele entrou."
+        )
+
+    if teto is not None and gasto_acumulado >= teto:
+        raise TetoDaSessaoEstourado(
+            f"esta sessão já gastou ${gasto_acumulado:.5f}, e o teto é ${teto:.2f}. "
+            "Feche e abra o app para começar outra sessão, ou suba o "
+            "config.TETO_SESSAO_DOLARES de propósito."
+        )
+
+    _AUTORIZADO = origem
+
+
+def quem_autorizou() -> str | None:
+    """Para o app e os scripts mostrarem na tela por onde a autorização entrou."""
+    return _AUTORIZADO
 
 
 def confirmar_gasto(
@@ -179,9 +231,10 @@ def confirmar_gasto(
 
     `pular=True` é o `--sim` da linha de comando: autorização explícita de quem está no teclado,
     para rodadas repetidas. Não é o padrão, e não existe variável de ambiente que o ligue.
-    """
-    global _AUTORIZADO
 
+    Quem escreve no sinalizador é só o `autorizar()`, nunca esta função: um lugar que liga a trava
+    é um lugar para auditar.
+    """
     teto = quantas * teto_por_pergunta
     print("=" * 78)
     print("ESTE SCRIPT GASTA DINHEIRO DE VERDADE." + (f"   {rotulo}" if rotulo else ""))
@@ -195,12 +248,12 @@ def confirmar_gasto(
 
     if pular:
         print('--sim: confirmação dispensada por quem rodou o comando.')
-        _AUTORIZADO = True
+        autorizar("--sim na linha de comando")
         return
 
     if input('Digite "SIM" para continuar: ').strip() != "SIM":
         sys.exit("Cancelado. Nada foi gasto.")
-    _AUTORIZADO = True
+    autorizar('"SIM" digitado no terminal')
 
 
 def cliente_da_api():
@@ -209,9 +262,10 @@ def cliente_da_api():
     Import de `anthropic` aqui dentro para o módulo ser importável sem o SDK — é o que permite
     testar o parsing e a montagem numa máquina sem ele.
     """
-    if not _AUTORIZADO:
+    if _AUTORIZADO is None:
         raise RuntimeError(
-            "cliente_da_api() foi chamado SEM confirmação de gasto. Chame confirmar_gasto() antes.\n"
+            "cliente_da_api() foi chamado SEM autorização de gasto. Chame confirmar_gasto() "
+            "(terminal) ou autorizar() (app) antes.\n"
             "Esta trava existe por causa do incidente de 30/11/2026: uma refatoração apagou o bloco "
             "da confirmação do perguntar.py e o script passou a gastar sem perguntar."
         )

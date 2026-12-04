@@ -1,0 +1,20 @@
+# Configuração do Streamlit para ESTE projeto (ADR 0010). O Streamlit lê ./.streamlit/config.toml
+# da pasta de onde o app é iniciado, então isto vale para quem clonar o repositório, sem depender
+# de nada na máquina de ninguém.
+
+[browser]
+# Telemetria DESLIGADA. Não é preferência: este app mostra pergunta, SQL e nome de tabela da Gold,
+# e nada disso tem motivo para sair da máquina. A regra do projeto é a mesma do repositório ser
+# público: o que não precisa sair, não sai.
+gatherUsageStats = false
+
+[server]
+# O app não é publicado (ADR 0010): roda no Mac, para uma pessoa. Sem CORS e sem XSRF desligados,
+# sem porta exposta, sem proteção falsa — é localhost.
+headless = false
+
+[runner]
+# Sem recarregar sozinho ao salvar arquivo. Recarregar reexecuta o script, e no Streamlit isso
+# significa poder gastar: o @st.cache_resource protege a montagem do contexto, mas uma recarga com
+# a pergunta ainda na caixa é um clique a menos de distância de uma chamada paga.
+fastReruns = false

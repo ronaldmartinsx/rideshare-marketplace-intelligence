@@ -526,7 +526,9 @@ As DAGs são encadeadas por **dependência de dados** (Datasets/Assets), e não 
   - validação do SQL antes de rodar (parser, ex.: sqlglot): só `SELECT`, com `LIMIT`.
 - **Saída:** a resposta, o número e **o SQL usado**, para dar transparência.
 - **Avaliação:** um conjunto de 20 a 30 **perguntas-ouro** com a resposta esperada. Métrica: percentual de acerto na execução. Rodar a cada mudança de prompt ou modelo.
-- **Interface:** CLI ou Streamlit simples. ⚠️ Decidir na Fase 6.
+- **Interface:** app **Streamlit** local (`app/agente_streamlit.py`, subido pelo
+  `scripts/subir_app.sh`), com o SQL executado e o custo à mostra. ✅ Decidido no **ADR 0010**; o
+  CLI (`scripts/fase-6/perguntar.py`) continua existindo como instrumento de medição.
 
 **b) Resumo mensal automático**
 
@@ -570,6 +572,8 @@ As DAGs são encadeadas por **dependência de dados** (Datasets/Assets), e não 
 rideshare-marketplace-intelligence/
 ├── CLAUDE.md                  # regras essenciais para o Claude Code (Apêndice A)
 ├── README.md                  # vitrine do projeto (problema, arquitetura, resultados)
+├── app/                       # app Streamlit do agente (ADR 0010: consumidor, não módulo)
+├── .streamlit/                # config do Streamlit (telemetria desligada), versionado
 ├── docs/
 │   ├── PROJECT_SPEC.md        # este documento
 │   ├── glossario.md
@@ -766,6 +770,7 @@ rideshare-marketplace-intelligence/
   - alucinação numérica e a regra "LLM não calcula".
 - **Entregas:**
   - o agente em `airflow/include/llm/` (ADR 0022 e ADR 0024);
+  - o app Streamlit em `app/` (ADR 0010);
   - as perguntas-ouro com o script de avaliação;
   - a DAG `llm_monthly_summary`.
 - **✍️ Ronald escreve:** as 20 a 30 perguntas-ouro com as respostas esperadas (exige entender o negócio).
@@ -821,7 +826,7 @@ rideshare-marketplace-intelligence/
 | 0007 | CBD definido por lista de zonas, e não pela taxa | Decidido e validado (Fase 3) |
 | 0008 | Airflow local (Astro) em vez de serviço gerenciado, e a identidade dele na AWS | Decidido (ADR escrito na Fase 2, com a credencial D8) |
 | 0009 | Fuso horário: corridas no horário local de NY; momentos de máquina e clima em UTC | Decidido (Fase 2) |
-| 0010 | Interface do agente (CLI × Streamlit) | Decidido: Streamlit (antecipado em 15/10/2026; o Power BI segue como dashboard de negócio). Escrever o ADR na Fase 6 |
+| 0010 | Interface do agente (CLI × Streamlit) | ✅ Decidido: Streamlit local, sem publicação (antecipado em 15/10/2026; o Power BI segue como dashboard de negócio). ADR escrito em 03/12/2026 |
 | 0011 | PBIP (Power BI Project, em texto) no lugar do `.pbix` | Decidido e aplicado (Fase 4) |
 | 0012 | Estado do Terraform no S3, com versionamento e trava nativa | Decidido |
 | 0013 | Layout de dev no S3: prefixo = nome do banco no Glue (`dev_silver/`, `dev_gold/`); dev lê a Bronze de prod | Decidido (revisado nas Fases 1 e 2: banco `controle` e ambiente de teste) |

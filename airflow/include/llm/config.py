@@ -171,3 +171,33 @@ PERFIL_AWS = "rideshare-agente"
 # 300 linhas × 10 colunas ≈ 12 mil tokens ≈ $0,048. Resultado agregado costuma ter 2 a 4 colunas,
 # então o caso realista fica perto de $0,01.
 TETO_LINHAS = 300
+
+
+# Teto de gasto de UMA sessão do app Streamlit (ADR 0010), em dólares.
+#
+# POR QUE EXISTE, se já há a trava de autorização: a trava garante que ninguém gasta sem autorizar,
+# e no app cada pergunta é um clique que mostra o custo antes. O que ela NÃO cobre é a janela
+# esquecida aberta: 19 cliques distraídos ao longo de uma tarde são 19 autorizações legítimas.
+#
+# POR QUE $0,50: são ~19 perguntas com cache morno, pela medição de 29/11/2026 ($0,02564 por
+# pergunta). Mais que uma sessão de demonstração precisa, e 5% do crédito de $10 — ou seja, o pior
+# caso de um descuido é perder 5% do orçamento, não o orçamento.
+#
+# Não é teto de projeto. Quem faz esse papel é o crédito de $10 sem auto-reload (decisão de
+# 26/11/2026) e o aws_budgets_budget.mensal do lado da AWS.
+TETO_SESSAO_DOLARES = 0.50
+
+
+# Custo por pergunta, MEDIDO em 29/11/2026 (medição B, docs/validacao/fase-6.md seção 3).
+# Servem para o app mostrar o preço ANTES do clique — estimativa na tela é pior que nenhuma, e
+# nesta fase eu errei quatro estimativas de custo seguidas, todas otimistas.
+#
+# ATENÇÃO À VALIDADE: foram medidos com a instrução de 3.497 caracteres, ANTES da TAREFA 3
+# (5.021 caracteres, 03/12/2026). O prefixo cresceu ~733 tokens, o que soma ~$0,00015 por pergunta
+# morna e ~$0,0037 na primeira. Não remedi: são números de tela, não de relatório. O número que vai
+# ao README sai da rodada das perguntas-ouro.
+CUSTO_POR_PERGUNTA_MORNA = 0.00593
+
+# A PRIMEIRA pergunta de cada sessão custa 7x: ela ESCREVE o cache (1,25x a entrada) em vez de ler
+# (1/20). Não é desperdício, é o preço de entrada que as perguntas seguintes amortizam.
+CUSTO_DA_PRIMEIRA_PERGUNTA = 0.04162

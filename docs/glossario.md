@@ -523,6 +523,19 @@ Termos técnicos do projeto, agrupados por afinidade. Dentro de cada grupo, a or
 
 ---
 
+## Interface do agente (Streamlit)
+
+| Termo | O que é | Analogia / ponte | Fase |
+|---|---|---|---|
+| **Streamlit** | Biblioteca Python que transforma um **script** em página web: você escreve Python de cima para baixo, roda `streamlit run app.py` e ele serve a página. Sem HTML, sem CSS, sem JavaScript. É a ferramenta padrão de **ferramenta interna de dados**; não é para produto com muitos usuários e login por pessoa. Versão pinada no projeto: `1.50.0` (ADR 0010) | O Power BI monta a tela a partir do modelo; aqui a tela é a sequência do seu script. Para o time de dados, não para o negócio | 6 |
+| **Reexecução do script (*rerun*)** | O comportamento contraintuitivo do Streamlit: a cada interação (tecla, clique, troca de aba) ele roda **o script inteiro** outra vez, da primeira linha à última. Não existe "evento de clique" — o botão só devolve `True` na execução em que foi apertado | Como se o Power BI reimportasse a tabela inteira do Athena a cada clique no filtro, antes de redesenhar os visuais. A diferença é que no Power BI a ferramenta te protege disso; no Streamlit a proteção é sua | 6 |
+| **`@st.cache_resource`** | Decorador que faz uma função rodar **uma vez por processo**, guardando o objeto vivo que ela devolve (sessão da AWS, cliente do boto3, o texto do contexto). Neste projeto não é otimização, é **parede estrutural**: sem ele, cada pergunta remontaria o contexto e a garantia de prefixo idêntico (que faz o cache de prompt custar 1/20) viraria coincidência | O modelo importado do Power BI: o dado entra uma vez, os cliques só usam. A diferença: aqui você tem de **declarar** isso, e esquecer custa 20× sem erro nenhum aparecer | 6 |
+| **`@st.cache_data` × `@st.cache_resource`** | `cache_data` guarda **dado** e devolve uma **cópia** serializada por chamada (tabela, número, texto); `cache_resource` guarda **recurso vivo** e devolve **o mesmo objeto** (conexão, cliente, modelo carregado). Cliente de nuvem com credencial que se renova não sobrevive a ser serializado | Cópia da planilha × ponteiro para o banco. Copiar a planilha é seguro; "copiar" a conexão não significa nada | 6 |
+| **Estado da sessão (`st.session_state`)** | Dicionário que sobrevive às reexecuções de **uma aba aberta**. É onde o app guarda o que não pode ser recalculado: o gasto acumulado, quantas perguntas já foram, a última resposta. Fechar a aba zera | A sessão do navegador no Power BI Service: seus filtros valem enquanto a aba está aberta, e não viram configuração do relatório | 6 |
+| **Autorização com origem registrada** | A trava de gasto do projeto depois do ADR 0010: em vez de um sinalizador "pode gastar", guarda-se **quem autorizou** (`"SIM" digitado no terminal`, `clique no botão do app`). Booleano responde "pode?"; a origem responde "quem deixou?", que é a pergunta que se faz **depois** de um gasto inesperado | O log de auditoria em vez do cadeado aberto: não basta saber que a porta estava destrancada, interessa saber quem destrancou | 6 |
+
+---
+
 ## IA no desenvolvimento (ferramentas do agente)
 
 | Termo | O que é | Analogia / ponte | Fase |
