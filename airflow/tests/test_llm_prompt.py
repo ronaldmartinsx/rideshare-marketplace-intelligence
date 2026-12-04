@@ -90,6 +90,50 @@ def test_a_instrucao_cobre_cada_regra_do_validador(regra: str):
     assert regra in prompt.instrucao()
 
 
+def test_a_instrucao_anuncia_as_tres_tarefas():
+    """A TAREFA 3 entrou em 03/12/2026. A abertura tem de contá-la, senão o modelo não a procura."""
+    assert "TRÊS tarefas" in prompt.instrucao()
+
+
+def test_o_marcador_da_tarefa_3_e_o_MESMO_que_o_agente_procura():
+    """A GUARDA QUE IMPORTA NA TAREFA 3.
+
+    O `prompt.py` ENSINA o modelo a responder `CONCEITO: ...` e o `agente.py` PROCURA esse prefixo
+    para desviar do SQL. São dois arquivos escrevendo a mesma palavra, e divergir é silencioso: o
+    modelo obedeceria, o agente não reconheceria, e o texto "CONCEITO: take rate é..." iria para o
+    validador como se fosse SQL — barrado por ParseError, com duas chamadas pagas e nenhum erro
+    que aponte a causa. Mesmo risco que já existe no NAO_RESPONDIVEL, e mesma forma de fechar.
+    """
+    from include.llm import agente
+
+    assert f"{agente.CONCEITO}: <a explicação>" in prompt.instrucao()
+
+
+@pytest.mark.parametrize(
+    "trava",
+    [
+        "NENHUM NÚMERO na explicação",   # trava 2: explicar não é medir
+        "pelo dicionário da camada Gold",  # trava 3: diz de onde veio
+        "o mercado, o setor ou outra empresa",  # trava 4: a fronteira que protege a autoridade
+        "sem markdown",  # trava 5: a resposta é lida em terminal e em app
+    ],
+)
+def test_a_tarefa_3_leva_as_travas_que_o_ronald_aprovou(trava: str):
+    """As travas de 30/11/2026, aprovadas em 03/12: sem elas a TAREFA 3 vira risco, não recurso.
+
+    A trava 4 é a razão de a C04 lacrada ser de RECUSA: "qual o take rate típico do setor" sai da
+    memória de treino do modelo, não do dicionário, e sairia com a autoridade do agente oficial.
+    """
+    assert trava in prompt.instrucao()
+
+
+def test_a_instrucao_so_manda_explicar_o_que_esta_no_dicionario():
+    """A fronteira da TAREFA 3 em uma frase: o dicionário é a fonte, não a memória do modelo."""
+    texto = prompt.instrucao()
+    assert "Use SÓ o dicionário de dados abaixo" in texto
+    assert "Você não é fonte sobre o setor" in texto
+
+
 def test_a_instrucao_permite_limit_com_agregacao():
     """Achado A de 30/11/2026: a instrução dizia "com agregação, não use LIMIT" e a R5 ACEITA.
 

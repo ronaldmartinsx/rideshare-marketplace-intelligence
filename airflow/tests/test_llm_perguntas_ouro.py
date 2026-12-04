@@ -31,12 +31,22 @@ from include.llm import config, validador
 CAMINHO = Path(__file__).resolve().parents[2] / "docs" / "perguntas-ouro-abertas.md"
 
 # `## M01` ... seguido, em algum ponto, de um bloco ```sql ... ```
-_SECAO = re.compile(r"^## ([MGNFJH]\d{2})$", re.M)
+# A letra C entrou em 03/12/2026 com a TAREFA 3 (conceito). O regex do avaliar.py já a aceitava;
+# este aqui não, e sem ela as perguntas C seriam ignoradas por este teste — calado.
+_SECAO = re.compile(r"^## ([MGNFJHC]\d{2})$", re.M)
 _BLOCO_SQL = re.compile(r"```sql\n(.*?)\n```", re.S)
 
 # Famílias sem SQL de referência: não existe consulta certa para uma pergunta que o dado não
 # responde. O gabarito delas é o DESFECHO (`NAO_RESPONDIVEL`), medido pelo script de avaliação.
-_SEM_SQL = ("N", "F")
+# C entra na lista por outro motivo: a pergunta de conceito se responde pelo DICIONÁRIO, sem tocar
+# no dado — SQL ali seria justamente o erro que a TAREFA 3 proíbe.
+_SEM_SQL = ("N", "F", "C")
+
+# A composição esperada do documento, num lugar só. Quando as 3 perguntas da família C entrarem
+# (escritas em 03/12/2026 pelo autor externo, revisadas pelo Ronald), isto vira {"C": 3, ...} e o
+# total passa a 23 — uma linha, em vez de três números espalhados pelos testes.
+DISTRIBUICAO = {"M": 7, "G": 3, "N": 4, "F": 2, "J": 2, "H": 2}
+QUANTAS = sum(DISTRIBUICAO.values())
 
 
 def _perguntas() -> dict[str, str]:
@@ -115,13 +125,17 @@ PERGUNTAS = _perguntas() if _ALCANCAVEL else {}
 
 
 @precisa_do_repo
-def test_o_documento_tem_as_20_perguntas() -> None:
-    """Guarda contra o arquivo ser esvaziado ou o formato das seções mudar sem ninguém notar."""
+def test_o_documento_tem_todas_as_perguntas_da_distribuicao() -> None:
+    """Guarda contra o arquivo ser esvaziado ou o formato das seções mudar sem ninguém notar.
+
+    Também pega o defeito de título medido em 03/12/2026: `## G04 — grão diário` não casa com o
+    regex, a seção desaparece da contagem, e aqui isso vira vermelho em vez de passar calado.
+    """
     texto = CAMINHO.read_text(encoding="utf-8")
     ids = [m.group(1) for m in _SECAO.finditer(texto)]
-    assert len(ids) == 20, f"esperava 20 perguntas, achei {len(ids)}: {ids}"
-    assert len(set(ids)) == 20, "há id repetido"
-    for familia, quantas in (("M", 7), ("G", 3), ("N", 4), ("F", 2), ("J", 2), ("H", 2)):
+    assert len(ids) == QUANTAS, f"esperava {QUANTAS} perguntas, achei {len(ids)}: {ids}"
+    assert len(set(ids)) == QUANTAS, "há id repetido"
+    for familia, quantas in DISTRIBUICAO.items():
         achadas = [i for i in ids if i.startswith(familia)]
         assert len(achadas) == quantas, f"família {familia}: esperava {quantas}, achei {achadas}"
 

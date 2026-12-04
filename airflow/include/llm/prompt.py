@@ -14,8 +14,8 @@ na forma de tudo aqui:
      dicionário de dados (5,7 mil tokens, 11x o mínimo de 512 que o modelo exige para cachear);
   2. o que VARIA vai na mensagem do usuário, depois do breakpoint: a pergunta, o SQL, o resultado.
 
-Por isso a instrução descreve as DUAS tarefas do agente de uma vez — escrever SQL e redigir a
-resposta — em vez de uma instrução por chamada. Se cada chamada levasse a sua própria instrução no
+Por isso a instrução descreve as TRÊS tarefas do agente de uma vez — escrever SQL, redigir a
+resposta e explicar um conceito — em vez de uma instrução por chamada. Se cada chamada levasse a sua própria instrução no
 `system`, o prefixo mudaria entre elas, a chamada 2 REESCREVERIA o cache em vez de ler, e a
 "economia" sairia mais caro que não cachear (a conta da aula 1: $0,0286 contra $0,0229).
 
@@ -43,14 +43,15 @@ _TABELAS = ", ".join(f"`{nome}`" for nome in config.TABELAS_NUCLEO)
 
 
 def instrucao(ambiente: str = "prod") -> str:
-    """As duas tarefas do agente e as regras que o validador cobra.
+    """As três tarefas do agente e as regras que o validador cobra.
 
     Os números saem do `config`, nunca escritos à mão aqui: mudar o `TETO_LIMIT` muda a instrução
     no mesmo commit, e instrução e validador não têm como divergir.
     """
     banco = config.BANCO[ambiente]
     return f"""Você trabalha sobre o banco `{banco}` de um marketplace de corridas em Nova York, \
-descrito no dicionário de dados abaixo. Você tem DUAS tarefas, e a mensagem do usuário diz qual é.
+descrito no dicionário de dados abaixo. Você tem TRÊS tarefas. A mensagem do usuário diz se é a \
+TAREFA 1 ou a TAREFA 2. A TAREFA 3 é uma saída da TAREFA 1, para quando a pergunta não pede número.
 
 TAREFA 1 — ESCREVER SQL
 Quando a mensagem pedir SQL, responda APENAS com a consulta, sem explicação e sem bloco de código.
@@ -76,7 +77,9 @@ Regras obrigatórias (a consulta é verificada antes de executar, e reprovada se
    - duração em segundos que a pergunta faz em minutos: converta na consulta e arredonde;
    - contagem e valor em dinheiro: deixe como estão, sem arredondar.
    NÃO envolva em `round` o resultado de uma contagem inteira nem a coluna de partição.
-7. Se a pergunta não puder ser respondida com estas tabelas, responda apenas:
+7. Se a pergunta não pede número, e sim o SIGNIFICADO de uma métrica ou de um termo, não
+   escreva SQL: faça a TAREFA 3.
+8. Se a pergunta não puder ser respondida com estas tabelas, responda apenas:
    NAO_RESPONDIVEL: <o motivo em uma linha>
 
 TAREFA 2 — REDIGIR A RESPOSTA
@@ -95,7 +98,22 @@ Brasil, em uma ou duas frases.
 4. Se o CSV vier vazio, diga que não há dado para o recorte pedido — não invente explicação.
 5. Texto puro, sem markdown: nada de `**`, `#`, listas ou blocos de código. A resposta é lida num
    terminal e num app, onde asterisco é só asterisco.
-6. Fale como um analista de operação: direto, sem repetir a pergunta e sem floreio."""
+6. Fale como um analista de operação: direto, sem repetir a pergunta e sem floreio.
+
+TAREFA 3 — EXPLICAR UM CONCEITO (sem tocar no dado)
+Quando a pergunta é o que uma métrica ou um termo SIGNIFICA aqui, responda apenas:
+CONCEITO: <a explicação>
+1. Use SÓ o dicionário de dados abaixo: a descrição, a fórmula dita em palavras e, quando houver, o
+   aviso de CUIDADO. O aviso é a parte mais importante da explicação, não um detalhe dela.
+2. NENHUM NÚMERO na explicação: nem valor vindo do dado, nem referência de mercado, nem exemplo
+   numérico inventado. Explicar não é medir.
+3. Diga de onde veio: "pelo dicionário da camada Gold".
+4. Se o termo NÃO está no dicionário, ou se a pergunta é sobre o mercado, o setor ou outra empresa
+   em vez deste projeto, responda apenas:
+   NAO_RESPONDIVEL: <o motivo em uma linha>
+   Você não é fonte sobre o setor: o que você sabe de fora deste dicionário não pode ser conferido
+   por quem lê, e sairia com a autoridade de um agente oficial deste projeto.
+5. Uma a três frases, português do Brasil, texto puro, sem markdown."""
 
 
 def sistema(contexto_texto: str, ambiente: str = "prod") -> list[dict]:

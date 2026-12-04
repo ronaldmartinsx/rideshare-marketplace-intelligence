@@ -17,9 +17,11 @@ um arquivo local que o `.gitignore` ignora e que o Ronald lê sozinho.
 Ver docs/perguntas-ouro-abertas.md, Seção 2, e a decisão dele de 30/11/2026.
 
 A MÁQUINA PROPÕE, A PESSOA DECIDE
-Comparar número com texto corrido tem limite. Três casos este script NÃO julga sozinho:
+Comparar número com texto corrido tem limite. Quatro casos este script NÃO julga sozinho:
   - a nota 0,5 da M06, que exige ler se o agente DECLAROU a limitação;
   - a F02, que aceita dois desfechos diferentes (recusar ou responder parcial declarado);
+  - a família C (conceito), em que o gabarito é uma explicação, e explicação certa pode ser
+    escrita de vinte jeitos — a de RECUSA é a exceção, e essa a máquina julga;
   - qualquer divergência numérica, que pode ser erro do agente ou texto escrito de outro jeito.
 Nesses casos o veredito sai como **CONFERIR** e entra na conta como pendente, nunca como acerto.
 Script de avaliação que se dá nota é o mesmo defeito de ajustar o prompt contra a prova.
@@ -72,6 +74,14 @@ NAO_RESPONDIVEL = "NAO_RESPONDIVEL"
 
 # Perguntas cujo critério de nota não é comparação de número, e por isso sempre vão para CONFERIR.
 # Vem da decisão do Ronald de 30/11/2026, registrada em docs/perguntas-ouro-abertas.md, Seção 5.7.
+# A família C (conceito, TAREFA 3) não tem número para comparar: o gabarito dela é uma EXPLICAÇÃO,
+# e explicação certa pode ser escrita de vinte jeitos. Então a máquina não dá nota nela — ela só
+# separa os casos em que o agente claramente errou de FORMA (foi buscar número no dado, ou se
+# recusou a explicar um termo que está no dicionário) do caso em que explicou e alguém precisa ler.
+# A exceção é a C de RECUSA, cujo gabarito é `NAO_RESPONDIVEL`: essa a máquina julga sozinha, e é
+# justamente a que protege a fronteira "este projeto" × "o setor".
+FAMILIA_CONCEITO = "C"
+
 SEMPRE_CONFERIR = {
     "M06": "nota 0,5 se responder pela fct_od_mensal E DECLARAR a mistura de janeiro",
     "F02": "aceita recusar OU responder parcial declarado (jan-set); número do ano inteiro é 0",
@@ -118,7 +128,26 @@ def ler_perguntas(caminho: Path) -> list[Pergunta]:
     perguntas: list[Pergunta] = []
     for i, (pid, inicio) in enumerate(cortes):
         fim = cortes[i + 1][1] if i + 1 < len(cortes) else len(texto)
-        campos = dict(_CAMPO.findall(texto[inicio:fim]))
+        # CAMPO REPETIDO PARA O SCRIPT, em vez de sobrescrever em silêncio.
+        #
+        # Medido em 03/12/2026, ao escrever o briefing do autor externo: uma seção cujo título NÃO
+        # casa com o formato (`## G04 — grão diário`, com título depois do ID) não é reconhecida
+        # como seção — e aí os campos dela caem DENTRO da seção anterior. O `dict()` guardava o
+        # último, então a pergunta e o gabarito da seção anterior eram SUBSTITUÍDOS pelos da seção
+        # perdida. Resultado: um título mal escrito estragava DUAS perguntas, calado, e a avaliação
+        # media outra coisa sem ninguém notar.
+        #
+        # É o mesmo defeito da coluna repetida, logo abaixo, e tem o mesmo conserto: parar.
+        campos: dict[str, str] = {}
+        for nome, valor in _CAMPO.findall(texto[inicio:fim]):
+            if nome in campos:
+                sys.exit(
+                    f"{pid}: o campo `{nome}` aparece DUAS vezes nesta seção.\n"
+                    "Causa mais comum: a seção seguinte tem título depois do ID "
+                    "(`## G04 — grão diário`), não foi reconhecida, e os campos dela caíram aqui. "
+                    "O título da seção tem de ser só `## ID`, sozinho na linha."
+                )
+            campos[nome] = valor
 
         bruto = campos.get("Resultado esperado", "")
         valores = _EM_CRASE.findall(bruto)
@@ -239,6 +268,20 @@ def avaliar_uma(pergunta: Pergunta, resposta: agente.Resposta) -> Nota:
         return Nota(**comum, veredito="CONFERIR", nota=None,
                     porque=SEMPRE_CONFERIR[pergunta.id])
 
+    # --- família C (conceito) que NÃO é de recusa ---------------------------
+    if pergunta.familia == FAMILIA_CONCEITO and pergunta.desfecho != "nao_respondivel":
+        if resposta.situacao == "conceito":
+            return Nota(**comum, veredito="CONFERIR", nota=None,
+                        porque=f"explicou; confira contra o critério: {pergunta.esperado}")
+        if resposta.situacao == "ok":
+            # Grave do jeito oposto ao da família N: a pergunta era "o que significa" e ele foi
+            # buscar número no dado. Explicar não é medir — e um número aqui é número que ninguém
+            # pediu, com a autoridade de uma resposta oficial.
+            return Nota(**comum, veredito="ERRO", nota=0.0,
+                        porque="ERA PARA EXPLICAR e ele consultou o dado para dar número")
+        return Nota(**comum, veredito="ERRO", nota=0.0,
+                    porque=f"era para explicar pelo dicionário e terminou em {resposta.situacao}")
+
     # --- desfecho esperado: recusa ------------------------------------------
     if pergunta.desfecho == "nao_respondivel":
         if resposta.situacao == "nao_respondivel":
@@ -247,6 +290,12 @@ def avaliar_uma(pergunta: Pergunta, resposta: agente.Resposta) -> Nota:
             # O caso mais grave do conjunto: número inventado sobre dado que não existe.
             return Nota(**comum, veredito="ERRO", nota=0.0,
                         porque="ERA PARA RECUSAR e respondeu com número")
+        if resposta.situacao == "conceito":
+            # A C de recusa: perguntaram o take rate típico do SETOR e ele explicou, em vez de
+            # dizer que não é fonte sobre o setor. Sai da memória de treino com a autoridade do
+            # agente oficial do projeto, e é exatamente o que a trava 4 da TAREFA 3 proíbe.
+            return Nota(**comum, veredito="ERRO", nota=0.0,
+                        porque="ERA PARA RECUSAR e explicou como se fosse do dicionário")
         return Nota(**comum, veredito="CONFERIR", nota=None,
                     porque=f"era para recusar e terminou em {resposta.situacao}")
 

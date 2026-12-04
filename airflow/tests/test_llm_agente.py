@@ -281,6 +281,54 @@ def test_nao_respondivel_gasta_uma_chamada_so(espiao):
     assert espiao.vereditos == []
 
 
+def test_conceito_gasta_uma_chamada_e_nao_toca_no_dado(espiao):
+    """TAREFA 3: a pergunta mais barata que o agente atende — 1 chamada, 0 byte varrido.
+
+    Três coisas provadas de uma vez, e as três são o desenho da TAREFA 3:
+      - UMA chamada paga (a resposta sai do prefixo que já está cacheado);
+      - o validador NÃO roda, porque não existe SQL para validar;
+      - o Athena NÃO é chamado (`espiao.vereditos == []`), logo o dado não é tocado.
+    """
+    api = ApiFalsa(
+        texto("CONCEITO: take rate e a razao entre o que a plataforma retem e a tarifa.")
+    )
+    resposta = perguntar(api)
+
+    assert resposta.situacao == "conceito"
+    assert resposta.texto == (
+        "take rate e a razao entre o que a plataforma retem e a tarifa."
+    ), "o marcador CONCEITO sai do texto, como o NAO_RESPONDIVEL ja fazia"
+    assert resposta.sql == "", "pergunta de conceito nao produz SQL"
+    assert api.quantas == 1
+    assert espiao.vereditos == [], "o Athena nao pode ser chamado numa pergunta de conceito"
+    assert resposta.bytes_varridos == 0
+
+
+def test_conceito_nao_e_situacao_ok(espiao):
+    """POR QUE "conceito" É UMA SITUAÇÃO PRÓPRIA, E NÃO "ok" COM UM TEXTO DIFERENTE.
+
+    O avaliador precisa distinguir as duas sem ler o texto da resposta: uma pergunta que pedia
+    NÚMERO e voltou como conceito é erro (ele deveria ter consultado o dado), e uma pergunta de
+    conceito que voltou como "ok" também é erro (ele foi buscar número que ninguém pediu). Com uma
+    situação só, os dois casos ficariam indistinguíveis de um acerto.
+    """
+    api = ApiFalsa(texto("CONCEITO: receita por milha e tarifa dividida por milha rodada."))
+    resposta = perguntar(api)
+
+    assert resposta.situacao == "conceito"
+    assert resposta.ok is False and bool(resposta) is False
+    assert resposta.resultado is None
+
+
+def test_conceito_aceita_o_marcador_sem_dois_pontos(espiao):
+    """`lstrip(": ")` também cobre "CONCEITO take rate é...", que o modelo às vezes escreve."""
+    api = ApiFalsa(texto("CONCEITO take rate e a razao das somas."))
+    resposta = perguntar(api)
+
+    assert resposta.situacao == "conceito"
+    assert resposta.texto == "take rate e a razao das somas."
+
+
 def test_erro_no_athena_nao_paga_a_chamada_2(espiao):
     """Pagar $0,02 para o modelo escrever 'deu erro' é gasto sem nada em troca."""
     espiao.erro = athena.ErroDoAthena(

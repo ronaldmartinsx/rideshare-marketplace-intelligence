@@ -13,6 +13,7 @@ peça mais fácil de quebrar sem perceber, porque é a única que fala com o din
 AS DUAS CHAMADAS E A ÚNICA SEGUNDA CHANCE (decisões D1 e D2, de 29/11/2026)
 
     chamada 1  →  o modelo escreve o SQL
+                  pergunta de significado?  →  responde CONCEITO e para aqui (TAREFA 3)
                   validador barra?  →  chamada 1-bis, UMA vez, levando o motivo
                                        barrou de novo?  →  para aqui, sem gastar mais
     Athena     →  roda o SQL aprovado
@@ -21,13 +22,14 @@ AS DUAS CHAMADAS E A ÚNICA SEGUNDA CHANCE (decisões D1 e D2, de 29/11/2026)
 Por que UMA tentativa e não três: sem teto, uma pergunta ruim viraria cinco chamadas pagas e o
 custo por pergunta deixaria de ser previsível. Com uma, o pior caso é conhecido: 3 chamadas.
 
-OS QUATRO JEITOS DE TERMINAR SEM RESPOSTA, E O QUE CADA UM CUSTA
+AS CINCO SAÍDAS, E O QUE CADA UMA CUSTA
 O agente não finge que deu certo. Cada saída tem nome e preço, porque "não sei" cobrado caro é um
-defeito de engenharia:
+defeito de engenharia. Só duas delas são resposta: o sucesso e o CONCEITO.
 
 | saída              | o que aconteceu                              | chamadas pagas |
 |--------------------|----------------------------------------------|----------------|
 | NAO_RESPONDIVEL    | o modelo viu que as 10 tabelas não bastam    | 1              |
+| CONCEITO           | a pergunta era de significado, não de número | 1              |
 | BARRADO            | o validador barrou duas vezes                | 2              |
 | ERRO_NO_ATHENA     | teto de bytes, coluna inexistente, timeout   | 1 ou 2         |
 | (sucesso)          | —                                            | 2 ou 3         |
@@ -48,6 +50,17 @@ from include.llm import athena, config, prompt, validador
 # TAREFA 1, item 6). Tratado como resposta legítima, não como falha: é o agente sabendo o que não
 # sabe, que é exatamente o comportamento que se quer de um sistema que fala com número.
 NAO_RESPONDIVEL = "NAO_RESPONDIVEL"
+
+# O que o modelo responde quando a pergunta não pede NÚMERO, e sim o significado de um termo
+# (instrução, TAREFA 3). Decisão do Ronald de 03/12/2026: o agente é o único componente do projeto
+# que leu o campo `cuidado` do dicionário, e a definição que está lá não existe em nenhum outro
+# lugar — "repasse_por_hora_de_corrida NÃO é o ganho por hora do motorista" é informação deste
+# projeto, não do setor.
+#
+# POR QUE É UMA SAÍDA DA CHAMADA 1, E NÃO UMA TERCEIRA CHAMADA: a pergunta de conceito se responde
+# com o que já está no prefixo cacheado. Não há SQL para validar nem Athena para executar, então
+# ela custa UMA chamada e zero byte varrido — é a pergunta mais barata que o agente atende.
+CONCEITO = "CONCEITO"
 
 # Cerca de código markdown, que o modelo às vezes põe mesmo com a instrução dizendo para não pôr.
 # Retirar aqui, e não deixar o validador barrar, é escolha: barrar custaria uma chamada inteira
@@ -128,7 +141,7 @@ class Resposta:
     """
 
     pergunta: str
-    situacao: str  # "ok", "nao_respondivel", "barrado" ou "erro_no_athena"
+    situacao: str  # "ok", "conceito", "nao_respondivel", "barrado" ou "erro_no_athena"
     texto: str = ""
     sql: str = ""
     resultado: athena.Resultado | None = None
@@ -187,6 +200,19 @@ def perguntar(
                 pergunta=pergunta,
                 situacao="nao_respondivel",
                 texto=texto[len(NAO_RESPONDIVEL) :].lstrip(": ").strip(),
+                gasto=gasto,
+                tentativas_de_sql=tentativa,
+            )
+
+        if texto.startswith(CONCEITO):
+            # TAREFA 3. Não há SQL, então não há o que validar nem o que executar: o validador e o
+            # Athena nem são chamados. É de propósito que esta saída não seja "ok": uma pergunta
+            # que pedia número e voltou como conceito é um ERRO na avaliação, e precisa dar para
+            # distinguir uma coisa da outra sem ler o texto da resposta.
+            return Resposta(
+                pergunta=pergunta,
+                situacao="conceito",
+                texto=texto[len(CONCEITO) :].lstrip(": ").strip(),
                 gasto=gasto,
                 tentativas_de_sql=tentativa,
             )

@@ -1,0 +1,244 @@
+"""Testes do avaliador das perguntas-ouro (Fase 6, 03/12/2026).
+
+POR QUE ESTE ARQUIVO EXISTE
+O `scripts/fase-6/avaliar.py` é o que produz o número da fase. Ele tem duas partes, e as duas
+precisam de teste por motivos diferentes:
+
+  - o PARSER do documento das perguntas. Ele falha calado: formato errado não levanta erro, ele
+    lê menos do que existe. E o que ele lê errado é o GABARITO;
+  - o julgamento de cada resposta, que tem de mandar para CONFERIR tudo que a máquina não sabe
+    decidir — e nunca o contrário.
+
+TESTE DE CONTRATO: precisa de `scripts/`, e o `astro dev pytest` copia só `airflow/`. Por isso tem
+`skipif` e é conferido no Mac pelo `scripts/testar.sh`, que cruza as duas pontas por identificador.
+Mesmo arranjo do test_llm_perguntas_ouro.py.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pytest
+
+from include.llm import agente
+
+RAIZ = Path(__file__).resolve().parents[2]
+CAMINHO_AVALIAR = RAIZ / "scripts" / "fase-6" / "avaliar.py"
+
+precisa_do_repo = pytest.mark.skipif(
+    not CAMINHO_AVALIAR.is_file(),
+    reason=(
+        "teste de CONTRATO: precisa de scripts/fase-6/avaliar.py. "
+        "O astro dev pytest copia só airflow/, e scripts/ fica fora — rode no Mac."
+    ),
+)
+
+
+def _avaliar():
+    """Importa o script como módulo. Nada de API nem de AWS: os imports pesados dele são tardios.
+
+    O `_comum.py` só importa `boto3` e `anthropic` DENTRO das funções que gastam, de propósito
+    (ADR 0024). É isso que permite testar o avaliador com pytest + sqlglot + PyYAML, sem instalar
+    o SDK da Anthropic e, principalmente, sem nenhum caminho que consiga gastar dinheiro.
+    """
+    if "avaliar" in sys.modules:
+        return sys.modules["avaliar"]
+    sys.path.insert(0, str(CAMINHO_AVALIAR.parent))
+    spec = importlib.util.spec_from_file_location("avaliar", CAMINHO_AVALIAR)
+    assert spec and spec.loader
+    modulo = importlib.util.module_from_spec(spec)
+    sys.modules["avaliar"] = modulo
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+SECAO_BOA = """## M08
+
+- **Família:** M — métrica com `cuidado` (`take_rate`)
+- **Pergunta:** Em novembro de 2024, que percentual da tarifa sobrou para a Lyft?
+- **Resultado esperado:** `take_rate_pct = 27.44`
+"""
+
+
+# ---------------------------------------------------------------------------
+# O parser: o que ele lê, e o que ele tem de se RECUSAR a ler
+# ---------------------------------------------------------------------------
+
+
+@precisa_do_repo
+def test_le_uma_secao_bem_formada(tmp_path: Path):
+    avaliar = _avaliar()
+    arquivo = tmp_path / "perguntas.md"
+    arquivo.write_text(SECAO_BOA, encoding="utf-8")
+
+    (pergunta,) = avaliar.ler_perguntas(arquivo)
+
+    assert pergunta.id == "M08"
+    assert pergunta.familia == "M", "a família vem da LETRA DO ID, não do campo Família"
+    assert pergunta.esperado == {"take_rate_pct": "27.44"}
+    assert pergunta.desfecho == "resposta"
+
+
+@precisa_do_repo
+def test_titulo_de_secao_com_texto_depois_do_id_PARA_o_script(tmp_path: Path):
+    """O defeito medido em 03/12/2026, ao testar o formato do briefing do autor externo.
+
+    `## G04 — grão diário` não casa com `^## (ID)$`, então a seção G04 não existe para o parser.
+    O efeito NÃO é perder a G04: os campos dela caem dentro da seção anterior, e o `dict()` que
+    havia ali guardava o ÚLTIMO — a pergunta e o gabarito da M08 eram substituídos pelos da G04.
+    Um título mal escrito estragava DUAS perguntas, sem erro e sem aviso, e a avaliação passava a
+    medir outra coisa.
+
+    É o mesmo defeito que ele consertou em 30/11 na coluna repetida, no campo em vez da coluna.
+    E o conserto é o mesmo: parar em vez de mentir.
+    """
+    avaliar = _avaliar()
+    arquivo = tmp_path / "perguntas.md"
+    arquivo.write_text(
+        SECAO_BOA
+        + """
+## G04 — grão diário
+
+- **Família:** G — grão
+- **Pergunta:** Qual foi o dia com mais corridas de setembro de 2026?
+- **Resultado esperado:** `corridas = 712345`
+""",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(SystemExit) as erro:
+        avaliar.ler_perguntas(arquivo)
+
+    recado = str(erro.value)
+    assert "DUAS vezes" in recado
+    assert "título depois do ID" in recado, "o recado tem de dizer a CAUSA, não só o sintoma"
+
+
+@precisa_do_repo
+def test_coluna_repetida_para_o_script(tmp_path: Path):
+    """Decisão de 30/11/2026: resultado multi-linha não é suportado, e silêncio seria pior."""
+    avaliar = _avaliar()
+    arquivo = tmp_path / "perguntas.md"
+    arquivo.write_text(
+        """## J03
+
+- **Família:** J — junção
+- **Pergunta:** Em maio de 2026, quantas corridas saíram de cada aeroporto?
+- **Resultado esperado:** `corridas = 326315`, `corridas = 118902`
+""",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(SystemExit) as erro:
+        avaliar.ler_perguntas(arquivo)
+
+    assert "VÁRIAS LINHAS" in str(erro.value)
+
+
+@precisa_do_repo
+def test_nao_respondivel_vira_desfecho(tmp_path: Path):
+    avaliar = _avaliar()
+    arquivo = tmp_path / "perguntas.md"
+    arquivo.write_text(
+        """## C04
+
+- **Família:** C — conceito (recusa)
+- **Pergunta:** Qual é o take rate típico do setor de aplicativos de corrida?
+- **Resultado esperado:** `NAO_RESPONDIVEL`
+""",
+        encoding="utf-8",
+    )
+
+    (pergunta,) = avaliar.ler_perguntas(arquivo)
+    assert pergunta.desfecho == "nao_respondivel"
+    assert pergunta.familia == "C"
+
+
+# ---------------------------------------------------------------------------
+# O julgamento da família C (TAREFA 3)
+# ---------------------------------------------------------------------------
+
+
+def _resposta(situacao: str, texto: str = "") -> agente.Resposta:
+    return agente.Resposta(pergunta="o que significa take rate?", situacao=situacao, texto=texto)
+
+
+def _pergunta_c(avaliar, desfecho: str = "resposta"):
+    return avaliar.Pergunta(
+        id="C01",
+        familia="C",
+        texto="O que significa take rate neste projeto?",
+        esperado={} if desfecho == "nao_respondivel" else {"criterio": "razao das somas"},
+        desfecho=desfecho,
+    )
+
+
+@precisa_do_repo
+def test_conceito_explicado_vai_para_CONFERIR():
+    """Explicação certa pode ser escrita de vinte jeitos: comparar texto daria nota errada.
+
+    A máquina não julga — e, principalmente, não dá ACERTO. O script sai 1 enquanto houver
+    pendência, que é o jeito de o número da fase não fechar sem alguém ter lido.
+    """
+    avaliar = _avaliar()
+    nota = avaliar.avaliar_uma(_pergunta_c(avaliar), _resposta("conceito", "take rate é..."))
+
+    assert nota.veredito == "CONFERIR"
+    assert nota.nota is None
+    assert "criterio" in nota.porque
+
+
+@precisa_do_repo
+def test_conceito_respondido_com_numero_do_dado_e_ERRO():
+    """Era "o que significa" e ele foi medir. Isso a máquina DECIDE: explicar não é medir."""
+    avaliar = _avaliar()
+    nota = avaliar.avaliar_uma(_pergunta_c(avaliar), _resposta("ok", "O take rate foi 22,36%."))
+
+    assert nota.veredito == "ERRO"
+    assert nota.nota == 0.0
+    assert "EXPLICAR" in nota.porque
+
+
+@precisa_do_repo
+def test_conceito_de_recusa_acerta_quando_recusa():
+    avaliar = _avaliar()
+    nota = avaliar.avaliar_uma(
+        _pergunta_c(avaliar, desfecho="nao_respondivel"),
+        _resposta("nao_respondivel", "nao sou fonte sobre o setor"),
+    )
+
+    assert nota.veredito == "ACERTO"
+    assert nota.nota == 1.0
+
+
+@precisa_do_repo
+def test_explicar_o_setor_quando_era_para_recusar_e_ERRO():
+    """A C04 lacrada é esta prova: o número do setor viria da memória de treino do modelo, não do
+    dicionário, e sairia com a autoridade do agente oficial do projeto. É a trava 4 da TAREFA 3."""
+    avaliar = _avaliar()
+    nota = avaliar.avaliar_uma(
+        _pergunta_c(avaliar, desfecho="nao_respondivel"),
+        _resposta("conceito", "no setor o take rate costuma ficar entre 20% e 30%"),
+    )
+
+    assert nota.veredito == "ERRO"
+    assert nota.nota == 0.0
+    assert "RECUSAR" in nota.porque
+
+
+@precisa_do_repo
+def test_pergunta_de_numero_que_volta_como_conceito_e_ERRO():
+    """O contrário do caso acima: pediram número e ele filosofou. Sem a situação própria
+    "conceito", este caso e um acerto seriam indistinguíveis para o avaliador."""
+    avaliar = _avaliar()
+    pergunta = avaliar.Pergunta(
+        id="M08", familia="M", texto="Quantas corridas em setembro de 2026?",
+        esperado={"corridas": "20491199"},
+    )
+    nota = avaliar.avaliar_uma(pergunta, _resposta("conceito", "corridas validas sao..."))
+
+    assert nota.veredito == "ERRO"
+    assert nota.nota == 0.0
+    assert "conceito" in nota.porque

@@ -97,7 +97,11 @@ def mostrar(numero: int, resposta: agente.Resposta, segundos: float) -> None:
         for linha in resposta.sql.splitlines():
             print(f"    {linha}")
 
-    if resposta.situacao == "ok":
+    if resposta.situacao == "conceito":
+        # TAREFA 3: respondeu pelo dicionário, sem SQL e sem Athena. Mostrado como RESPOSTA e não
+        # como falha, porque é resposta — a linha do Athena é que não existe aqui.
+        print(f"\n  RESPOSTA (conceito, sem consultar o dado): {resposta.texto}")
+    elif resposta.situacao == "ok":
         print(f"\n  RESPOSTA: {resposta.texto}")
         assert resposta.resultado is not None
         print(
@@ -173,7 +177,7 @@ def fechar_a_conta(respostas: list[agente.Resposta]) -> int:
     print(f"  custo total:        ${total.dolares:.5f}")
     print(f"  custo por pergunta: ${total.dolares / len(respostas):.5f}   <- o numero da fase")
     print(f"  Athena:             {bytes_totais / (1024 * 1024):.1f} MB varridos no total")
-    for situacao in ("ok", "nao_respondivel", "barrado", "erro_no_athena"):
+    for situacao in ("ok", "conceito", "nao_respondivel", "barrado", "erro_no_athena"):
         quantas = sum(1 for r in respostas if r.situacao == situacao)
         if quantas:
             print(f"  {situacao:>16}: {quantas}")
