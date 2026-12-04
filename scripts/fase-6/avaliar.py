@@ -56,7 +56,21 @@ from include.llm import agente, config  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parents[2]
 ABERTAS = RAIZ / "docs" / "perguntas-ouro-abertas.md"
-LACRADAS = RAIZ / "docs" / "perguntas-ouro-lacradas.md"
+
+# AS DUAS GRAFIAS DO ARQUIVO LACRADO, e por que o script aceita as duas.
+#
+# Em 30/11/2026 o arquivo apareceu como `perguntas_ouro_lacradas.md` (sublinhados) enquanto o
+# .gitignore tinha só a grafia com hífens — e um `git add -A` o teria commitado num repositório
+# PÚBLICO. O conserto daquele dia foi o padrão largo `docs/*lacrad*`, que cobre as duas.
+#
+# Em 03/12/2026 a mesma grafia morde de novo, do outro lado: o arquivo no disco é o com
+# sublinhados, e o script procurava o com hífens. Ele diria "não achei as lacradas" com o arquivo
+# ali, pronto. Então o script passa a procurar as duas — e a PARAR se as duas existirem, porque
+# qual delas é o gabarito de verdade não é coisa para um script adivinhar.
+LACRADAS_POSSIVEIS = (
+    RAIZ / "docs" / "perguntas-ouro-lacradas.md",
+    RAIZ / "docs" / "perguntas_ouro_lacradas.md",
+)
 
 # Onde o detalhe é gravado. Ignorado pelo Git, como as lacradas: o detalhe de uma rodada lacrada
 # revela as perguntas, e um arquivo versionado por acidente quebraria o lacre para sempre.
@@ -110,6 +124,32 @@ class Nota:
 # ---------------------------------------------------------------------------
 # Ler as perguntas do documento
 # ---------------------------------------------------------------------------
+def caminho_das_lacradas() -> Path:
+    """Qual arquivo lacrado usar. Uma só existe: boa. Duas existem: para.
+
+    Duas cópias do gabarito é o mesmo defeito que este script já trata em dois outros lugares
+    (coluna repetida e campo repetido): a máquina escolheria uma e mediria com ela, calada, sem
+    ninguém saber qual.
+    """
+    existentes = [c for c in LACRADAS_POSSIVEIS if c.is_file()]
+
+    if not existentes:
+        sys.exit(
+            "Não achei o arquivo das perguntas lacradas. Procurei em:\n  "
+            + "\n  ".join(str(c) for c in LACRADAS_POSSIVEIS)
+            + "\nElas são ✍️ do Ronald e não entram no Git (.gitignore: docs/*lacrad*)."
+        )
+
+    if len(existentes) > 1:
+        sys.exit(
+            "Existem DUAS versões do arquivo lacrado, e eu não escolho qual é o gabarito:\n  "
+            + "\n  ".join(str(c) for c in existentes)
+            + "\nApague ou renomeie uma. A grafia preferida é a com hífens."
+        )
+
+    return existentes[0]
+
+
 def ler_perguntas(caminho: Path) -> list[Pergunta]:
     """Lê o documento das perguntas-ouro. Mesma função para as abertas e para as lacradas.
 
@@ -341,15 +381,15 @@ def main() -> int:
     args = argumentos()
     cego = args.lacrado  # modo em que nada identificável vai para o terminal
 
-    perguntas = ler_perguntas(LACRADAS if args.lacrado else ABERTAS)
+    perguntas = ler_perguntas(caminho_das_lacradas() if args.lacrado else ABERTAS)
     if args.so:
         pedidos = {p.upper() for p in args.so}
         perguntas = [p for p in perguntas if p.id in pedidos]
         if not perguntas:
             sys.exit(f"Nenhuma pergunta com id em {sorted(pedidos)}.")
 
-    print(f"{len(perguntas)} pergunta(s) lida(s) de "
-          f"{'perguntas-ouro-lacradas.md' if args.lacrado else 'perguntas-ouro-abertas.md'}.")
+    origem = caminho_das_lacradas().name if args.lacrado else ABERTAS.name
+    print(f"{len(perguntas)} pergunta(s) lida(s) de {origem}.")
     # O parsing aparece quando NÃO é rodada lacrada de verdade. No `--seco` ele aparece mesmo com
     # `--lacrado`, de propósito: sem ver o que o script entendeu, não há como conferir o arquivo
     # antes de gastar. É a tela de quem ESCREVEU as perguntas — com o aviso de não colar no chat.

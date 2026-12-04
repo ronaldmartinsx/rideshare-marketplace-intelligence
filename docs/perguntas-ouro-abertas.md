@@ -60,6 +60,24 @@ necessária, a medição é descartada e recomeça do passo 3 — e isso fica re
 **Regra para a conversa:** se precisar de ajuda com uma lacrada, descreva o *tipo* ("uma sobre
 percentil de espera"), nunca o texto. Colar o conteúdo no chat quebra o lacre na hora.
 
+### Estado do ciclo (03/12/2026)
+
+| passo | estado |
+|---|---|
+| 1. as 10 lacradas escritas, fora do Git | ✅ **feito em 03/12/2026** (o Claude Code nunca as viu; `git ls-files` não devolve nada com "lacrad") |
+| 2. as abertas ajustam a instrução | ⬜ **falta a família C** (C01–C03), ver abaixo |
+| 3. instrução congelada, commit marcado | ⬜ |
+| 4. avaliação roda nas 10 | ⬜ |
+| 5. as 10 entram no repositório | ⬜ |
+
+**BLOQUEIO CONHECIDO, e é de princípio, não de código:** a TAREFA 3 (pergunta de conceito) entrou na
+instrução em 03/12/2026, e o conjunto lacrado tem uma pergunta de conceito. Pelo princípio desta
+seção — *nada deve aparecer pela primeira vez na rodada lacrada* — a família **C** precisa existir
+nas **abertas** e ter rodado ali antes do passo 4. Hoje este arquivo tem 20 perguntas; com a família
+C passa a ter 23, e o `test_llm_perguntas_ouro.py` cobra isso pela constante `DISTRIBUICAO`.
+
+Rodar o passo 4 sem isso não é erro de script: é estrear um caminho numa prova que vale nota.
+
 ---
 
 ## 3. Cobertura das 20

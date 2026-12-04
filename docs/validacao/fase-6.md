@@ -308,3 +308,126 @@ Toda capacidade que as 10 exercitam precisa ter sido exercitada pelas 20 abertas
 roda pela primeira vez já valendo nota não está medido — está sendo estreado. Consequências diretas:
 resultado de **várias linhas** e pergunta de **conceito** (a TAREFA 3, levantada pelo Ronald em
 30/11) só podem aparecer nas lacradas depois de existirem nas abertas.
+
+---
+
+## 7. TAREFA 3 (pergunta de conceito) e o app Streamlit (03/12/2026)
+
+### 7.1 A TAREFA 3, e por que ela não é mais uma função
+
+A pergunta levantada em 30/11 ("e se o usuário quiser saber o que *significa* take rate?") foi
+decidida: **entra**. O motivo é de engenharia de dados, não de recurso: **o agente é o único
+componente do projeto que leu o campo `cuidado` do `_gold.yml`**. A frase
+"`repasse_por_hora_de_corrida` **não** é o ganho por hora do motorista" não existe na internet nem
+no relatório do Power BI — existe nesse dicionário, e é exatamente a informação que impede alguém de
+usar o número errado numa reunião.
+
+É uma **saída da chamada 1**, não uma terceira chamada: a resposta sai do prefixo que já está
+cacheado. Custo medido pela estrutura, não por medição nova: **1 chamada, zero byte varrido**, sem
+validador e sem Athena — a pergunta mais barata que o agente atende.
+
+| | antes | depois |
+|---|---|---|
+| instrução (caracteres) | 3.497 | **5.021** |
+| prefixo (tokens) | 7.264 | ~7.997 (derivado de 2,08 car/token, **não medido**) |
+| custo por pergunta morna | $0,00593 | +$0,000147 (~$0,0061) |
+| custo das 30 perguntas-ouro | — | +$0,0044 |
+
+**As 5 travas**, que são o que separa recurso de risco: usa só o dicionário; **nenhum número** na
+explicação; diz de onde veio; **recusa** quando o termo não está no dicionário ou quando a pergunta
+é sobre o mercado/setor; texto puro.
+
+A quarta é a que importa, e é a razão de a pergunta lacrada de conceito ser a de **recusa**:
+"qual o take rate típico do setor" sairia da memória de treino do modelo com a autoridade do agente
+oficial do projeto, e **ninguém que lê tem como conferir**. Um número desses é pior que um erro de
+SQL, porque não parece erro.
+
+**`situacao="conceito"` é uma situação própria, e não "ok" com outro texto.** Sem ela, dois erros
+opostos ficariam indistinguíveis de um acerto: uma pergunta que pedia número e voltou como conceito,
+e uma pergunta de conceito em que o agente foi buscar número no dado.
+
+Como o avaliador julga a família C — três dos quatro casos a máquina decide sozinha:
+
+| o agente… | veredito | por quê |
+|---|---|---|
+| explicou | **CONFERIR** | explicação certa pode ser escrita de vinte jeitos; quem lê é uma pessoa |
+| foi ao dado e deu número | **ERRO (0)** | era "o que significa" e ele foi medir |
+| se recusou ou travou | **ERRO (0)** | o termo está no dicionário |
+| explicou quando era para **recusar** | **ERRO (0)** | é a trava 4: autoridade sobre o que não se pode conferir |
+
+### 7.2 Defeito no parser do conjunto-ouro, achado medindo o formato (03/12/2026)
+
+Ao escrever o briefing do autor externo das perguntas que faltam, testei o formato contra as
+expressões regulares reais do `avaliar.py`, com uma seção propositalmente malformada
+(`## G04 — grão diário`, com título depois do ID).
+
+O resultado não foi perder a G04. O regex de seção é `^## (ID)$`, então a G04 **não é seção**: os
+campos dela caíram **dentro da seção anterior**, e o `dict()` guardava o último. Medido:
+
+```
+J03  familia=J
+  pergunta lida: Esta secao tem titulo depois do ID, de proposito...
+  esperado: {'corridas': '123456'}      ← o gabarito da G04
+```
+
+A J03 ficou com a pergunta **e** o gabarito da G04, e **nunca seria perguntada**. Caso pior: se a
+seção quebrada tiver só um dos dois campos, sobra a pergunta de uma com o gabarito de outra — e aí
+o número está errado, com ACERTO ou ERRO decididos por sorte.
+
+**Um título mal escrito estragava duas perguntas, sem erro e sem aviso.** É o mesmo defeito da
+coluna repetida, consertado em 30/11, no campo em vez da coluna — e tem o mesmo conserto: **parar**,
+com recado que diz a causa (e não o sintoma).
+
+### 7.3 A grafia do nome do arquivo lacrado, que morde dos dois lados
+
+| quando | o que aconteceu | conserto |
+|---|---|---|
+| **30/11/2026** | o arquivo apareceu como `perguntas_ouro_lacradas.md` (sublinhados) e o `.gitignore` pedia hífens → ficou **fora** do ignore, num repositório público | padrão largo `docs/*lacrad*` |
+| **03/12/2026** | o arquivo no disco é o com sublinhados e o `avaliar.py` procurava o com hífens → diria "não achei as lacradas" com o arquivo pronto ali | o script aceita as **duas** grafias, e **para** se as duas existirem |
+
+Conferido em 03/12: `git check-ignore` confirma que as duas grafias são ignoradas, e
+`git ls-files | grep -i lacrad` não devolve nada — o conteúdo das 10 **nunca** entrou no Git.
+O script parar quando acha duas cópias é a mesma regra das outras duas: dois gabaritos é a máquina
+escolhendo um, calada.
+
+### 7.4 O app Streamlit: o que foi verificado sem abrir o navegador
+
+O app é interface, e interface não se prova com pytest sem subir navegador — o que não vale o preço
+nesta fase. O que foi verificado, e como:
+
+| afirmação | como foi conferida | resultado |
+|---|---|---|
+| a linha de subida funciona com as 5 versões pinadas | `uv run ... streamlit --version` | **streamlit 1.50.0** |
+| as 3 chaves do `.streamlit/config.toml` existem | `streamlit config show` devolveu os valores do arquivo | ok |
+| os atributos `st.*` usados existem na 1.50 | AST do app + `hasattr`, um por um | **20 de 20** |
+| o app não importa `airflow` (ADR 0024) | guarda por AST, no pytest | ok |
+| a montagem do contexto está atrás de `@st.cache_resource` | guarda por AST no decorador | ok |
+| o app não usa o `pular` do terminal | guarda de texto | ok |
+| não há baseline na tela | AST das strings do app | ok |
+| o teto de sessão estourado **não** deixa a trava de gasto aberta | teste de unidade | ok |
+
+**NÃO verificado: o app aberto no navegador.** Depende da sessão SSO da máquina do Ronald, e é o
+primeiro item da próxima sessão (`./scripts/subir_app.sh`).
+
+**A trava de gasto ganhou uma segunda porta, de propósito.** `_comum.autorizar(origem)` guarda
+**quem** autorizou, em vez de um sim/não: booleano responde "pode gastar?", a origem responde "quem
+deixou?" — que é a pergunta que se faz *depois* de um gasto inesperado. No terminal a origem é o
+`"SIM"` digitado; no app é o clique num botão que **mostra o custo antes**. O app ficou mais seguro
+que o terminal: no terminal se autoriza a rodada inteira uma vez, no app cada pergunta.
+
+Mais o `config.TETO_SESSAO_DOLARES = 0,50` (~19 perguntas mornas), que cobre o que a autorização
+**não** cobre: a janela esquecida aberta, em que cada clique distraído é uma autorização legítima.
+
+### 7.5 Cobertura de testes depois do dia
+
+| arquivo | testes | o que guarda |
+|---|---|---|
+| `test_llm_contexto.py` | 26 | o dicionário de dados (8 de contrato, com `skipif`) |
+| `test_llm_validador.py` | 61 | as 6 regras, um teste por cenário da tabela de 56 |
+| `test_llm_prompt.py` | 34 | a fronteira do cache, a sincronia com o validador, as travas da TAREFA 3 |
+| `test_llm_athena.py` | 28 | execução, paginação, teto de linhas, erros da AWS |
+| `test_llm_agente.py` | 34 | o laço e as 5 saídas, com dublês |
+| `test_llm_perguntas_ouro.py` | 17 | o guardrail não barra os SQL de referência |
+| `test_llm_avaliador.py` | 12 | o parser do conjunto-ouro e o julgamento da família C |
+| `test_app_guardas.py` | 9 | as duas portas da trava de gasto e as promessas do app |
+| **total** | **221 coletados** (216 distintos pelo cruzamento do `scripts/testar.sh`) | zero chamada real à API em teste |

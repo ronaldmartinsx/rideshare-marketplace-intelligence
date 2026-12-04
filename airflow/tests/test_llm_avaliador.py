@@ -157,6 +157,61 @@ def test_nao_respondivel_vira_desfecho(tmp_path: Path):
 
 
 # ---------------------------------------------------------------------------
+# Qual arquivo lacrado o script usa (a grafia que morde duas vezes)
+# ---------------------------------------------------------------------------
+#
+# Estes testes NUNCA tocam no arquivo lacrado de verdade: usam `tmp_path`. O conteúdo das 10 é
+# ✍️ do Ronald e não passa por aqui — o que está sendo testado é a ESCOLHA do caminho.
+
+
+@precisa_do_repo
+def test_sem_arquivo_lacrado_o_script_para_dizendo_onde_procurou(tmp_path, monkeypatch):
+    avaliar = _avaliar()
+    monkeypatch.setattr(
+        avaliar, "LACRADAS_POSSIVEIS", (tmp_path / "com-hifen.md", tmp_path / "com_sublinhado.md")
+    )
+
+    with pytest.raises(SystemExit) as erro:
+        avaliar.caminho_das_lacradas()
+
+    assert "Não achei" in str(erro.value)
+    assert "com_sublinhado.md" in str(erro.value), "diz os DOIS lugares onde procurou"
+
+
+@precisa_do_repo
+def test_acha_o_arquivo_na_grafia_com_sublinhado(tmp_path, monkeypatch):
+    """O caso real de 03/12/2026: o arquivo no disco tinha sublinhados e o script pedia hífens.
+
+    Ele diria "não achei as lacradas" com o arquivo ali, pronto, escrito. A mesma grafia já havia
+    quase vazado o lacre em 30/11, do outro lado: o .gitignore pedia hífens e o arquivo chegou com
+    sublinhados. Duas mordidas, dois consertos — o ignore ficou largo, e o script também.
+    """
+    avaliar = _avaliar()
+    sublinhado = tmp_path / "perguntas_ouro_lacradas.md"
+    sublinhado.write_text(SECAO_BOA, encoding="utf-8")
+    monkeypatch.setattr(
+        avaliar, "LACRADAS_POSSIVEIS", (tmp_path / "perguntas-ouro-lacradas.md", sublinhado)
+    )
+
+    assert avaliar.caminho_das_lacradas() == sublinhado
+
+
+@precisa_do_repo
+def test_duas_versoes_do_arquivo_lacrado_param_o_script(tmp_path, monkeypatch):
+    """Dois gabaritos é o defeito desta fase inteira: a máquina escolheria um, calada."""
+    avaliar = _avaliar()
+    um, outro = tmp_path / "perguntas-ouro-lacradas.md", tmp_path / "perguntas_ouro_lacradas.md"
+    for arquivo in (um, outro):
+        arquivo.write_text(SECAO_BOA, encoding="utf-8")
+    monkeypatch.setattr(avaliar, "LACRADAS_POSSIVEIS", (um, outro))
+
+    with pytest.raises(SystemExit) as erro:
+        avaliar.caminho_das_lacradas()
+
+    assert "DUAS versões" in str(erro.value)
+
+
+# ---------------------------------------------------------------------------
 # O julgamento da família C (TAREFA 3)
 # ---------------------------------------------------------------------------
 
