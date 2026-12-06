@@ -175,17 +175,36 @@ TETO_LINHAS = 300
 
 # Teto de gasto de UMA sessão do app Streamlit (ADR 0010), em dólares.
 #
-# POR QUE EXISTE, se já há a trava de autorização: a trava garante que ninguém gasta sem autorizar,
-# e no app cada pergunta é um clique que mostra o custo antes. O que ela NÃO cobre é a janela
-# esquecida aberta: 19 cliques distraídos ao longo de uma tarde são 19 autorizações legítimas.
+# CORRIGIDO EM 05/12/2026, e a correção é de RACIOCÍNIO, não só de número. O Ronald perguntou o
+# óbvio que eu não tinha visto: se a chamada paga está dentro do `if clicou:`, uma janela aberta a
+# tarde inteira sem clique não gasta nada. Está certo. A justificativa anterior deste teto ("a
+# janela esquecida aberta") descrevia um app que não é este.
 #
-# POR QUE $0,50: são ~19 perguntas com cache morno, pela medição de 29/11/2026 ($0,02564 por
-# pergunta). Mais que uma sessão de demonstração precisa, e 5% do crédito de $10 — ou seja, o pior
-# caso de um descuido é perder 5% do orçamento, não o orçamento.
+# O QUE ELE DE FATO COBRE, nesta ordem:
+#   1. O DANO de um erro futuro. No Streamlit o script roda INTEIRO a cada interação com a tela.
+#      Hoje a chamada paga está dentro do `if clicou:`; no dia em que uma refatoração a tirar de
+#      lá, toda tecla digitada vira pergunta paga, e a tela continua parecendo normal. É o mesmo
+#      mecanismo do incidente de 30/11/2026 (um recorte engoliu o bloco da confirmação e o script
+#      gastou $0,04830 sem perguntar). Com teto, esse erro custa o teto; sem teto, custa o crédito.
+#   2. O total que ninguém sente. Cada clique custa menos de um centavo, e nenhum clique sozinho
+#      faz alguém parar para pensar. Este é o único lugar em que o total é LIMITE, e não número na
+#      barra lateral: mostrar não para nada.
+#   3. O clique que não é do dono. Se um dia o app for aberto para outra pessoa (Fase 7), "só gasta
+#      se eu clicar" vira "só gasta se qualquer um clicar", e este é o único freio que não depende
+#      de quem está no teclado.
+#
+# POR QUE $0,15: são ~25 perguntas com cache morno a $0,00593 (CUSTO_POR_PERGUNTA_MORNA, medição B
+# de 29/11/2026), ou ~18 contando a primeira da sessão, que escreve o cache e custa $0,04162. Mais
+# que uma demonstração precisa, e 1,5% do crédito de $10.
+#
+# O valor anterior era $0,50, justificado com "~19 perguntas" a partir de $0,02564 — que é a MÉDIA
+# da medição A, de antes das regras de formatação, e não o custo de uma pergunta morna. O número da
+# fase ficou 4,3x menor na medição B, e o teto não acompanhou: ele estava valendo ~84 perguntas, não
+# 19. Número velho em comentário envelhece calado, e aqui ele era a única justificativa do valor.
 #
 # Não é teto de projeto. Quem faz esse papel é o crédito de $10 sem auto-reload (decisão de
 # 26/11/2026) e o aws_budgets_budget.mensal do lado da AWS.
-TETO_SESSAO_DOLARES = 0.50
+TETO_SESSAO_DOLARES = 0.15
 
 
 # Custo por pergunta, MEDIDO em 29/11/2026 (medição B, docs/validacao/fase-6.md seção 3).

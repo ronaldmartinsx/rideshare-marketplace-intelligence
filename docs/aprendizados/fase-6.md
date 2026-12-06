@@ -1,0 +1,146 @@
+# Fase 6: Agente NL2SQL e resumo mensal (registro de aprendizado)
+
+- **Período:** aberta em 23/11/2026, **em andamento** (este registro é parcial, de 05/12/2026).
+- **Objetivo:** um agente que responde pergunta em português sobre a Gold, com guardrail provado, e
+  o resumo mensal automático (spec 9.3).
+- **Estado:** o agente responde, as três camadas do guardrail estão provadas, o app Streamlit existe
+  e o conjunto-ouro está escrito. O **resumo mensal ainda não foi construído** e o **gate de domínio
+  não aconteceu**, então a fase não fechou.
+
+> Este arquivo é o registro de **aprendizado**: o que cada tecnologia é, o que deu errado e quem
+> escreveu o quê. A medição, com números e evidência, fica em
+> [docs/validacao/fase-6.md](../validacao/fase-6.md), e não é repetida aqui.
+
+---
+
+## 1. O que foi construído até 05/12/2026
+
+| Peça | O que é | Onde |
+|---|---|---|
+| Identidade só do agente | Permission set `RideshareAgenteGold`, sessão de 1 h, só leitura do `gold` (camada 1) | `terraform/` |
+| Workgroup com teto | `rideshare-agente`, teto de 1 GiB por consulta (camada 2) | `terraform/` |
+| Contexto estruturado | O `_gold.yml` virando texto para o modelo: grão, descrição, fórmula, `cuidado`, partições | `airflow/include/llm/contexto.py` |
+| Validador de SQL | 6 regras sobre o SQL que o modelo escreveu, com `sqlglot` (camada 3) | `airflow/include/llm/validador.py` |
+| O agente | 3 tarefas: escrever SQL, redigir a resposta, explicar conceito | `airflow/include/llm/agente.py`, `prompt.py` |
+| Execução no Athena | Recebe um `Veredito`, não uma string: SQL não validado não tem como chegar lá | `airflow/include/llm/athena.py` |
+| Interface | App Streamlit local, com o SQL e o custo à mostra ([ADR 0010](../adr/0010-interface-do-agente.md)) | `app/agente_streamlit.py` |
+| Medição | `avaliar.py` sobre o conjunto-ouro, e `medir_chamada.py` para custo | `scripts/fase-6/` |
+| Conjunto-ouro | 24 perguntas abertas e 10 lacradas, estas fora do Git até a medição terminar | `docs/perguntas-ouro-abertas.md` |
+
+---
+
+## 2. O que aprendi, por tecnologia
+
+**`sqlglot` (parser de SQL).** A diferença entre ler SQL com expressão regular e com parser é a
+mesma entre conferir uma nota fiscal pelo formato do papel e pelos campos dela. `'2026--09'` tem dois
+hifens dentro de uma string e não é comentário; `split("--")` não sabe disso, o parser sabe. O
+validador trabalha sobre a árvore da consulta, então ele responde "esta tabela de fato está sem
+filtro de partição" em vez de "não achei a palavra `where`".
+
+**Cache de prompt.** O modelo cobra barato para reler um pedaço de texto que já viu, desde que o
+texto seja **idêntico byte a byte e esteja no começo**. Por isso a instrução e o dicionário vão num
+bloco fixo, e qualquer coisa volátil ali (data, hora, contador) zeraria o desconto. A ponte que
+funcionou: é o Power BI em modo Import contra o DirectQuery. A primeira pergunta da sessão paga a
+importação; as seguintes leem o que já está carregado. Medido: $0,04162 na primeira, $0,00593 nas
+seguintes.
+
+**A ponta caríssima é a saída, não a entrada.** Medindo duas vezes no mesmo dia, o prefixo cresceu
+634 tokens e a pergunta morna ficou **2,07x mais barata**. A causa: a saída caiu de 442 para 112
+tokens, porque as regras novas diziam exatamente como formatar o número. Deliberação do modelo é
+`output_tokens`, e é a ponta mais cara da conta. Instrução mais longa saiu mais barata, o contrário
+do que eu esperava.
+
+**Streamlit.** Ele roda o script **inteiro** a cada interação com a tela, de cima a baixo. Quem vem
+do Power BI reconhece: é o relatório reimportando a tabela toda a cada clique no filtro. Daí o
+`@st.cache_resource` para o que é caro de montar, e daí o cuidado de a chamada paga ficar dentro do
+`if clicou:`, porque qualquer coisa fora desse `if` roda a cada tecla digitada.
+
+**Identidade separada para o que escreve SQL.** O agente tem papel próprio, com sessão curta e só
+leitura do `gold`. A DAG do resumo mensal vai seguir com a identidade do Airflow, porque o SQL dela
+é fixo e revisado. A régua: quem decide a consulta em tempo de execução é um modelo, e esse caminho
+merece uma identidade que não serve para mais nada.
+
+---
+
+## 3. Erros cometidos, e o que ensinaram
+
+**Gasto sem autorização, $0,04830 (30/11/2026).** Refatorando o `perguntar.py`, o recorte que tirava
+a montagem do contexto engoliu o bloco da confirmação. O script passou a gastar sem perguntar, e eu
+só descobri rodando ele na confiança de que um "NAO" barraria. A lição não é "ter mais cuidado ao
+recortar": é que **trava que é um passo, um dia é esquecida; trava que é pré-requisito, não**. Hoje
+`cliente_da_api()` se recusa a existir sem autorização.
+
+**O lacre quase perdido por um sublinhado, duas vezes (30/11 e 03/12/2026).** O `.gitignore` tinha a
+grafia com hifens e o arquivo nasceu com sublinhados; na segunda vez foi o contrário, com o
+`avaliar.py` procurando a grafia errada. Conserto: padrão largo `docs/*lacrad*` no ignore, e o script
+aceita as duas grafias e **para** se encontrar as duas. Em repositório público, essa diferença de um
+caractere era um commit de distância de publicar a prova.
+
+**Um título mal escrito estragava duas perguntas, calado (03/12/2026).** `## G04 — grão diário` não
+casa com o formato `## ID`, a seção desaparece, e os campos dela são absorvidos pela seção anterior,
+sobrescrevendo pergunta e gabarito. Medido, não suposto. Conserto: campo repetido **para** o script,
+com recado que diz a causa provável. Mesmo desenho do defeito da coluna repetida no gabarito.
+
+**Número velho em comentário envelhece calado (05/12/2026).** O teto de sessão de $0,50 era
+justificado com "~19 perguntas mornas" a partir de $0,02564, que é a **média da primeira medição**.
+A segunda medição derrubou a pergunta morna para $0,00593 e ninguém voltou no comentário: o teto
+estava valendo ~84 perguntas, não 19. Baixado para $0,15, e a justificativa reescrita. Quando um
+número é a única defesa de uma decisão, ele precisa apontar para a medição que vale.
+
+**Justificativa que descreve um sistema que não existe (05/12/2026).** O teto de sessão estava
+escrito, em quatro lugares, como proteção contra "a janela esquecida aberta". O Ronald perguntou por
+que uma janela aberta gastaria sem clique. Não gastaria. O que o teto cobre é o **dano** de uma
+refatoração futura que tire a chamada paga de dentro do `if clicou:`, o **total** de muitos cliques
+baratos demais para alguém sentir, e o caso em que o clique não é do dono do crédito. Explicação
+errada que leva à decisão certa é mais difícil de achar do que erro de código, porque nada falha.
+
+---
+
+## 4. Quem escreveu o quê
+
+| Peça | Quem | Quando |
+|---|---|---|
+| Tabela de cenários do validador (passa/barra e o motivo de cada um) | **Ronald** decidiu; o Claude escreveu os SQL | 27 e 28/11/2026 |
+| As 20 primeiras perguntas-ouro abertas e os 14 SQL de referência | **Ronald** | 30/11/2026 |
+| As 10 perguntas-ouro lacradas | **Ronald**, fora do Git. O Claude nunca as viu | 03/12/2026 |
+| As 4 perguntas da família C (C01, C02, C03, C05) | **Claude**, a pedido dele, aceitas por ele no mesmo dia | 05/12/2026 |
+| Código do `llm/` (contexto, validador, prompt, agente, athena) e os testes | **Claude**, a partir das regras decididas por ele, com explicação bloco a bloco | 25/11 a 03/12/2026 |
+| App Streamlit, `avaliar.py`, `medir_chamada.py` | **Claude** | 29/11 a 03/12/2026 |
+| `terraform apply` da identidade e do workgroup | **Ronald**, no terminal dele | 25/11/2026 |
+
+Sobre a família C ser do Claude: pergunta **aberta** pode ser, porque o conjunto aberto existe para
+ajustar a instrução, e quem ajusta a instrução é o Claude. O que não pode é o Claude conhecer as
+**lacradas**, que são a régua. A autoria das abertas muda quem aprendeu escrevendo, não a validade
+da medição.
+
+---
+
+## 5. Decisões registradas
+
+| ADR | O que decide |
+|---|---|
+| [0024](../adr/0024-agente-sem-dependencia-do-airflow.md) | O agente não depende do Airflow e recebe todo I/O de fora |
+| [0010](../adr/0010-interface-do-agente.md) | A interface é um app Streamlit local, com SQL e custo à mostra. Emenda de 05/12/2026: o teto de sessão caiu para $0,15 e a justificativa foi refeita |
+
+Princípio adotado em 30/11/2026, e que já custou trabalho para ser respeitado: **nada deve aparecer
+pela primeira vez na rodada lacrada.** Foi por ele que a família C precisou existir em aberto antes
+da medição, e por ele que a C05 foi escrita em 05/12, para que as duas variantes de recusa (termo
+fora do dicionário e pergunta sobre o setor) rodassem em aberto primeiro.
+
+---
+
+## 6. Gate de domínio
+
+**Não aconteceu.** A fase não fecha sem ele (Apêndice C da spec).
+
+---
+
+## 7. Pendências em 05/12/2026
+
+1. Rodar o `avaliar.py` nas 24 abertas, ajustar a instrução, congelar num commit marcado e aí rodar
+   nas 10 lacradas. Custo estimado da rodada aberta: uma pergunta fria mais 23 mornas, cerca de $0,18.
+2. A DAG `llm_monthly_summary` (spec 9.3 "b"): SQL fixo calcula os deltas, o modelo só escreve a
+   narrativa, e uma checagem confirma que todo número do texto existe na entrada.
+3. O app nunca foi aberto no navegador: depende da sessão SSO. Primeiro comando, `./scripts/subir_app.sh`.
+4. Publicar o app para outras pessoas é assunto de Fase 7, com ADR próprio. O problema não é o custo
+   do modelo, é que um servidor público precisaria de credencial AWS de vida longa.

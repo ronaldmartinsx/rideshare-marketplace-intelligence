@@ -415,8 +415,18 @@ deixou?" — que é a pergunta que se faz *depois* de um gasto inesperado. No te
 `"SIM"` digitado; no app é o clique num botão que **mostra o custo antes**. O app ficou mais seguro
 que o terminal: no terminal se autoriza a rodada inteira uma vez, no app cada pergunta.
 
-Mais o `config.TETO_SESSAO_DOLARES = 0,50` (~19 perguntas mornas), que cobre o que a autorização
-**não** cobre: a janela esquecida aberta, em que cada clique distraído é uma autorização legítima.
+Mais o `config.TETO_SESSAO_DOLARES`, que cobre o que a autorização **não** cobre: o total de muitos
+cliques que, um por um, são autorizações legítimas e baratas demais para alguém notar.
+
+**Emenda de 05/12/2026 (o teto caiu para $0,15, e a justificativa estava errada).** O Ronald
+perguntou por que uma janela aberta gastaria sem clique. Não gastaria: a chamada paga está dentro do
+`if clicou:`, e a justificativa escrita em 03/12 ("a janela esquecida aberta") descrevia um app que
+não é este. O que o teto cobre de verdade é o DANO de um erro futuro, porque o Streamlit roda o
+script inteiro a cada interação com a tela: no dia em que uma refatoração tirar a chamada de dentro
+do `if`, toda tecla vira pergunta paga sem nada na tela mudar, que é o mecanismo do incidente de
+30/11. Junto saiu um defeito de número: os $0,50 eram justificados com "~19 perguntas" a partir de
+$0,02564, a **média da medição A**, de antes das regras de formatação. Com o $0,00593 da medição B,
+$0,50 valia ~84 perguntas mornas. $0,15 vale ~25 mornas, ou ~18 contando a primeira da sessão.
 
 ### 7.5 Cobertura de testes depois do dia
 

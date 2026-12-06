@@ -93,7 +93,12 @@ def test_autorizar_guarda_quem_autorizou(comum):
 
 @precisa_do_repo
 def test_o_teto_da_sessao_barra_antes_de_autorizar(comum):
-    """A janela esquecida aberta: 19 cliques distraídos são 19 autorizações legítimas."""
+    """Cliques distraídos são autorizações legítimas uma por uma, e o total ninguém sente.
+
+    Os valores aqui são explícitos de propósito, e não `config.TETO_SESSAO_DOLARES`: o que se testa
+    é a REGRA (estourou, barra; não estourou, passa), que não muda quando o teto muda de valor.
+    Em 05/12/2026 o teto caiu de $0,50 para $0,15 e este teste não precisou de uma linha.
+    """
     with pytest.raises(comum.TetoDaSessaoEstourado):
         comum.autorizar("clique no botão", gasto_acumulado=0.51, teto=0.50)
 

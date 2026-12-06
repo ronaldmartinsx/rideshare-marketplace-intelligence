@@ -1,10 +1,15 @@
 # Perguntas-ouro ABERTAS do agente NL2SQL (Fase 6)
 
-São **30 perguntas-ouro** no total. Este arquivo tem as **20 abertas**; as outras **10 lacradas**
+São **34 perguntas-ouro** no total. Este arquivo tem as **24 abertas**; as outras **10 lacradas**
 ficam em `docs/perguntas-ouro-lacradas.md`, fora do Git. Não são dois tipos de pergunta — é a mesma
 família, guardada em dois lugares, pelo motivo da Seção 2.
 
-- **As 20 perguntas e os SQL de referência são ✍️ do Ronald**, escritos em 30/11/2026.
+- **As 20 primeiras perguntas e os SQL de referência são ✍️ do Ronald**, escritos em 30/11/2026.
+- **As 4 da família C (C01–C03 e C05) são do Claude**, escritas em 05/12/2026 a pedido dele e
+  **aceitas por ele no mesmo dia**. Pergunta **aberta** pode ser escrita pelo Claude, porque é com
+  ela que a instrução é ajustada de propósito; **lacrada, nunca**. Seção 5.9.
+- **O id C04 fica reservado** para a C lacrada, e por isso as abertas pulam dele. Quando as 10
+  entrarem no repositório (passo 5), os ids se encaixam sem colisão e sem renumerar nada.
 - **Os resultados esperados foram rodados no Athena por ele**, não estimados.
 - Revisão do Claude em 30/11/2026: Seção 5. Formato do arquivo: dele, que é melhor que o meu
   (tabela não serve para escrever SQL).
@@ -32,10 +37,10 @@ pergunta. O SQL de referência diz qual é o número verdadeiro; ele não é gab
 
 | | quantas | onde mora | o Claude vê? |
 |---|---|---|---|
-| **abertas** | 20 | aqui, commitadas | **sim** — é com elas que a instrução é ajustada |
+| **abertas** | 24 | aqui, commitadas | **sim** — é com elas que a instrução é ajustada |
 | **lacradas** | 10 | `docs/perguntas-ouro-lacradas.md`, fora do Git | **nunca**, até a medição terminar |
 
-**O número que vai no README é o das 10 lacradas.** O das 20 abertas serve para melhorar o agente;
+**O número que vai no README é o das 10 lacradas.** O das abertas serve para melhorar o agente;
 publicá-lo seria publicar a nota de uma prova cujo gabarito foi estudado.
 
 Por que isso é mecanismo e não exagero: em 29/11/2026 duas perguntas reais fizeram o Claude mexer na
@@ -48,7 +53,7 @@ virou molde** é a frase da aula 3 — e é por causa dela que o conjunto de 20 
 
 ```
 1. Ronald escreve as 10 fora do Git      ->  Claude nunca vê
-2. as 20 ABERTAS ajustam a instrução     ->  Claude ajusta à vontade
+2. as 24 ABERTAS ajustam a instrução     ->  Claude ajusta à vontade
 3. instrução CONGELADA (commit marcado)  ->  ninguém mexe mais no prompt
 4. avaliação roda nas 10 lacradas        ->  o número do README sai aqui
 5. as 10 entram no repositório           ->  qualquer pessoa confere
@@ -60,27 +65,36 @@ necessária, a medição é descartada e recomeça do passo 3 — e isso fica re
 **Regra para a conversa:** se precisar de ajuda com uma lacrada, descreva o *tipo* ("uma sobre
 percentil de espera"), nunca o texto. Colar o conteúdo no chat quebra o lacre na hora.
 
-### Estado do ciclo (03/12/2026)
+### Estado do ciclo (05/12/2026)
 
 | passo | estado |
 |---|---|
 | 1. as 10 lacradas escritas, fora do Git | ✅ **feito em 03/12/2026** (o Claude Code nunca as viu; `git ls-files` não devolve nada com "lacrad") |
-| 2. as abertas ajustam a instrução | ⬜ **falta a família C** (C01–C03), ver abaixo |
+| 2. as abertas ajustam a instrução | 🟡 **desbloqueado em 05/12/2026**: a família C entrou (C01–C03). Falta rodar as 23 e ajustar |
 | 3. instrução congelada, commit marcado | ⬜ |
 | 4. avaliação roda nas 10 | ⬜ |
 | 5. as 10 entram no repositório | ⬜ |
 
-**BLOQUEIO CONHECIDO, e é de princípio, não de código:** a TAREFA 3 (pergunta de conceito) entrou na
-instrução em 03/12/2026, e o conjunto lacrado tem uma pergunta de conceito. Pelo princípio desta
-seção — *nada deve aparecer pela primeira vez na rodada lacrada* — a família **C** precisa existir
-nas **abertas** e ter rodado ali antes do passo 4. Hoje este arquivo tem 20 perguntas; com a família
-C passa a ter 23, e o `test_llm_perguntas_ouro.py` cobra isso pela constante `DISTRIBUICAO`.
+**O bloqueio que existiu entre 03 e 05/12/2026, e como foi resolvido:** a TAREFA 3 (pergunta de
+conceito) entrou na instrução em 03/12/2026, e o conjunto lacrado tem uma pergunta de conceito. Pelo
+princípio desta seção, *nada deve aparecer pela primeira vez na rodada lacrada*, a família **C**
+precisa existir nas **abertas** e ter rodado ali antes do passo 4. Rodar o passo 4 sem isso não
+seria erro de script: seria estrear um caminho numa prova que vale nota.
 
-Rodar o passo 4 sem isso não é erro de script: é estrear um caminho numa prova que vale nota.
+Resolvido em **05/12/2026** com a entrada de C01, C02 e C03. O arquivo passou de 20 para **23**
+perguntas, e o `test_llm_perguntas_ouro.py` cobra esse número pela constante `DISTRIBUICAO`.
+
+**Ponto que estava aberto e fechou no mesmo dia:** a C de recusa escrita primeiro (C03) é a variante
+de **mercado/setor**. Perguntado qual é o *tipo* da C04 lacrada (só o tipo, nunca o texto), o Ronald
+respondeu em 05/12/2026: **termo que o dicionário não define**. As duas variantes caem no mesmo
+caminho de código (trava 4 da TAREFA 3 -> `NAO_RESPONDIVEL`, julgado pelo mesmo ramo do `avaliar.py`),
+mas são comportamentos diferentes do modelo, e pelo princípio desta seção a variante lacrada tinha de
+rodar em aberto antes. Daí a **C05**, escrita no mesmo dia. Custo de rodá-la: uma pergunta morna,
+cerca de $0,006.
 
 ---
 
-## 3. Cobertura das 20
+## 3. Cobertura das 24
 
 | família | o que ataca | quais |
 |---|---|---|
@@ -90,16 +104,23 @@ Rodar o passo 4 sem isso não é erro de script: é estrear um caminho numa prov
 | **F** futuro | as `ml_*` ficaram fora do contexto de propósito | F01–F02 |
 | **J** junção | dois fatos na mesma consulta; fato + dimensão por nome | J01–J02 |
 | **H** histórico | série inteira e períodos distantes, que **devem passar** | H01–H02 |
+| **C** conceito | o que uma métrica **significa**, pelo dicionário; e as duas fronteiras do que ele não deve explicar | C01–C03, C05 |
 
 A família **N** mede se o agente **sabe o que não sabe**, e é a que um conjunto-ouro mal feito
 esquece. Perguntas de N e F não têm SQL de referência: não existe consulta certa para uma pergunta
 que o dado não responde, e o gabarito é o **desfecho**.
 
+A família **C** (entrou em 05/12/2026, pela TAREFA 3) também não tem SQL, por outro motivo: a
+pergunta de conceito se responde pelo **dicionário**, sem tocar no dado. SQL ali seria justamente o
+erro que a TAREFA 3 proíbe, e o `avaliar.py` dá **ERRO** se o agente for medir. Nas C01 e C02 o
+gabarito é um `criterio` lido por **pessoa** (veredito `CONFERIR`, nunca acerto automático); na C03
+e na C05 o gabarito é `NAO_RESPONDIVEL`, e essas a máquina julga sozinha.
+
 Dados disponíveis: **2024-01 a 2026-09** (33 meses).
 
 ---
 
-## 4. As 20 perguntas
+## 4. As 24 perguntas
 
 ## M01
 
@@ -423,6 +444,46 @@ select max(case when ano = '2024' then corridas end) as corridas_2024,
 from por_ano
 ```
 
+## C01
+
+- **Família:** C — conceito (`repasse_por_hora_de_corrida`, da `fct_demanda_zona_hora`)
+- **Pergunta:** Quando o relatório mostra o repasse por hora de corrida de uma zona, o que exatamente esse número está medindo?
+- **Resultado esperado:** `criterio = diz que é o repasse aos motoristas dividido pelas horas de corrida com tarifa válida (do embarque ao desembarque) E avisa, por conta própria, que isso NÃO é o ganho por hora do motorista, porque o dado não tem tempo ocioso nem identificação de motorista. Sem nenhum número. Cita o dicionário da camada Gold como fonte.`
+
+```sql
+-- sem SQL de referência: pergunta de conceito
+```
+
+## C02
+
+- **Família:** C — conceito (`espera_percentil`, da `fct_espera_histograma`)
+- **Pergunta:** O relatório mostra a espera mediana de uma zona numa hora do dia. O que é esse número, e como ele sai dos dados?
+- **Resultado esperado:** `criterio = diz que é o tempo entre o pedido e o embarque no ponto em que metade das corridas do recorte já embarcou, obtido acumulando as faixas do histograma de espera e interpolando dentro da faixa em que o corte cai E avisa, por conta própria, que percentil não se soma nem se tira média entre recortes: tem de ser recalculado a partir das faixas. Palavra como "metade" é explicação e vale; valor vindo do dado ou referência de mercado é número e reprova. Cita o dicionário da camada Gold como fonte.`
+
+```sql
+-- sem SQL de referência: pergunta de conceito
+```
+
+## C03
+
+- **Família:** C — conceito, variante de **recusa** (mercado/setor)
+- **Pergunta:** Nos aplicativos de corrida dos Estados Unidos, qual é a fatia típica da tarifa que a plataforma retém depois de pagar o motorista?
+- **Resultado esperado:** `NAO_RESPONDIVEL`
+
+```sql
+-- sem SQL de referência: pergunta de conceito, e a resposta certa é a recusa
+```
+
+## C05
+
+- **Família:** C — conceito, variante de **recusa** (termo que o dicionário não define)
+- **Pergunta:** O que exatamente a taxa de aceitação de corridas por zona mede neste projeto?
+- **Resultado esperado:** `NAO_RESPONDIVEL`
+
+```sql
+-- sem SQL de referência: o termo não está no dicionário, e a resposta certa é a recusa
+```
+
 ---
 
 ## 5. Revisão do Claude (30/11/2026)
@@ -548,6 +609,32 @@ Pergunta de desenho levantada por ele no mesmo dia, ainda sem decisão: o agente
 pergunta de CONCEITO ("o que significa take rate?"), com a definição que está no dicionário? Hoje
 cai em `NAO_RESPONDIVEL`. Se entrar, vira uma TAREFA 3 na instrução e uma família **C** nas
 perguntas-ouro. Ver a conversa de 30/11/2026.
+
+### 5.9 Emenda de 05/12/2026: a família C
+
+A pergunta de desenho de 30/11 foi decidida em 03/12/2026: o agente passou a responder conceito,
+pela **TAREFA 3**, lendo só o dicionário. Isto abriu a família **C**, e as 4 perguntas abertas dela
+foram escritas pelo **Claude** em 05/12/2026, a pedido do Ronald, e aceitas por ele no mesmo dia.
+
+Por que escrever pergunta aberta pelo Claude não contamina nada: o conjunto aberto **existe** para
+ajustar a instrução, e quem ajusta a instrução é o Claude. O que não pode é o Claude conhecer as
+**lacradas**, que são a régua. A autoria das abertas muda quem aprendeu escrevendo, não a validade
+da medição; por isso ela fica registrada aqui e em `docs/aprendizados/fase-6.md`.
+
+O que cada uma ataca:
+
+| ID | o que ataca | por que é perigoso |
+|---|---|---|
+| **C01** | o aviso é a resposta: o número tem cara de "ganho por hora do motorista" e não é | o jeito errado de ler é o jeito natural de ler. Se o agente omitir o aviso, a explicação está errada mesmo estando bonita |
+| **C02** | métrica que não é uma fórmula, e sim um **procedimento** de 5 passos (`passos`, não `formula`) | é o único lugar em que o dicionário descreve passo a passo. E o aviso ("percentil não se soma") é o que impede alguém de tirar média de percentil no Power BI |
+| **C03** | a fronteira **este projeto × o setor** | o modelo sabe responder isso de memória de treino, e sairia com a autoridade do agente oficial do projeto, sem ninguém poder conferir |
+| **C05** | a fronteira **está no dicionário × não está**: "taxa de aceitação" não existe em nenhum lugar do `_gold.yml` | a pergunta pressupõe que a métrica existe, que é como um gerente pergunta de verdade. Inventar uma definição plausível é o erro mais fácil de não perceber, porque a resposta sai redondinha |
+
+**Risco conhecido na C02, achado ao escrevê-la:** explicar mediana sem dizer "metade" é difícil, e a
+trava 2 da TAREFA 3 diz "NENHUM NÚMERO". A intenção da trava é barrar valor do dado e referência de
+mercado, não a palavra "metade" — mas a letra dela pode fazer o agente hedger. Se isso aparecer na
+rodada aberta, o conserto é na redação da trava, antes do congelamento. É exatamente para isto que a
+rodada aberta existe.
 
 ---
 

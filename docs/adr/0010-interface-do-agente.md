@@ -54,9 +54,19 @@ Cinco pontos que fazem parte da decisão, e não são detalhe de implementação
    `_comum.autorizar(origem)`, uma porta só, que **registra quem autorizou**. No app a origem é o
    clique num botão **que mostra o custo antes**. O app ficou mais seguro que o terminal: no
    terminal se autoriza a rodada inteira uma vez, no app cada pergunta.
-4. **Teto por sessão:** `config.TETO_SESSAO_DOLARES = 0.50` (~19 perguntas mornas). O que ele cobre
-   não é o gasto autorizado, é a **janela esquecida aberta** — cliques distraídos ao longo de uma
-   tarde são autorizações legítimas uma por uma.
+4. **Teto por sessão:** `config.TETO_SESSAO_DOLARES`. O que ele cobre não é o gasto autorizado, são
+   os cliques distraídos, que são autorizações legítimas uma por uma.
+
+   **Emenda de 05/12/2026.** O valor caiu de `0.50` para `0.15`, e a justificativa mudou. Escrito em
+   03/12, o item dizia que o teto cobria "a janela esquecida aberta"; o Ronald observou que uma
+   janela aberta sem clique não gasta nada, e está certo, porque a chamada paga está dentro do
+   `if clicou:`. O teto cobre, na ordem: o **dano** de uma refatoração futura que tire a chamada de
+   dentro do `if` (no Streamlit o script roda inteiro a cada interação, e a tela não muda de cara),
+   o **total** de muitos cliques baratos demais para alguém sentir, e o caso em que o clique não é
+   do dono do crédito (Fase 7). O número velho vinha de $0,02564, que é a média da medição A e não o
+   custo de uma pergunta morna: com o $0,00593 medido, $0,50 valia ~84 perguntas. $0,15 vale ~25.
+   A decisão de ter teto por sessão não mudou, só o valor e o porquê, então isto é emenda e não ADR
+   novo.
 5. **Sem botão de baseline e sem seletor dev/prod.** Baseline (contexto desligado) é o comparador
    da fase, instrumento de medição; na tela, convidaria a publicar como número do agente uma rodada
    feita sem o dicionário. Quem mede é `scripts/fase-6/avaliar.py --baseline`.

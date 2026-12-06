@@ -42,10 +42,12 @@ _BLOCO_SQL = re.compile(r"```sql\n(.*?)\n```", re.S)
 # no dado — SQL ali seria justamente o erro que a TAREFA 3 proíbe.
 _SEM_SQL = ("N", "F", "C")
 
-# A composição esperada do documento, num lugar só. Quando as 3 perguntas da família C entrarem
-# (escritas em 03/12/2026 pelo autor externo, revisadas pelo Ronald), isto vira {"C": 3, ...} e o
-# total passa a 23 — uma linha, em vez de três números espalhados pelos testes.
-DISTRIBUICAO = {"M": 7, "G": 3, "N": 4, "F": 2, "J": 2, "H": 2}
+# A composição esperada do documento, num lugar só: uma linha, em vez de três números espalhados
+# pelos testes. A família C entrou em 05/12/2026 (4 perguntas escritas pelo Claude, aceitas pelo
+# Ronald), e com ela o total passou de 20 para 24. São 4 e não 3 porque as DUAS variantes de recusa
+# precisavam rodar em aberto: a lacrada C04 é a de "termo fora do dicionário", e nada deve aparecer
+# pela primeira vez na rodada lacrada. O id C04 fica reservado para ela, então as abertas pulam dele.
+DISTRIBUICAO = {"M": 7, "G": 3, "N": 4, "F": 2, "J": 2, "H": 2, "C": 4}
 QUANTAS = sum(DISTRIBUICAO.values())
 
 
