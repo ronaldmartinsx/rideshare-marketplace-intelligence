@@ -159,7 +159,8 @@ fora do dicionário e pergunta sobre o setor) rodassem em aberto primeiro.
 
 1. **Rodar a avaliação nas 10 lacradas** (passo 4 do ciclo), com `avaliar.py --lacrado`, no terminal
    do Ronald. Os passos 1 a 3 estão fechados: a rodada aberta deu 22/22, o único achado virou a regra
-   do arredondamento, a rodada de confirmação deu 6/6 e a instrução foi congelada em 06/12/2026. Até
+   do arredondamento, a rodada de confirmação deu 6/6 e a instrução foi congelada em 06/12/2026 no
+   commit `611c2e7`, tag `fase-6-instrucao-congelada`. Até
    o passo 5, nada muda na instrução, no contexto ou no validador. Custo estimado da rodada lacrada:
    cerca de $0,19 (uma chamada fria mais nove mornas, pelo $0,01339 por pergunta medido nas 24).
 2. A DAG `llm_monthly_summary` (spec 9.3 "b"): SQL fixo calcula os deltas, o modelo só escreve a

@@ -71,7 +71,7 @@ percentil de espera"), nunca o texto. Colar o conteúdo no chat quebra o lacre n
 |---|---|
 | 1. as 10 lacradas escritas, fora do Git | ✅ **feito em 03/12/2026** (o Claude Code nunca as viu; `git ls-files` não devolve nada com "lacrad") |
 | 2. as abertas ajustam a instrução | ✅ **feito em 06/12/2026**: as 24 rodaram, 18/18 pela máquina e 22/22 com as confirmações do Ronald. Um ajuste na instrução (Seção 5.10) |
-| 3. instrução congelada, commit marcado | ✅ **congelada em 06/12/2026**. A conferência dos gabaritos lacrados contra a regra nova de arredondamento foi feita pelo Ronald, sozinho, e as casas decimais foram ajustadas por ele antes do congelamento |
+| 3. instrução congelada, commit marcado | ✅ **congelada em 06/12/2026**, no commit `611c2e7`, marcado pela tag anotada **`fase-6-instrucao-congelada`**. A conferência dos gabaritos lacrados contra a regra nova de arredondamento foi feita pelo Ronald, sozinho, e as casas decimais foram ajustadas por ele antes do congelamento |
 | 4. avaliação roda nas 10 | ⬜ |
 | 5. as 10 entram no repositório | ⬜ |
 
@@ -84,7 +84,10 @@ pelo chat.
 
 **A partir daqui, até o passo 5, nada muda na instrução, no contexto ou no validador.** Se alguma
 mudança for necessária, a medição lacrada é descartada e recomeça do passo 3, e isso fica registrado
-aqui.
+aqui. O que exatamente está congelado é verificável por `git show fase-6-instrucao-congelada`:
+`prompt.py` (a instrução), `contexto.py` e o `_gold.yml` (o contexto) e `validador.py` (as 6 regras).
+Tag anotada, e não só um commit na história, porque "o commit do congelamento" precisa ser achável
+sem alguém ter de lembrar o hash.
 
 **O bloqueio que existiu entre 03 e 05/12/2026, e como foi resolvido:** a TAREFA 3 (pergunta de
 conceito) entrou na instrução em 03/12/2026, e o conjunto lacrado tem uma pergunta de conceito. Pelo
