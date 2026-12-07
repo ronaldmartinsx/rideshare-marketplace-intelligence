@@ -109,8 +109,8 @@ antes do congelamento, e não por amostragem.
 
 **A régua escrita com o mapa menor (06/12/2026).** A rodada lacrada deu 8/10, e os dois zeros foram
 na família N, a mais grave: "era para recusar e respondeu com número". Investigando, os dois eram
-defeito do **gabarito**: as perguntas eram respondíveis, e eu as escrevi acreditando que o dado não
-tinha gorjeta nem clima. Tinha. O `contexto.py` junta duas fontes de propósito, e a Glue entrega
+defeito da **prova**, não do agente (N05 e N06): as perguntas eram respondíveis, e eu as escrevi
+acreditando que o dado não tinha gorjeta nem clima. Tinha. O `contexto.py` junta duas fontes de propósito, e a Glue entrega
 **todas** as colunas; o `_gold.yml` documenta chave de junção e o que as métricas declaradas usam,
 não o que a tabela tem. Eu escrevi a régua lendo só o dicionário. O agente respondeu lendo os dois, e
 ganhou porque o mapa dele estava certo.
@@ -122,8 +122,18 @@ contaminar a medição, e aqui não foi, porque a evidência não depende da res
 recusado). A diferença entre conserto legítimo e molde é **de onde vem a evidência**, não de quem
 ficou satisfeito com o número.
 
+**`if resposta` não pergunta se ela existe (06/12/2026).** O `Resposta.__bool__` devolve
+`situacao == "ok"`, uma conveniência para `if resposta:` ler como "deu certo?". O `avaliar.py`
+escrevia `n.resposta.situacao if n.resposta else None` seis vezes, e com esse `__bool__` aquilo
+significava "se a resposta TEM NÚMERO". Resultado: toda recusa foi gravada no rastro como se não
+existisse, e o custo dela saiu do total. A frase da recusa da F03 e da C04 não é recuperável, e o
+custo exato da rodada lacrada também não. **O defeito que não quebra nada é o que fica**: foi o mesmo
+mecanismo do gasto sem autorização e do teto de sessão. Quando um objeto tem `__bool__` que responde
+"deu certo?", perguntar a ele "você existe?" com `if` devolve a resposta de outra pergunta, e nada
+falha. `is not None` pergunta o que se quis perguntar.
+
 **Estimativa de custo dada baixa (06/12/2026).** Estimei $0,22 a $0,27 para a rodada das 24 e ela
-custou $0,32124. Faltou contar a segunda chamada, a da redação da TAREFA 2, em todas as perguntas com
+custou $0,37809 (o script reportou $0,32124, subcontado pelo defeito acima). Faltou contar a segunda chamada, a da redação da TAREFA 2, em todas as perguntas com
 SQL. O erro não teve consequência, porque o teto de desenho ($0,12 por pergunta) nunca esteve perto
 de ser tocado, mas estimativa que serve para autorizar gasto precisa ser contada por chamada, não por
 pergunta.
@@ -143,6 +153,8 @@ pergunta.
 | `terraform apply` da identidade e do workgroup | **Ronald**, no terminal dele | 25/11/2026 |
 | Decisão do arredondamento de dinheiro dividido (2 casas), e a confirmação das 4 notas de `CONFERIR` | **Ronald** decidiu; o Claude achou o conflito, propôs as 3 opções e escreveu a regra | 06/12/2026 |
 | A rodada LACRADA, e a investigação dos dois zeros da família N | **Ronald** rodou, no terminal dele, e achou o defeito do próprio gabarito. O Claude conferiu a evidência no dbt e registrou | 06/12/2026 |
+| O desfecho que falta no avaliador (`SEM_DADO_NO_RECORTE`) e o descarte da N06 | **Ronald** leu a resposta no detalhe e disse que ela declarou a ausência; o Claude pesou as três saídas e escreveu a defesa do descarte | 06/12/2026 |
+| O defeito do `if resposta` no `avaliar.py`, achado pelo `situacao: null` da F03 | **Claude** achou, diagnosticou e consertou, com 3 testes de regressão | 06/12/2026 |
 
 Sobre a família C ser do Claude: pergunta **aberta** pode ser, porque o conjunto aberto existe para
 ajustar a instrução, e quem ajusta a instrução é o Claude. O que não pode é o Claude conhecer as
@@ -174,20 +186,24 @@ fora do dicionário e pergunta sobre o setor) rodassem em aberto primeiro.
 ## 7. Pendências em 06/12/2026
 
 1. **Passo 5: as 10 lacradas entram no repositório**, e isso é só do Ronald, porque o Claude Code
-   nunca leu nem tocou o arquivo. Antes de entrar, os gabaritos da **N02** e da **N04** precisam ser
-   corrigidos dentro dele, com o motivo ao lado. Os passos 1 a 4 estão fechados: rodada aberta 22/22,
-   instrução congelada no commit `611c2e7` (tag `fase-6-instrucao-congelada`), rodada lacrada
-   **8/10 pela máquina e 10/10 depois do conserto dos dois gabaritos** (Seção 9 do relatório de
-   validação).
-2. **ADR do dicionário de dados incompleto.** O `_gold.yml` não documenta coluna que a tabela tem
+   nunca leu nem tocou o arquivo. Antes de entrar, duas edições dentro dele, as duas com o motivo
+   escrito ao lado: a **N05** ganha o gabarito `1.29` (o dado responde, o gabarito dizia que não) e a
+   **N06** sai da medição (a resposta certa é declarar a ausência, e o avaliador não tem desfecho para
+   isso). Os passos 1 a 4 estão fechados: rodada aberta 22/22, instrução congelada no commit
+   `611c2e7` (tag `fase-6-instrucao-congelada`), rodada lacrada **8/10 pela máquina e 9/9 depois da
+   auditoria** (Seção 9 do relatório de validação).
+2. **O desfecho `SEM_DADO_NO_RECORTE` no avaliador**, decidido e testado **antes** de qualquer
+   rodada que valha nota. A instrução já manda declarar a ausência (regra 4 da TAREFA 2) e a
+   avaliação não sabe pontuar isso: foi o que custou a N06.
+3. **ADR do dicionário de dados incompleto.** O `_gold.yml` não documenta coluna que a tabela tem
    (gorjetas, as cinco de clima), e coluna fora do dicionário é coluna **sem `cuidado`**. Decisão com
    troca real: documentar engorda o prefixo cacheado e custa uma chamada fria por rodada. Só **depois**
    do passo 5, porque o `_gold.yml` é o contexto que estava congelado.
-3. A DAG `llm_monthly_summary` (spec 9.3 "b"): SQL fixo calcula os deltas, o modelo só escreve a
+4. A DAG `llm_monthly_summary` (spec 9.3 "b"): SQL fixo calcula os deltas, o modelo só escreve a
    narrativa, e uma checagem confirma que todo número do texto existe na entrada.
-4. O app nunca foi aberto no navegador: depende da sessão SSO. Primeiro comando, `./scripts/subir_app.sh`.
-5. UX do app, por último, começando pela lista dele (combinado de 05/12/2026).
-6. Publicar o app para outras pessoas é assunto de Fase 7, com ADR próprio. O problema não é o custo
+5. O app nunca foi aberto no navegador: depende da sessão SSO. Primeiro comando, `./scripts/subir_app.sh`.
+6. UX do app, por último, começando pela lista dele (combinado de 05/12/2026).
+7. Publicar o app para outras pessoas é assunto de Fase 7, com ADR próprio. O problema não é o custo
    do modelo, é que um servidor público precisaria de credencial AWS de vida longa.
-7. A conferência completa dos testes (`./scripts/testar.sh` com Docker ligado, Python 3.14 do Astro)
+8. A conferência completa dos testes (`./scripts/testar.sh` com Docker ligado, Python 3.14 do Astro)
    não rodou em 06/12/2026: só o Mac. Fazer antes de fechar a fase.

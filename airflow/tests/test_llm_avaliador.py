@@ -297,3 +297,77 @@ def test_pergunta_de_numero_que_volta_como_conceito_e_ERRO():
     assert nota.veredito == "ERRO"
     assert nota.nota == 0.0
     assert "conceito" in nota.porque
+
+# ---------------------------------------------------------------------------
+# O rastro de uma RECUSA, que um `if` quase apagou (06/12/2026)
+# ---------------------------------------------------------------------------
+@precisa_do_repo
+def test_o_detalhe_de_uma_recusa_guarda_situacao_motivo_e_custo():
+    """Regressão do defeito achado na rodada LACRADA de 06/12/2026.
+
+    `Resposta.__bool__` devolve `situacao == "ok"`. O `gravar_detalhe` escrevia
+    `n.resposta.situacao if n.resposta else None`, seis vezes, e por isso toda RECUSA era gravada
+    como se não existisse: a F03 e a C04 acertaram recusando e o arquivo guardou
+    `ACERTO nota 1.0 situacao null`, sem a frase da recusa, que não é recuperável.
+
+    O que este teste tranca: numa resposta cuja `situacao` NÃO é "ok", o detalhe continua trazendo
+    `situacao`, `motivo` e `dolares`. Se alguém trocar `is not None` por `if` de novo, isto falha.
+    """
+    avaliar = _avaliar()
+    gasto = agente.Gasto(saida=500, chamadas=1)
+    resposta = agente.Resposta(
+        pergunta="quantas corridas foram canceladas?",
+        situacao="nao_respondivel",
+        motivo="a Gold só registra corridas válidas",
+        gasto=gasto,
+    )
+    assert not resposta, "a Resposta de uma recusa é FALSY: é esse o fato que criou o defeito"
+    assert gasto.dolares > 0, "a chamada da recusa foi paga como qualquer outra"
+
+    nota = avaliar.Nota(
+        id="N05", familia="N", veredito="ACERTO", nota=1.0,
+        porque="recusou, como esperado", resposta=resposta,
+    )
+    detalhe = avaliar._detalhe_de_uma(nota)
+
+    assert detalhe["situacao"] == "nao_respondivel"
+    assert detalhe["motivo"] == "a Gold só registra corridas válidas"
+    assert detalhe["dolares"] == round(gasto.dolares, 6)
+
+
+@precisa_do_repo
+def test_o_detalhe_de_uma_chamada_inutilizavel_e_todo_nulo():
+    """O outro lado da mesma moeda: quando a chamada à API foi inutilizável, a `Nota` nasce SEM
+    resposta, e aí os campos têm de ser nulos de verdade. É o único caso em que isso é correto."""
+    avaliar = _avaliar()
+    nota = avaliar.Nota(
+        id="N06", familia="N", veredito="ERRO", nota=0.0,
+        porque="chamada inutilizável: estourou o teto", resposta=None,
+    )
+    detalhe = avaliar._detalhe_de_uma(nota)
+
+    assert detalhe["veredito"] == "ERRO"
+    for campo in ("situacao", "sql", "resposta", "motivo", "dolares", "mb_varridos"):
+        assert detalhe[campo] is None, campo
+
+
+@precisa_do_repo
+def test_o_custo_total_inclui_as_recusas():
+    """O mesmo defeito do outro lado: `fechar()` somava `if n.resposta` e perdia o custo das
+    recusas. Foi assim que a rodada lacrada reportou 16 chamadas quando foram 18.
+
+    A soma é conferida direto, sem imprimir relatório: uma resposta "ok" e uma recusa, e o total
+    tem de ser o das DUAS.
+    """
+    avaliar = _avaliar()
+    notas = [
+        avaliar.Nota(id="M08", familia="M", veredito="ACERTO", nota=1.0, porque="",
+                     resposta=agente.Resposta(pergunta="", situacao="ok",
+                                              gasto=agente.Gasto(saida=1000, chamadas=2))),
+        avaliar.Nota(id="N05", familia="N", veredito="ACERTO", nota=1.0, porque="",
+                     resposta=agente.Resposta(pergunta="", situacao="nao_respondivel",
+                                              gasto=agente.Gasto(saida=500, chamadas=1))),
+    ]
+    total = sum((n.resposta.gasto for n in notas if n.resposta is not None), agente.Gasto())
+
+    assert total == agente.Gasto(saida=1500, chamadas=3), "a chamada da recusa também foi paga"

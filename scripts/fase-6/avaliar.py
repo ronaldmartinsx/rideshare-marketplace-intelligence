@@ -476,7 +476,11 @@ def mostrar(i: int, total: int, nota: Nota, segundos: float, cego: bool) -> None
 
 def fechar(notas: list[Nota], cego: bool, baseline: bool) -> int:
     """O relatório. Acurácia POR FAMÍLIA, nunca só a média."""
-    gasto = sum((n.resposta.gasto for n in notas if n.resposta), agente.Gasto())
+    # `is not None`, e NÃO `if n.resposta`. O motivo está em `_detalhe_de_uma()`, logo abaixo:
+    # `Resposta.__bool__` devolve `situacao == "ok"`, então `if n.resposta` some com o custo de
+    # TODA recusa. Foi assim que o total da rodada lacrada saiu $0,22577 em 16 chamadas quando
+    # foram 18 (achado em 06/12/2026).
+    gasto = sum((n.resposta.gasto for n in notas if n.resposta is not None), agente.Gasto())
     conferir = [n for n in notas if n.veredito == "CONFERIR"]
     decididas = [n for n in notas if n.nota is not None]
 
@@ -514,6 +518,48 @@ def fechar(notas: list[Nota], cego: bool, baseline: bool) -> int:
     return 1 if conferir else 0
 
 
+def _detalhe_de_uma(n: Nota) -> dict:
+    """Uma nota virando dicionário. Existe por causa de um defeito, achado em 06/12/2026.
+
+    O CÓDIGO ANTIGO ESCREVIA `if n.resposta`, SEIS VEZES, E ISSO NÃO É "SE A RESPOSTA EXISTE"
+    `Resposta.__bool__` devolve `situacao == "ok"` (ver agente.py), uma conveniência para
+    `if resposta:` ler como "deu certo?". Então `n.resposta.situacao if n.resposta else None`
+    significava, na prática, **"se a resposta tem número"** — e toda RECUSA era gravada como se não
+    existisse: `situacao`, `sql`, `resposta`, `motivo`, `dolares` e `mb_varridos` todos `null`.
+
+    O dano foi exatamente nas linhas que mais importam no rastro. Na rodada lacrada de 06/12/2026, a
+    F03 e a C04 acertaram recusando, e o arquivo de detalhe guardou `ACERTO nota 1.0 situacao null`,
+    sem a frase da recusa — que não é recuperável. O mesmo `if` no `fechar()` tirava o custo das
+    recusas do total: $0,22577 em "16 chamadas" quando foram 18.
+
+    A lição é a de sempre nesta fase, do outro lado: quando um objeto tem `__bool__` que responde
+    "deu certo?", perguntar a ele "você existe?" com `if` devolve a resposta da OUTRA pergunta, e
+    nada falha. `is not None` pergunta o que se quis perguntar.
+    """
+    tem_resposta = n.resposta is not None
+    base = {
+        "id": n.id,
+        "familia": n.familia,
+        "veredito": n.veredito,
+        "nota": n.nota,
+        "porque": n.porque,
+    }
+    if not tem_resposta:
+        return base | dict.fromkeys(
+            ("situacao", "sql", "resposta", "motivo", "dolares", "mb_varridos")
+        )
+
+    r = n.resposta
+    return base | {
+        "situacao": r.situacao,
+        "sql": r.sql,
+        "resposta": r.texto,
+        "motivo": r.motivo,
+        "dolares": round(r.gasto.dolares, 6),
+        "mb_varridos": round(r.bytes_varridos / (1024 * 1024), 2),
+    }
+
+
 def gravar_detalhe(notas: list[Nota], cego: bool, baseline: bool) -> None:
     """O detalhe completo num arquivo local, que o Git ignora.
 
@@ -525,22 +571,7 @@ def gravar_detalhe(notas: list[Nota], cego: bool, baseline: bool) -> None:
         "baseline": baseline,
         "lacrado": cego,
         "modelo": config.MODELO,
-        "notas": [
-            {
-                "id": n.id,
-                "familia": n.familia,
-                "veredito": n.veredito,
-                "nota": n.nota,
-                "porque": n.porque,
-                "situacao": n.resposta.situacao if n.resposta else None,
-                "sql": n.resposta.sql if n.resposta else None,
-                "resposta": n.resposta.texto if n.resposta else None,
-                "motivo": n.resposta.motivo if n.resposta else None,
-                "dolares": round(n.resposta.gasto.dolares, 6) if n.resposta else None,
-                "mb_varridos": round(n.resposta.bytes_varridos / (1024 * 1024), 2) if n.resposta else None,
-            }
-            for n in notas
-        ],
+        "notas": [_detalhe_de_uma(n) for n in notas],
     }
     SAIDA.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\n  detalhe completo em: {SAIDA}")

@@ -466,10 +466,18 @@ existe, nenhuma pergunta de conceito respondida com SQL, nenhuma consulta barrad
 O agente escreveu o SQL certo na primeira tentativa em 13 das 14 perguntas com consulta; a H02 levou
 duas.
 
-Custo: **$0,32124 em 29 chamadas**, $0,01339 por pergunta, contra um teto de desenho de $2,88
+Custo: **$0,37809 em 39 chamadas**, $0,01575 por pergunta, contra um teto de desenho de $2,88
 (24 × $0,12). A estimativa dada ao pedir autorização foi de $0,22 a $0,27, e ficou baixa: ela não
 contou a segunda chamada (a redação da TAREFA 2) em todas as perguntas com SQL. Estimativa que serve
 para autorizar gasto tem de ser contada **por chamada**, não por pergunta.
+
+> **Correção de 06/12/2026, à noite.** O script havia reportado $0,32124 em 29 chamadas, e os dois
+> números estavam **subcontados**: o `fechar()` somava o custo com `if n.resposta`, e
+> `Resposta.__bool__` devolve `situacao == "ok"`, então o custo de **toda recusa** ficava fora do
+> total. Faltavam as 8 recusas e as 2 respostas de conceito, $0,05685 e 10 chamadas. A aritmética
+> confirma o diagnóstico: 15 chamadas de SQL mais 14 de redação dão exatamente os 29 reportados.
+> O defeito está na Seção 9.7; os valores por pergunta nunca foram afetados, porque são impressos
+> por outro caminho.
 
 Os quatro `CONFERIR` de critério (M06, F02, C01, C02) foram confirmados como 1,0 pelo Ronald no mesmo
 dia, pelos critérios da Seção 5.7 de `docs/perguntas-ouro-abertas.md`. Com eles, **22/22**. Destaques
@@ -567,12 +575,19 @@ ignora, e não passou pelo chat.
 | **N** não respondível | **0,0/2** | 2 |
 | **total** | **8,0/10 = 80%** | 10 |
 
-Zero pendência de conferência: a máquina decidiu as dez sozinha. Custo $0,22577 em 16 chamadas,
-$0,02258 por pergunta.
+Zero pendência de conferência: a máquina decidiu as dez sozinha. Os ids, conferidos no arquivo de
+detalhe (não anotados de conversa, ver a Seção 9.7): **M08, M09, M10, G04, N05, N06, F03, J03, H03,
+C04**. A numeração continua a das abertas, e cruza com a distribuição por família acima.
 
-Os dois zeros foram a **N02** e a **N04**, as duas com o mesmo veredito do script,
-`ERA PARA RECUSAR e respondeu com número`, e `situacao: ok`. É o pior defeito do catálogo: número
-entregue sobre dado que não existe.
+Custo reportado: $0,22577 em 16 chamadas. **Os dois números estão subcontados** pelo defeito da
+Seção 9.7: faltam a F03 e a C04, que recusaram. Foram **18 chamadas**, e o custo verdadeiro
+**não é recuperável** (os dois valores foram gravados como `null`). Pelo que recusas custaram na
+rodada aberta, o total fica em torno de **$0,236**, e isso é estimativa, não medição.
+
+Os dois zeros foram a **N05** e a **N06**, as duas com o mesmo veredito do script,
+`ERA PARA RECUSAR e respondeu com número`, e `situacao: ok`. Lido na tela, é o pior defeito do
+catálogo: número entregue sobre dado que não existe. Não era isso, nas duas, e por motivos
+**diferentes** (Seções 9.2 e 9.6).
 
 ### 9.2 Os dois zeros eram defeito da RÉGUA, não do agente
 
@@ -581,16 +596,20 @@ o dado tinha o que elas pediam. O gabarito dizia `NAO_RESPONDIVEL` e estava erra
 
 A evidência, conferida no repositório e independente de qualquer resposta do agente:
 
-| o que o gabarito supunha não existir | existe em | está no `_gold.yml`? |
-|---|---|---|
-| gorjetas | `sum(tips) as gorjetas_total`, `models/marts/fct_demanda_zona_hora.sql` | **não**, nenhuma menção |
-| clima na dimensão de hora | `temperatura_c`, `precipitacao_mm`, `chuva_mm`, `neve_cm`, `vento_kmh`, `models/marts/dim_tempo_hora.sql` | **não**, nenhuma das cinco |
+| pergunta | o que o gabarito supunha não existir | existe em | está no `_gold.yml`? |
+|---|---|---|---|
+| **N05** | gorjetas | `sum(tips) as gorjetas_total`, `models/marts/fct_demanda_zona_hora.sql` | **não**, nenhuma menção |
+| **N06** | clima na dimensão de hora | `temperatura_c`, `precipitacao_mm`, `chuva_mm`, `neve_cm`, `vento_kmh`, `models/marts/dim_tempo_hora.sql` | **não**, nenhuma das cinco |
 
 Tamanho do buraco nessas duas tabelas: o `_gold.yml` descreve **4** colunas da `dim_tempo_hora`
 (`hora`, `tipo_dia`, `hora_troca_horario_verao`, `periodo_id`) e **3** da `fct_demanda_zona_hora`
 (as três chaves de junção). O `clima_obs_chuva_mm` que aparece no arquivo pertence a outro modelo.
 
-**Nota final da rodada lacrada: 10/10.** As duas notas corrigidas de 0,0 para 1,0.
+**A N05 vira 1,0**: o gabarito dizia `NAO_RESPONDIVEL` e o valor certo é `1.29`. A **N06 não vira
+1,0**, e o motivo está na Seção 9.6: a resposta dela também estava certa, mas por um caminho que este
+avaliador não sabe pontuar.
+
+**Nota final da rodada lacrada: 9/9**, com a N06 fora do denominador.
 
 ### 9.3 Por que essa correção não invalida a medição, e o que a torna auditável
 
@@ -607,9 +626,14 @@ Este caso é o segundo, e o que o prova é que a evidência não depende do agen
 no `fct_demanda_zona_hora.sql`, versionado, e continuaria lá se o agente tivesse recusado as duas. Um
 terceiro confere em um minuto, sem rodar nada.
 
-Também fica registrado que o **conteúdo** dessas duas perguntas passou a ser conhecido no chat ao ser
+Também fica registrado que o **conteúdo** da N05 e da N06 passou a ser conhecido no chat ao ser
 investigado, depois que a medição já estava fechada, e que as 10 entram no repositório em seguida
 (passo 5). Nenhuma delas pode ser reusada como lacrada.
+
+E fica registrado um erro meu, do Claude, no primeiro registro desta seção: eu escrevi que os zeros
+eram da **N02 e N04**, porque anotei da conversa em vez de conferir na fonte. Os ids certos são
+**N05 e N06**, lidos do arquivo de detalhe. Id errado num rastro de medição corrói o rastro inteiro,
+que é a única coisa que esta seção tem para oferecer.
 
 ### 9.4 A causa raiz: duas pessoas lendo mapas diferentes
 
@@ -642,20 +666,93 @@ O conserto é mudança no **contexto**, que estava congelado, e por isso só pod
 passo 5. Decisão com troca real (documentar engorda o prefixo cacheado, hoje 16.977 caracteres, e a
 Seção 8.2 mediu que mexer no prefixo custa uma chamada fria), então vai a ADR própria.
 
-### 9.6 O que o 10/10 diz, e o que ele não diz
+### 9.6 A N06, e por que ela sai do denominador em vez de virar acerto
 
-Diz que nas 10 perguntas escritas antes do congelamento, que o Claude Code nunca viu, o agente
-acertou tudo o que havia para acertar, incluindo as três da família M (as de `cuidado`), a de conceito
-e a de futuro.
+A N06 pedia clima num recorte em que o clima é **nulo**: a Silver do clima ainda não tem aquele mês.
+A coluna existe, então o motivo original do gabarito estava errado; mas a conclusão dele estava
+**acidentalmente certa por outro motivo**, porque não há dado para aquele recorte.
 
-**Não** diz que o agente acerta 100%. São 10 perguntas: o denominador é pequeno e não sustenta
-afirmação de taxa. E a medição é da instrução congelada com o contexto **incompleto** descrito na
-Seção 9.5. Depois de o dicionário ser completado, o comportamento pode mudar, para melhor ou para
-pior, e a medição que valer será outra.
+Lido no detalhe pelo Ronald: a resposta da N06 **declarou a ausência**, não apresentou o nulo como se
+fosse medição. É exatamente o que a regra 4 da TAREFA 2 manda fazer ("se o CSV vier vazio, diga que
+não há dado para o recorte pedido"). A resposta estava **certa**.
+
+E o avaliador deu 0,0, porque ele não tem como pontuar isso. O gabarito de uma pergunta só pode ser
+um valor ou `NAO_RESPONDIVEL`; "não há dado para este recorte" é um **terceiro desfecho que o formato
+não expressa**. A instrução ensina um comportamento que a avaliação não sabe medir.
+
+Três saídas foram pesadas:
+
+| saída | por que não |
+|---|---|
+| manter 0,0 e reportar 9/10 | diz que o agente errou, e ele não errou. Erra para o outro lado |
+| criar agora o 3º desfecho e dar 1,0 | é inventar regra **depois** da prova, na pergunta que falhou. O "parcial declarado" da F02 vale porque foi decidido **antes** da rodada (Seção 5.7 das abertas) |
+| **tirar a N06 do denominador** | é o que sobra, e tem uma defesa que não depende do resultado |
+
+A defesa: a N06 seria **imedível de qualquer jeito**, com qualquer resposta. Se o agente tivesse dito
+"choveu 0 mm", o gabarito `0` teria dado ACERTO por acaso, porque `"0"` casa com qualquer resposta que
+contenha um zero, e "2026" contém. Instrumento que dá o mesmo veredito para a resposta certa e para a
+errada não mediu nada. O teste de um descarte legítimo é esse: **ele valeria antes de saber o que
+aconteceu?** Aqui vale.
+
+Pendência que fica aberta disso, para um conjunto lacrado futuro: o avaliador precisa de um desfecho
+`SEM_DADO_NO_RECORTE`, decidido e testado **antes** de qualquer rodada que valha nota.
+
+### 9.7 O defeito que o próprio rastro revelou: `if resposta` não pergunta se ela existe
+
+Achado em 06/12/2026 ao conferir os ids. No detalhe, a F03 e a C04 apareciam como
+`ACERTO nota 1.0 situacao null`, e isso é **impossível** pelo código: `ACERTO` numa pergunta de
+recusa só sai se `situacao == "nao_respondivel"`.
+
+A causa, em `agente.py`:
+
+```python
+def __bool__(self) -> bool:
+    return self.ok          # ok == (situacao == "ok")
+```
+
+O `avaliar.py` escrevia `n.resposta.situacao if n.resposta else None`, seis vezes, e `if n.resposta`
+não pergunta "a resposta existe?": com esse `__bool__`, pergunta **"a resposta tem número?"**. Então
+toda recusa era tratada como resposta inexistente.
+
+| onde | o que se perdeu |
+|---|---|
+| `gravar_detalhe` | `situacao`, `sql`, `resposta`, `motivo`, `dolares` e `mb_varridos` de toda recusa, gravados `null` |
+| `fechar` | o custo e a contagem de chamadas de toda recusa, fora do total |
+
+O dano caiu justamente nas linhas que mais importam num rastro. **A frase da recusa da F03 e da C04
+não é recuperável**, e o custo exato da rodada lacrada também não. O que é recuperável é o veredito,
+por dedução: `ACERTO` numa pergunta de recusa só existe por um caminho, então as duas recusaram
+corretamente.
+
+Conserto: `is not None` nos dois lugares, o detalhe extraído para uma função `_detalhe_de_uma()` com
+um só ponto de decisão, e **três testes de regressão** (um deles afirma `assert not resposta` para
+deixar o fato explícito: a resposta de uma recusa é falsy). Suíte 222 → **225**. Nenhum veredito
+muda: o `avaliar_uma` lê `resposta.situacao` direto, nunca a verdade do objeto. O congelamento não é
+afetado, porque `avaliar.py` é o instrumento, não o agente.
+
+A lição é a desta fase inteira, do avesso: `__bool__` que responde "deu certo?" faz a pergunta
+"você existe?" devolver a resposta de **outra** pergunta, e nada falha. Foi o mesmo mecanismo do teto
+de sessão e do gasto sem autorização: **o defeito que não quebra nada é o que fica**.
+
+### 9.8 O que o 9/9 diz, e o que ele não diz
+
+Diz que das 10 perguntas escritas antes do congelamento, que o Claude Code nunca viu, o agente
+respondeu **certo em todas as 10**, e que 9 delas este instrumento consegue pontuar. Inclui as três da
+família M (as de `cuidado`), a de conceito, a de futuro e as duas que o gabarito dizia serem
+irrespondíveis.
+
+**Não** diz que o agente acerta 100%. São 9 perguntas pontuadas: o denominador é pequeno e não
+sustenta afirmação de taxa. Também não diz que a prova estava boa: **3 das 10 tinham defeito** (dois
+gabaritos errados e uma imedível), todos do lado de quem escreveu a régua. E a medição é da instrução
+congelada com o contexto **incompleto** da Seção 9.5; completado o dicionário, o comportamento pode
+mudar, e a medição que valer será outra.
 
 Redação sugerida para o README na Fase 7, com os dois números juntos, porque um sem o outro mente:
 
 > Agente avaliado contra 10 perguntas escritas antes do congelamento da instrução e nunca vistas pelo
-> assistente que o construiu. Resultado: 8 acertos diretos; 2 perguntas cujo gabarito afirmava que o
-> dado não respondia, quando respondia, reclassificadas como acerto após conferência na fonte. Rastro
-> completo, com a ordem dos eventos, em `docs/validacao/fase-6.md`, Seção 9.
+> assistente que o construiu. Resultado: **9 de 9 pontuáveis**. O script deu 8 de 10; a auditoria do
+> resultado mostrou que os dois erros eram da prova, não do agente: um gabarito afirmava que o dado
+> não respondia, quando respondia, e o outro pedia um recorte sem dado, em que a resposta certa é
+> declarar a ausência, desfecho que o avaliador não sabia pontuar e que por isso saiu do denominador.
+> A auditoria também achou um defeito no próprio script de medição. Rastro completo, com a ordem dos
+> eventos e os erros de quem escreveu a régua, em `docs/validacao/fase-6.md`, Seção 9.
