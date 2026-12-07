@@ -162,6 +162,30 @@ def test_a_tarefa_1_manda_converter_unidade_na_consulta():
     assert "_pct" in texto, "o nome da coluna tem de dizer a unidade"
 
 
+def test_a_tarefa_1_diz_quantas_casas_tem_dinheiro_dividido():
+    """Achado na 1a rodada completa das 24 abertas, em 06/12/2026, nas perguntas M02 e M03.
+
+    A regra 6 tinha dois casos: razão em percentual arredonda em 2, dinheiro não arredonda. Dólar
+    por milha não é nenhum dos dois — é dinheiro, mas vem de uma DIVISÃO, e "não arredondar" daria
+    `5.770311203319502` na resposta. O buraco não fez o agente errar: fez cada um preencher de um
+    jeito. O agente escolheu 2 casas, o gabarito da M02 tinha 4, e o da M04 (também dinheiro
+    dividido) tinha 2. Três artefatos discordando, e nenhum errado, porque nada dizia qual era.
+
+    O Ronald decidiu em 06/12/2026: dinheiro dividido se lê em CENTAVOS, 2 casas. Gabaritos da M02
+    e da M03 passaram de `5.7703`/`1.3937` para `5.77`/`1.39`.
+
+    Este teste existe porque a regra 6 é uma lista, e lista com dois itens parecidos convida a
+    "simplificar" de volta para um — que é exatamente o estado que produziu o desalinhamento.
+    """
+    texto = prompt.instrucao()
+    assert "dinheiro que vem de uma DIVISÃO" in texto
+    assert "`round(<formula>, 2)`" in texto, "a forma do arredondamento tem de estar escrita"
+    assert "receita_por_milha_usd" in texto, "o nome da coluna tem de dizer a unidade"
+    assert "dinheiro: deixe como estão" not in texto, (
+        "o item antigo juntava contagem e dinheiro dividido num caso só; não pode voltar"
+    )
+
+
 def test_a_tarefa_2_define_a_fronteira_entre_formatar_e_calcular():
     """A fronteira que o Ronald aprovou: os DÍGITOS são os mesmos ou não são.
 

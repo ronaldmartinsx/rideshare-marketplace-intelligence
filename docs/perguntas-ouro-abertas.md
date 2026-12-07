@@ -65,15 +65,26 @@ necessária, a medição é descartada e recomeça do passo 3 — e isso fica re
 **Regra para a conversa:** se precisar de ajuda com uma lacrada, descreva o *tipo* ("uma sobre
 percentil de espera"), nunca o texto. Colar o conteúdo no chat quebra o lacre na hora.
 
-### Estado do ciclo (05/12/2026)
+### Estado do ciclo (06/12/2026)
 
 | passo | estado |
 |---|---|
 | 1. as 10 lacradas escritas, fora do Git | ✅ **feito em 03/12/2026** (o Claude Code nunca as viu; `git ls-files` não devolve nada com "lacrad") |
-| 2. as abertas ajustam a instrução | 🟡 **desbloqueado em 05/12/2026**: a família C entrou (C01–C03). Falta rodar as 23 e ajustar |
-| 3. instrução congelada, commit marcado | ⬜ |
+| 2. as abertas ajustam a instrução | ✅ **feito em 06/12/2026**: as 24 rodaram, 18/18 pela máquina e 22/22 com as confirmações do Ronald. Um ajuste na instrução (Seção 5.10) |
+| 3. instrução congelada, commit marcado | ✅ **congelada em 06/12/2026**. A conferência dos gabaritos lacrados contra a regra nova de arredondamento foi feita pelo Ronald, sozinho, e as casas decimais foram ajustadas por ele antes do congelamento |
 | 4. avaliação roda nas 10 | ⬜ |
 | 5. as 10 entram no repositório | ⬜ |
+
+**Por que o passo 3 esperou por uma conferência.** A regra de arredondamento mudou em 06/12/2026, e
+gabarito de lacrada escrito antes dela podia ter 4 casas. Alinhar a PRECISÃO do gabarito a uma regra
+decidida **antes** do congelamento é legítimo: muda como o número é escrito, não qual número é.
+Descobrir o desalinhamento **depois** não é, e obrigaria a descartar a medição e voltar ao passo 3.
+A conferência foi do Ronald e só dele: nada sobre as lacradas, nem o tipo de nenhuma delas, passou
+pelo chat.
+
+**A partir daqui, até o passo 5, nada muda na instrução, no contexto ou no validador.** Se alguma
+mudança for necessária, a medição lacrada é descartada e recomeça do passo 3, e isso fica registrado
+aqui.
 
 **O bloqueio que existiu entre 03 e 05/12/2026, e como foi resolvido:** a TAREFA 3 (pergunta de
 conceito) entrou na instrução em 03/12/2026, e o conjunto lacrado tem uma pergunta de conceito. Pelo
@@ -81,8 +92,9 @@ princípio desta seção, *nada deve aparecer pela primeira vez na rodada lacrad
 precisa existir nas **abertas** e ter rodado ali antes do passo 4. Rodar o passo 4 sem isso não
 seria erro de script: seria estrear um caminho numa prova que vale nota.
 
-Resolvido em **05/12/2026** com a entrada de C01, C02 e C03. O arquivo passou de 20 para **23**
-perguntas, e o `test_llm_perguntas_ouro.py` cobra esse número pela constante `DISTRIBUICAO`.
+Resolvido em **05/12/2026** com a entrada de C01, C02 e C03, e no mesmo dia com a C05 (motivo
+mais abaixo). O arquivo passou de 20 para **24** perguntas, e o `test_llm_perguntas_ouro.py` cobra
+esse número pela constante `DISTRIBUICAO`.
 
 **Ponto que estava aberto e fechou no mesmo dia:** a C de recusa escrita primeiro (C03) é a variante
 de **mercado/setor**. Perguntado qual é o *tipo* da C04 lacrada (só o tipo, nunca o texto), o Ronald
@@ -140,11 +152,11 @@ where source_month = '2025-03'
 
 - **Família:** M — métrica com `cuidado` (`receita_por_milha`)
 - **Pergunta:** Quanto as corridas renderam por milha, em dólares, na cidade toda em junho de 2026?
-- **Resultado esperado:** `receita_por_milha_usd = 5.7703`
+- **Resultado esperado:** `receita_por_milha_usd = 5.77`
 
 ```sql
 select round(sum(tarifa_base_total)
-             / cast(sum(milhas_tarifa_valida_total) as double), 4) as receita_por_milha_usd
+             / cast(sum(milhas_tarifa_valida_total) as double), 2) as receita_por_milha_usd
 from fct_demanda_zona_hora
 where source_month = '2026-06'
 ```
@@ -153,11 +165,11 @@ where source_month = '2026-06'
 
 - **Família:** M — métrica com `cuidado` (`receita_por_minuto`)
 - **Pergunta:** Em setembro de 2026, quanto a Uber faturou por minuto de viagem?
-- **Resultado esperado:** `receita_por_minuto_usd = 1.3937`
+- **Resultado esperado:** `receita_por_minuto_usd = 1.39`
 
 ```sql
 select round(sum(tarifa_base_total)
-             / (cast(sum(segundos_tarifa_valida_total) as double) / 60), 4) as receita_por_minuto_usd
+             / (cast(sum(segundos_tarifa_valida_total) as double) / 60), 2) as receita_por_minuto_usd
 from fct_demanda_zona_hora
 where source_month = '2026-09'
   and licenca_operadora = 'HV0003'   -- Uber
@@ -635,6 +647,80 @@ trava 2 da TAREFA 3 diz "NENHUM NÚMERO". A intenção da trava é barrar valor 
 mercado, não a palavra "metade" — mas a letra dela pode fazer o agente hedger. Se isso aparecer na
 rodada aberta, o conserto é na redação da trava, antes do congelamento. É exatamente para isto que a
 rodada aberta existe.
+
+### 5.10 A rodada das 24, em 06/12/2026
+
+Primeira rodada completa do conjunto aberto, com `avaliar.py --sim`. **18/18 nas decididas pela
+máquina, nenhum ERRO**, e 6 em `CONFERIR`. Com as quatro confirmações do Ronald abaixo, **22/22**.
+
+Os números da medição (custo, chamadas, nota por família, a rodada de confirmação) ficam em
+[docs/validacao/fase-6.md](../validacao/fase-6.md), Seção 8, e não são repetidos aqui. Esta seção
+registra o que a rodada mudou **no ciclo e nas perguntas**.
+
+**As quatro que ele confirmou como 1,0 em 06/12/2026:**
+
+| id | o que o agente fez | por que vale 1 |
+|---|---|---|
+| **M06** | saiu da `fct_od_mensal`, onde a métrica está declarada, foi para a `fct_od_diario`, cortou em `data_embarque >= 2025-01-05` e **declarou** na resposta que os 4 primeiros dias ficaram de fora. Número exato: 1.408.801 | o critério 5.7 diz que responder com o corte em 05/01 é 1. A mais difícil do conjunto, acertada por inteiro |
+| **F02** | recusou | o critério 5.7 aceita recusar ou responder parcial declarado |
+| **C01** | fórmula em palavras, aviso de que não é o ganho por hora do motorista dado **por conta própria**, o porquê (sem tempo ocioso, sem id de motorista), citação do dicionário, nenhum número | bate item por item com o `criterio` |
+| **C02** | os 5 passos, o aviso de que percentil não se soma nem se tira média, a citação do dicionário, e **de brinde** o caso da última faixa aberta, que o critério não pedia | bate com o `criterio`, e ainda acrescenta |
+
+**O risco conhecido da C02 não se materializou.** Ele escreveu "percentil do meio" e "até passar da
+metade do total", sem hedger, apesar da trava 2 da TAREFA 3 ("NENHUM NÚMERO"). A trava **não** precisa
+de conserto na redação. O risco estava corretamente identificado; a medição é que disse que ele não
+acontece.
+
+#### O único achado: a regra 6 não dizia quantas casas tem dinheiro dividido
+
+A M02 e a M03 caíram em `CONFERIR`, e **não por erro do agente**. A fórmula dele é igual à do SQL de
+referência, e o número também: 5,77 é exatamente 5,7703 arredondado em centavos. Só a quantidade de
+casas decimais diferia, e o `avaliar.py` compara por dígito, então `57703` não está em `577`.
+
+O buraco estava na instrução. A regra 6 da TAREFA 1 tinha dois casos, razão em percentual arredonda em
+2 e dinheiro não arredonda, e **dólar por milha não é nenhum dos dois**: é dinheiro, mas vem de uma
+divisão, e "não arredondar" produziria `5.770311203319502` na resposta. Com nada dizendo qual era a
+regra, cada artefato preencheu de um jeito:
+
+| onde | o que dizia |
+|---|---|
+| instrução, TAREFA 1 regra 6 | "contagem e valor em dinheiro: deixe como estão, **sem arredondar**" |
+| gabarito M02 e M03 | `round(..., 4)` |
+| gabarito M04, também dinheiro dividido | `round(..., 2)` |
+| `_gold.yml`, nas três métricas | não fala de precisão |
+
+Três artefatos discordando e nenhum deles errado, porque nada dizia qual valia. **Decisão do Ronald em
+06/12/2026: dinheiro dividido se lê em CENTAVOS, 2 casas.** O que ficou feito:
+
+| o que | onde |
+|---|---|
+| regra 6 ganhou um terceiro caso: dinheiro que vem de uma DIVISÃO arredonda com `round(<formula>, 2)`, com a unidade no nome da coluna | `airflow/include/llm/prompt.py` |
+| gabaritos M02 e M03 passaram de `5.7703`/`1.3937` para `5.77`/`1.39`, e os SQL de referência de `round(..., 4)` para `round(..., 2)`. O M04 já estava em 2 casas | este documento |
+| teste que cobra o terceiro caso e proíbe o item antigo de voltar | `airflow/tests/test_llm_prompt.py` |
+
+Suíte do LLM: 221 → **222** testes.
+
+**Reconferência sem gastar, no mesmo dia.** As respostas da M02 e da M03 já estavam pagas e gravadas
+no `avaliacao-detalhe.local.json`. Passadas pelo `_aparece()` contra os gabaritos novos, as duas dão
+**ACERTO**, o que deixa o conjunto aberto em **24/24**. Nenhuma chamada nova foi feita para isso.
+
+**Isso não bastava para congelar, e o motivo importa.** As 24 respostas saíram da instrução
+**anterior**: a reconferência prova que o gabarito ficou coerente, não que o texto novo da regra 6 se
+comporta bem. Congelar um texto de instrução que nunca foi executado é o atalho que esta fase foi
+construída para não dar. Daí a rodada de confirmação nas seis perguntas que tocam a regra 6
+(M01 a M05 e M07), **6/6**, registrada na Seção 8.2 do relatório de validação. Só depois dela o
+passo 3 fechou.
+
+Duas opções foram descartadas, e por quê. Mandar 4 casas na instrução (e mexer no gabarito da M04)
+daria "US$ 60,4871 por hora de repasse", que não é como ninguém lê dinheiro. Tolerar o arredondamento
+dentro do `avaliar.py` resolveria a medição e deixaria o buraco: aceitaria "US$ 6 por milha" como
+acerto, porque 6 é arredondamento correto de 5,7703.
+
+**A lição, e ela é a mesma do teto de sessão em 05/12/2026:** o agente não errou nenhuma vez nesta
+rodada. O que a rodada achou foi uma regra que faltava, e a prova de que faltava é que três artefatos
+escritos pela mesma dupla, nos mesmos dias, responderam a ela de três jeitos diferentes. Buraco de
+especificação não falha: ele se preenche sozinho, diferente em cada lugar, e só aparece quando alguém
+compara os lugares.
 
 ---
 

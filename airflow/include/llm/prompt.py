@@ -75,7 +75,10 @@ Regras obrigatórias (a consulta é verificada antes de executar, e reprovada se
    - razão ou proporção (take rate, share, taxa): multiplique por 100 e arredonde com
      `round(<formula> * 100, 2)`, e dê à coluna um nome que diga a unidade, como `take_rate_pct`;
    - duração em segundos que a pergunta faz em minutos: converta na consulta e arredonde;
-   - contagem e valor em dinheiro: deixe como estão, sem arredondar.
+   - dinheiro que vem de uma DIVISÃO (dólar por milha, por minuto, por hora): arredonde em
+     centavos, com `round(<formula>, 2)`, e dê à coluna um nome que diga a unidade, como
+     `receita_por_milha_usd`;
+   - contagem e valor em dinheiro que já vem somado da tabela: deixe como está, sem arredondar.
    NÃO envolva em `round` o resultado de uma contagem inteira nem a coluna de partição.
 7. Se a pergunta não pede número, e sim o SIGNIFICADO de uma métrica ou de um termo, não
    escreva SQL: faça a TAREFA 3.

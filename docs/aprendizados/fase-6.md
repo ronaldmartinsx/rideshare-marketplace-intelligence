@@ -1,11 +1,12 @@
 # Fase 6: Agente NL2SQL e resumo mensal (registro de aprendizado)
 
-- **Período:** aberta em 23/11/2026, **em andamento** (este registro é parcial, de 05/12/2026).
+- **Período:** aberta em 23/11/2026, **em andamento** (este registro é parcial, de 06/12/2026).
 - **Objetivo:** um agente que responde pergunta em português sobre a Gold, com guardrail provado, e
   o resumo mensal automático (spec 9.3).
-- **Estado:** o agente responde, as três camadas do guardrail estão provadas, o app Streamlit existe
-  e o conjunto-ouro está escrito. O **resumo mensal ainda não foi construído** e o **gate de domínio
-  não aconteceu**, então a fase não fechou.
+- **Estado:** o agente responde, as três camadas do guardrail estão provadas, o app Streamlit existe,
+  o conjunto-ouro está escrito, **a rodada aberta das 24 passou com 22/22 e a instrução foi
+  congelada** (06/12/2026). O **resumo mensal ainda não foi construído**, a rodada lacrada ainda não
+  rodou e o **gate de domínio não aconteceu**, então a fase não fechou.
 
 > Este arquivo é o registro de **aprendizado**: o que cada tecnologia é, o que deu errado e quem
 > escreveu o quê. A medição, com números e evidência, fica em
@@ -13,7 +14,7 @@
 
 ---
 
-## 1. O que foi construído até 05/12/2026
+## 1. O que foi construído até 06/12/2026
 
 | Peça | O que é | Onde |
 |---|---|---|
@@ -94,6 +95,24 @@ refatoração futura que tire a chamada paga de dentro do `if clicou:`, o **tota
 baratos demais para alguém sentir, e o caso em que o clique não é do dono do crédito. Explicação
 errada que leva à decisão certa é mais difícil de achar do que erro de código, porque nada falha.
 
+**A regra que faltava, e que cada um preencheu de um jeito (06/12/2026).** Na primeira rodada
+completa das 24 abertas, a M02 e a M03 caíram em `CONFERIR`. Não por erro do agente: a fórmula dele
+era a do gabarito e o número também, 5,77 contra 5,7703, a mesma coisa arredondada em centavos. O
+buraco estava na instrução. A regra 6 tinha dois casos, razão em percentual arredonda em 2 e dinheiro
+não arredonda, e dólar por milha não é nenhum dos dois: é dinheiro que vem de uma divisão, e "não
+arredondar" daria `5.770311203319502` na resposta. Com nada dizendo qual era a regra, o agente
+escolheu 2 casas, o gabarito da M02 tinha 4 e o da M04, também dinheiro dividido, tinha 2. Três
+artefatos escritos pela mesma dupla, nos mesmos dias, respondendo de três jeitos a uma pergunta que
+ninguém tinha feito. **Buraco de especificação não falha: ele se preenche sozinho, diferente em cada
+lugar, e só aparece quando alguém compara os lugares.** É por isso que a rodada aberta roda inteira
+antes do congelamento, e não por amostragem.
+
+**Estimativa de custo dada baixa (06/12/2026).** Estimei $0,22 a $0,27 para a rodada das 24 e ela
+custou $0,32124. Faltou contar a segunda chamada, a da redação da TAREFA 2, em todas as perguntas com
+SQL. O erro não teve consequência, porque o teto de desenho ($0,12 por pergunta) nunca esteve perto
+de ser tocado, mas estimativa que serve para autorizar gasto precisa ser contada por chamada, não por
+pergunta.
+
 ---
 
 ## 4. Quem escreveu o quê
@@ -107,6 +126,7 @@ errada que leva à decisão certa é mais difícil de achar do que erro de códi
 | Código do `llm/` (contexto, validador, prompt, agente, athena) e os testes | **Claude**, a partir das regras decididas por ele, com explicação bloco a bloco | 25/11 a 03/12/2026 |
 | App Streamlit, `avaliar.py`, `medir_chamada.py` | **Claude** | 29/11 a 03/12/2026 |
 | `terraform apply` da identidade e do workgroup | **Ronald**, no terminal dele | 25/11/2026 |
+| Decisão do arredondamento de dinheiro dividido (2 casas), e a confirmação das 4 notas de `CONFERIR` | **Ronald** decidiu; o Claude achou o conflito, propôs as 3 opções e escreveu a regra | 06/12/2026 |
 
 Sobre a família C ser do Claude: pergunta **aberta** pode ser, porque o conjunto aberto existe para
 ajustar a instrução, e quem ajusta a instrução é o Claude. O que não pode é o Claude conhecer as
@@ -135,10 +155,13 @@ fora do dicionário e pergunta sobre o setor) rodassem em aberto primeiro.
 
 ---
 
-## 7. Pendências em 05/12/2026
+## 7. Pendências em 06/12/2026
 
-1. Rodar o `avaliar.py` nas 24 abertas, ajustar a instrução, congelar num commit marcado e aí rodar
-   nas 10 lacradas. Custo estimado da rodada aberta: uma pergunta fria mais 23 mornas, cerca de $0,18.
+1. **Rodar a avaliação nas 10 lacradas** (passo 4 do ciclo), com `avaliar.py --lacrado`, no terminal
+   do Ronald. Os passos 1 a 3 estão fechados: a rodada aberta deu 22/22, o único achado virou a regra
+   do arredondamento, a rodada de confirmação deu 6/6 e a instrução foi congelada em 06/12/2026. Até
+   o passo 5, nada muda na instrução, no contexto ou no validador. Custo estimado da rodada lacrada:
+   cerca de $0,19 (uma chamada fria mais nove mornas, pelo $0,01339 por pergunta medido nas 24).
 2. A DAG `llm_monthly_summary` (spec 9.3 "b"): SQL fixo calcula os deltas, o modelo só escreve a
    narrativa, e uma checagem confirma que todo número do texto existe na entrada.
 3. O app nunca foi aberto no navegador: depende da sessão SSO. Primeiro comando, `./scripts/subir_app.sh`.

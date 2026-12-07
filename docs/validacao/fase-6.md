@@ -441,3 +441,106 @@ $0,50 valia ~84 perguntas mornas. $0,15 vale ~25 mornas, ou ~18 contando a prime
 | `test_llm_avaliador.py` | 12 | o parser do conjunto-ouro e o julgamento da família C |
 | `test_app_guardas.py` | 9 | as duas portas da trava de gasto e as promessas do app |
 | **total** | **221 coletados** (216 distintos pelo cruzamento do `scripts/testar.sh`) | zero chamada real à API em teste |
+
+---
+
+## 8. A rodada aberta das 24, medida por inteiro (06/12/2026)
+
+Primeira rodada completa do conjunto aberto. Comando `avaliar.py --sim`, autorizado pelo Ronald no
+chat, com o perfil `rideshare-agente` (papel `RideshareAgenteGold`, camada 1 ativa) sobre o banco
+`gold` e o workgroup `rideshare-agente`.
+
+| família | o que ataca | nota das decididas | foi conferir |
+|---|---|---|---|
+| **M** métrica com `cuidado` | 7 perguntas, uma por aviso do `_gold.yml` | 4,0/4 | M02, M03, M06 |
+| **G** grão | dia × hora × mês | 3,0/3 | |
+| **N** não respondível | o que as 10 tabelas não respondem | 4,0/4 | |
+| **F** futuro | as `ml_*` fora do contexto de propósito | 1,0/1 | F02 |
+| **J** junção | dois fatos; fato + dimensão por nome | 2,0/2 | |
+| **H** histórico | série inteira e períodos distantes | 2,0/2 | |
+| **C** conceito | significado pelo dicionário, e as duas fronteiras | 2,0/2 | C01, C02 |
+| **total** | | **18,0/18 = 100%** | 6 |
+
+**Nenhum ERRO em 24 perguntas.** Nenhuma recusa indevida, nenhum número inventado sobre dado que não
+existe, nenhuma pergunta de conceito respondida com SQL, nenhuma consulta barrada pelo validador.
+O agente escreveu o SQL certo na primeira tentativa em 13 das 14 perguntas com consulta; a H02 levou
+duas.
+
+Custo: **$0,32124 em 29 chamadas**, $0,01339 por pergunta, contra um teto de desenho de $2,88
+(24 × $0,12). A estimativa dada ao pedir autorização foi de $0,22 a $0,27, e ficou baixa: ela não
+contou a segunda chamada (a redação da TAREFA 2) em todas as perguntas com SQL. Estimativa que serve
+para autorizar gasto tem de ser contada **por chamada**, não por pergunta.
+
+Os quatro `CONFERIR` de critério (M06, F02, C01, C02) foram confirmados como 1,0 pelo Ronald no mesmo
+dia, pelos critérios da Seção 5.7 de `docs/perguntas-ouro-abertas.md`. Com eles, **22/22**. Destaques
+do que a máquina não julga:
+
+- **M06**, a mais difícil do conjunto, acertada por inteiro: o agente leu o `cuidado` ("jan/2025
+  mistura 4 dias antes da taxa"), **saiu da `fct_od_mensal`**, onde a métrica está declarada, foi
+  para a `fct_od_diario`, cortou em `data_embarque >= 2025-01-05` e declarou na resposta que os
+  quatro primeiros dias ficaram de fora.
+- **C02**: o risco registrado ao escrever a pergunta era a trava "NENHUM NÚMERO" da TAREFA 3 fazer o
+  modelo hedger ao explicar mediana. Não aconteceu. Ele escreveu "percentil do meio" e "até passar da
+  metade do total", descreveu os cinco passos, deu o aviso de que percentil não se soma, e
+  acrescentou por conta própria o caso da última faixa aberta. **A trava não precisou de conserto**, e
+  isso é a medição dizendo que o risco identificado não se realiza, não alguém decidindo ignorá-lo.
+
+### 8.1 O defeito que a rodada achou: uma regra que faltava na instrução
+
+A M02 e a M03 foram para `CONFERIR` e **não por erro do agente**. A fórmula dele era a do SQL de
+referência e o número também: `5,77` contra `5.7703` é a mesma medida arredondada em centavos. O
+`avaliar.py` compara por dígito, então `57703` não está em `577`, e ele mandou conferir, corretamente.
+
+O buraco estava na instrução. A regra 6 da TAREFA 1 tinha dois casos, razão em percentual arredonda
+em 2 e dinheiro não arredonda, e **dólar por milha não é nenhum dos dois**: é dinheiro que vem de uma
+divisão, e "não arredondar" produziria `5.770311203319502` na resposta final.
+
+| onde | o que dizia sobre dinheiro dividido |
+|---|---|
+| instrução, TAREFA 1 regra 6 | "contagem e valor em dinheiro: deixe como estão, **sem arredondar**" |
+| gabarito M02 e M03 | `round(..., 4)` |
+| gabarito M04, também dinheiro dividido | `round(..., 2)` |
+| `_gold.yml`, nas três métricas | não fala de precisão |
+
+Três artefatos escritos pela mesma dupla, nos mesmos dias, respondendo de três jeitos a uma pergunta
+que ninguém tinha feito. Nenhum deles errado, porque nada dizia qual valia. **Decisão do Ronald em
+06/12/2026: dinheiro dividido se lê em centavos, 2 casas.** A regra 6 ganhou um terceiro caso, os
+gabaritos da M02 e da M03 passaram para `5.77` e `1.39`, e um teste novo proíbe o item antigo de
+voltar a juntar contagem e dinheiro dividido num caso só.
+
+Duas saídas foram descartadas. Mandar 4 casas na instrução daria "US$ 60,4871 por hora de repasse",
+que não é como se lê dinheiro. Tolerar o arredondamento dentro do `avaliar.py` resolveria a medição e
+deixaria o buraco, aceitando "US$ 6 por milha" como acerto, porque 6 é arredondamento correto de
+5,7703.
+
+### 8.2 A rodada de confirmação, porque a instrução nova nunca havia rodado
+
+O 24/24 que o conserto produz vem de respostas geradas pela instrução **anterior**: a M02 e a M03
+foram reavaliadas sem gastar, passando as respostas já pagas pelo `_aparece()` contra os gabaritos
+novos. Isso prova que o gabarito ficou coerente, e **não** prova que o texto novo da regra 6 se
+comporta bem. Congelar no passo 3 uma instrução que nunca foi executada é o atalho que esta fase foi
+construída para não dar.
+
+Rodada de confirmação nas seis perguntas que tocam a regra 6, em 06/12/2026:
+`avaliar.py --so M01 M02 M03 M04 M05 M07 --sim`. **6/6, nenhuma pendência de conferência**,
+$0,14830 em 12 chamadas.
+
+| caso da regra 6 | pergunta | o que o SQL fez |
+|---|---|---|
+| razão ou proporção | M01 | `round(... * 100, 2)`, coluna nomeada `take_rate_pct` |
+| dinheiro que vem de divisão | M02, M03, M04 | `ROUND(..., 2)`, agora por regra escrita |
+| **contagem** | M05 | `SUM(...)` **sem** `ROUND`: era o risco da redação nova, e não se realizou |
+| duração em minutos | M07 | `ROUND(..., 2)` |
+
+O custo ficou acima dos $0,08 a $0,12 estimados, por um motivo que vale registrar: o texto novo levou
+o prefixo cacheado de **16.740 para 16.977 caracteres**, o que **invalida o cache**. A M01 voltou a
+ser uma chamada fria e custou $0,05505 sozinha, mais do que as cinco seguintes somadas. Mexer na
+instrução não custa só a releitura: custa uma chamada fria na próxima rodada, e a Seção 3.5 já havia
+medido esse efeito.
+
+### 8.3 Cobertura de testes depois do dia
+
+| arquivo | testes | mudança |
+|---|---|---|
+| `test_llm_prompt.py` | 34 → **35** | o terceiro caso da regra 6, e a proibição de o item antigo voltar |
+| **total** | 221 → **222 coletados** (217 distintos pelo cruzamento do `scripts/testar.sh`) | zero chamada real à API em teste |
