@@ -107,6 +107,21 @@ ninguém tinha feito. **Buraco de especificação não falha: ele se preenche so
 lugar, e só aparece quando alguém compara os lugares.** É por isso que a rodada aberta roda inteira
 antes do congelamento, e não por amostragem.
 
+**A régua escrita com o mapa menor (06/12/2026).** A rodada lacrada deu 8/10, e os dois zeros foram
+na família N, a mais grave: "era para recusar e respondeu com número". Investigando, os dois eram
+defeito do **gabarito**: as perguntas eram respondíveis, e eu as escrevi acreditando que o dado não
+tinha gorjeta nem clima. Tinha. O `contexto.py` junta duas fontes de propósito, e a Glue entrega
+**todas** as colunas; o `_gold.yml` documenta chave de junção e o que as métricas declaradas usam,
+não o que a tabela tem. Eu escrevi a régua lendo só o dicionário. O agente respondeu lendo os dois, e
+ganhou porque o mapa dele estava certo.
+
+Duas lições, e a segunda é mais difícil que a primeira. A primeira: **quem escreve a prova precisa ler
+a mesma fonte que o aluno lê.** A segunda: corrigir gabarito depois de ver o resultado quase sempre é
+contaminar a medição, e aqui não foi, porque a evidência não depende da resposta do agente
+(`gorjetas_total` está no `fct_demanda_zona_hora.sql`, versionado, e continuaria lá se ele tivesse
+recusado). A diferença entre conserto legítimo e molde é **de onde vem a evidência**, não de quem
+ficou satisfeito com o número.
+
 **Estimativa de custo dada baixa (06/12/2026).** Estimei $0,22 a $0,27 para a rodada das 24 e ela
 custou $0,32124. Faltou contar a segunda chamada, a da redação da TAREFA 2, em todas as perguntas com
 SQL. O erro não teve consequência, porque o teto de desenho ($0,12 por pergunta) nunca esteve perto
@@ -127,6 +142,7 @@ pergunta.
 | App Streamlit, `avaliar.py`, `medir_chamada.py` | **Claude** | 29/11 a 03/12/2026 |
 | `terraform apply` da identidade e do workgroup | **Ronald**, no terminal dele | 25/11/2026 |
 | Decisão do arredondamento de dinheiro dividido (2 casas), e a confirmação das 4 notas de `CONFERIR` | **Ronald** decidiu; o Claude achou o conflito, propôs as 3 opções e escreveu a regra | 06/12/2026 |
+| A rodada LACRADA, e a investigação dos dois zeros da família N | **Ronald** rodou, no terminal dele, e achou o defeito do próprio gabarito. O Claude conferiu a evidência no dbt e registrou | 06/12/2026 |
 
 Sobre a família C ser do Claude: pergunta **aberta** pode ser, porque o conjunto aberto existe para
 ajustar a instrução, e quem ajusta a instrução é o Claude. O que não pode é o Claude conhecer as
@@ -157,14 +173,21 @@ fora do dicionário e pergunta sobre o setor) rodassem em aberto primeiro.
 
 ## 7. Pendências em 06/12/2026
 
-1. **Rodar a avaliação nas 10 lacradas** (passo 4 do ciclo), com `avaliar.py --lacrado`, no terminal
-   do Ronald. Os passos 1 a 3 estão fechados: a rodada aberta deu 22/22, o único achado virou a regra
-   do arredondamento, a rodada de confirmação deu 6/6 e a instrução foi congelada em 06/12/2026 no
-   commit `611c2e7`, tag `fase-6-instrucao-congelada`. Até
-   o passo 5, nada muda na instrução, no contexto ou no validador. Custo estimado da rodada lacrada:
-   cerca de $0,19 (uma chamada fria mais nove mornas, pelo $0,01339 por pergunta medido nas 24).
-2. A DAG `llm_monthly_summary` (spec 9.3 "b"): SQL fixo calcula os deltas, o modelo só escreve a
+1. **Passo 5: as 10 lacradas entram no repositório**, e isso é só do Ronald, porque o Claude Code
+   nunca leu nem tocou o arquivo. Antes de entrar, os gabaritos da **N02** e da **N04** precisam ser
+   corrigidos dentro dele, com o motivo ao lado. Os passos 1 a 4 estão fechados: rodada aberta 22/22,
+   instrução congelada no commit `611c2e7` (tag `fase-6-instrucao-congelada`), rodada lacrada
+   **8/10 pela máquina e 10/10 depois do conserto dos dois gabaritos** (Seção 9 do relatório de
+   validação).
+2. **ADR do dicionário de dados incompleto.** O `_gold.yml` não documenta coluna que a tabela tem
+   (gorjetas, as cinco de clima), e coluna fora do dicionário é coluna **sem `cuidado`**. Decisão com
+   troca real: documentar engorda o prefixo cacheado e custa uma chamada fria por rodada. Só **depois**
+   do passo 5, porque o `_gold.yml` é o contexto que estava congelado.
+3. A DAG `llm_monthly_summary` (spec 9.3 "b"): SQL fixo calcula os deltas, o modelo só escreve a
    narrativa, e uma checagem confirma que todo número do texto existe na entrada.
-3. O app nunca foi aberto no navegador: depende da sessão SSO. Primeiro comando, `./scripts/subir_app.sh`.
-4. Publicar o app para outras pessoas é assunto de Fase 7, com ADR próprio. O problema não é o custo
+4. O app nunca foi aberto no navegador: depende da sessão SSO. Primeiro comando, `./scripts/subir_app.sh`.
+5. UX do app, por último, começando pela lista dele (combinado de 05/12/2026).
+6. Publicar o app para outras pessoas é assunto de Fase 7, com ADR próprio. O problema não é o custo
    do modelo, é que um servidor público precisaria de credencial AWS de vida longa.
+7. A conferência completa dos testes (`./scripts/testar.sh` com Docker ligado, Python 3.14 do Astro)
+   não rodou em 06/12/2026: só o Mac. Fazer antes de fechar a fase.

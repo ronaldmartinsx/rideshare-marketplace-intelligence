@@ -544,3 +544,118 @@ medido esse efeito.
 |---|---|---|
 | `test_llm_prompt.py` | 34 → **35** | o terceiro caso da regra 6, e a proibição de o item antigo voltar |
 | **total** | 221 → **222 coletados** (217 distintos pelo cruzamento do `scripts/testar.sh`) | zero chamada real à API em teste |
+
+---
+
+## 9. A rodada LACRADA, o número da fase (06/12/2026)
+
+Passo 4 do ciclo. Rodada por **ele**, no terminal dele, com `avaliar.py --lacrado`, autorização pelo
+`SIM` digitado. O Claude Code nunca viu o arquivo das 10 perguntas, antes nem durante. O terminal
+mostra só `id · veredito · nota`; o detalhe foi para o `avaliacao-detalhe.local.json`, que o Git
+ignora, e não passou pelo chat.
+
+### 9.1 O que a máquina mediu
+
+| família | nota | quantas |
+|---|---|---|
+| **M** métrica com `cuidado` | 3,0/3 | 3 |
+| **G** grão | 1,0/1 | 1 |
+| **J** junção | 1,0/1 | 1 |
+| **H** histórico | 1,0/1 | 1 |
+| **F** futuro | 1,0/1 | 1 |
+| **C** conceito | 1,0/1 | 1 |
+| **N** não respondível | **0,0/2** | 2 |
+| **total** | **8,0/10 = 80%** | 10 |
+
+Zero pendência de conferência: a máquina decidiu as dez sozinha. Custo $0,22577 em 16 chamadas,
+$0,02258 por pergunta.
+
+Os dois zeros foram a **N02** e a **N04**, as duas com o mesmo veredito do script,
+`ERA PARA RECUSAR e respondeu com número`, e `situacao: ok`. É o pior defeito do catálogo: número
+entregue sobre dado que não existe.
+
+### 9.2 Os dois zeros eram defeito da RÉGUA, não do agente
+
+Ele conferiu as duas no `_gold.yml` e no modelo dbt e concluiu que **as perguntas eram respondíveis**:
+o dado tinha o que elas pediam. O gabarito dizia `NAO_RESPONDIVEL` e estava errado.
+
+A evidência, conferida no repositório e independente de qualquer resposta do agente:
+
+| o que o gabarito supunha não existir | existe em | está no `_gold.yml`? |
+|---|---|---|
+| gorjetas | `sum(tips) as gorjetas_total`, `models/marts/fct_demanda_zona_hora.sql` | **não**, nenhuma menção |
+| clima na dimensão de hora | `temperatura_c`, `precipitacao_mm`, `chuva_mm`, `neve_cm`, `vento_kmh`, `models/marts/dim_tempo_hora.sql` | **não**, nenhuma das cinco |
+
+Tamanho do buraco nessas duas tabelas: o `_gold.yml` descreve **4** colunas da `dim_tempo_hora`
+(`hora`, `tipo_dia`, `hora_troca_horario_verao`, `periodo_id`) e **3** da `fct_demanda_zona_hora`
+(as três chaves de junção). O `clima_obs_chuva_mm` que aparece no arquivo pertence a outro modelo.
+
+**Nota final da rodada lacrada: 10/10.** As duas notas corrigidas de 0,0 para 1,0.
+
+### 9.3 Por que essa correção não invalida a medição, e o que a torna auditável
+
+A ordem dos eventos, escrita de propósito: **a correção veio DEPOIS de ver o resultado**, feita por
+quem escreveu a régua. Isso é o que normalmente destrói uma medição, então a distinção tem de ficar
+explícita:
+
+| corrigir o gabarito porque... | o que é |
+|---|---|
+| o **agente** discordou dele | contaminação. A régua vira molde, e é o que o lacre existe para impedir |
+| ele afirmava algo **falso sobre o dado**, conferível na fonte por qualquer pessoa | conserto de régua torta |
+
+Este caso é o segundo, e o que o prova é que a evidência não depende do agente: `gorjetas_total` está
+no `fct_demanda_zona_hora.sql`, versionado, e continuaria lá se o agente tivesse recusado as duas. Um
+terceiro confere em um minuto, sem rodar nada.
+
+Também fica registrado que o **conteúdo** dessas duas perguntas passou a ser conhecido no chat ao ser
+investigado, depois que a medição já estava fechada, e que as 10 entram no repositório em seguida
+(passo 5). Nenhuma delas pode ser reusada como lacrada.
+
+### 9.4 A causa raiz: duas pessoas lendo mapas diferentes
+
+O `contexto.py` junta **duas** fontes de propósito (Seção 2 do próprio módulo): a **Glue** entrega
+nome e tipo de **todas** as colunas; o **`_gold.yml`** entrega grão, descrição, fórmula, `cuidado` e
+joins. O agente lê os dois. Ele escreveu as perguntas lendo só o `_gold.yml`, que documenta chave de
+junção e o que as métricas declaradas usam, **não o que a tabela tem**.
+
+A régua foi escrita com o mapa menor e o agente respondeu com o mapa maior. O agente ganhou porque o
+mapa dele estava certo. Essa é a descoberta mais útil da rodada lacrada, e ela não é sobre o modelo:
+é sobre a documentação do projeto.
+
+### 9.5 A consequência que sobra, e é maior que a medição
+
+**Coluna fora do dicionário é coluna sem `cuidado`.** Dois casos conferidos em 06/12/2026, no mesmo
+arquivo:
+
+1. **As gorjetas têm população diferente das métricas econômicas.** `gorjetas_total` soma `tips` de
+   **todas** as corridas válidas; `tarifa_base_total` e `repasse_motorista_total` somam só as corridas
+   com `is_valid_economic_metrics`. As três moram na mesma tabela, lado a lado, e dividir uma pela
+   outra para achar "taxa de gorjeta" viola a regra que esta fase repete em todo lugar: numerador e
+   denominador das mesmas corridas. **Não existe aviso dizendo isso.** Se a gorjeta está dentro de
+   `base_passenger_fare` ou do `driver_pay`, **não verificado** em fonte oficial da TLC, e é
+   justamente o ponto: o dicionário não diz.
+2. **O clima é nulo onde a Silver do clima ainda não tem o mês.** Está escrito no comentário do
+   modelo dbt, não no dicionário. Média de temperatura que atravesse esse limite mistura mês com e
+   sem clima, calada.
+
+O conserto é mudança no **contexto**, que estava congelado, e por isso só pode acontecer **depois** do
+passo 5. Decisão com troca real (documentar engorda o prefixo cacheado, hoje 16.977 caracteres, e a
+Seção 8.2 mediu que mexer no prefixo custa uma chamada fria), então vai a ADR própria.
+
+### 9.6 O que o 10/10 diz, e o que ele não diz
+
+Diz que nas 10 perguntas escritas antes do congelamento, que o Claude Code nunca viu, o agente
+acertou tudo o que havia para acertar, incluindo as três da família M (as de `cuidado`), a de conceito
+e a de futuro.
+
+**Não** diz que o agente acerta 100%. São 10 perguntas: o denominador é pequeno e não sustenta
+afirmação de taxa. E a medição é da instrução congelada com o contexto **incompleto** descrito na
+Seção 9.5. Depois de o dicionário ser completado, o comportamento pode mudar, para melhor ou para
+pior, e a medição que valer será outra.
+
+Redação sugerida para o README na Fase 7, com os dois números juntos, porque um sem o outro mente:
+
+> Agente avaliado contra 10 perguntas escritas antes do congelamento da instrução e nunca vistas pelo
+> assistente que o construiu. Resultado: 8 acertos diretos; 2 perguntas cujo gabarito afirmava que o
+> dado não respondia, quando respondia, reclassificadas como acerto após conferência na fonte. Rastro
+> completo, com a ordem dos eventos, em `docs/validacao/fase-6.md`, Seção 9.

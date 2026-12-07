@@ -41,7 +41,9 @@ pergunta. O SQL de referência diz qual é o número verdadeiro; ele não é gab
 | **lacradas** | 10 | `docs/perguntas-ouro-lacradas.md`, fora do Git | **nunca**, até a medição terminar |
 
 **O número que vai no README é o das 10 lacradas.** O das abertas serve para melhorar o agente;
-publicá-lo seria publicar a nota de uma prova cujo gabarito foi estudado.
+publicá-lo seria publicar a nota de uma prova cujo gabarito foi estudado. Medido em 06/12/2026:
+**8/10 pela máquina, 10/10 depois de dois gabaritos errados serem consertados**, e os dois números vão
+juntos ao README, porque um sem o outro mente. Ver `docs/validacao/fase-6.md`, Seção 9.
 
 Por que isso é mecanismo e não exagero: em 29/11/2026 duas perguntas reais fizeram o Claude mexer na
 instrução **duas vezes** no mesmo dia (unidade no SQL, formato do número). Se aquelas duas fossem
@@ -72,8 +74,8 @@ percentil de espera"), nunca o texto. Colar o conteúdo no chat quebra o lacre n
 | 1. as 10 lacradas escritas, fora do Git | ✅ **feito em 03/12/2026** (o Claude Code nunca as viu; `git ls-files` não devolve nada com "lacrad") |
 | 2. as abertas ajustam a instrução | ✅ **feito em 06/12/2026**: as 24 rodaram, 18/18 pela máquina e 22/22 com as confirmações do Ronald. Um ajuste na instrução (Seção 5.10) |
 | 3. instrução congelada, commit marcado | ✅ **congelada em 06/12/2026**, no commit `611c2e7`, marcado pela tag anotada **`fase-6-instrucao-congelada`**. A conferência dos gabaritos lacrados contra a regra nova de arredondamento foi feita pelo Ronald, sozinho, e as casas decimais foram ajustadas por ele antes do congelamento |
-| 4. avaliação roda nas 10 | ⬜ |
-| 5. as 10 entram no repositório | ⬜ |
+| 4. avaliação roda nas 10 | ✅ **feito em 06/12/2026**, por ele, no terminal dele. **8/10 pela máquina; 10/10** depois de dois gabaritos errados serem consertados (eles diziam que o dado não respondia, e o dado respondia). Rastro em [docs/validacao/fase-6.md](../validacao/fase-6.md), Seção 9 |
+| 5. as 10 entram no repositório | 🟡 **falta o arquivo entrar**, e isso é só dele: o Claude Code nunca leu nem tocou o arquivo lacrado. Antes de entrar, os gabaritos da N02 e da N04 precisam ser corrigidos **dentro dele**, com o motivo escrito ao lado |
 
 **Por que o passo 3 esperou por uma conferência.** A regra de arredondamento mudou em 06/12/2026, e
 gabarito de lacrada escrito antes dela podia ter 4 casas. Alinhar a PRECISÃO do gabarito a uma regra
