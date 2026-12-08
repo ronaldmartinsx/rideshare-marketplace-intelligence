@@ -127,9 +127,21 @@ def test_todo_numero_sai_do_sql_em_texto():
 
 def test_ranking_de_zonas_tem_piso_e_exclui_a_zona_desconhecida():
     sql = resumo.sql_zonas("2026-09")
-    assert f"c.corridas_anterior >= {resumo.PISO_DE_CORRIDAS}" in sql
+    assert f"greatest(c.corridas_mes, c.corridas_anterior) >= {resumo.PISO_DE_CORRIDAS}" in sql
     assert "z.is_zona_conhecida" in sql
     assert f"posicao_subiu <= {resumo.ZONAS_NO_RANKING}" in sql
+
+
+def test_a_zona_que_zerou_entra_no_ranking_das_quedas():
+    """A queda mais grave de todas era a única que não aparecia.
+
+    Zona sem nenhuma corrida no mês não tem linha na Gold, então o `max(case ...)` devolve NULO.
+    Sem `coalesce`, a zona que ia de 5.000 corridas para zero saía do ranking, e o piso aplicado só
+    ao mês anterior deixava de fora também a zona que nasceu. As duas são notícia.
+    """
+    sql = resumo.sql_zonas("2026-09")
+    assert sql.count("coalesce(max(case when mes") == 2
+    assert "nullif(corridas_anterior, 0)" in sql, "zona que nasceu dividiria por zero no percentual"
 
 
 # ---------------------------------------------------------------------------
@@ -209,7 +221,10 @@ def test_conferencia_nao_tem_bool():
 def _documento(conferencia: resumo.Conferencia) -> str:
     return resumo.documento(
         mes="2026-09",
-        narrativa="Setembro de 2026 fechou com 20.491.199 corridas.",
+        narrativa=(
+            "Setembro de 2026 fechou com 20.491.199 corridas, 3,55% abaixo de agosto. "
+            "O take rate ficou em 27,44%, 0,57 pp acima do mês anterior."
+        ),
         conferencia=conferencia,
         csv_totais=CSV_TOTAIS,
         csv_zonas="direcao,zona,corridas_mes\nsubiu,JFK Airport,120000\n",
@@ -231,6 +246,29 @@ def test_documento_se_recusa_a_existir_com_numero_reprovado():
     """
     with pytest.raises(ValueError, match="REPROVADO"):
         _documento(resumo.Conferencia(citados=("205",), reprovados=("205",)))
+
+
+def test_narrativa_vazia_nao_vira_documento():
+    """Texto sem número passa na conferência de números: é o buraco óbvio de uma checagem de dígitos.
+
+    A resposta vazia é a mais "aprovada" de todas, e sem este piso o documento sairia com cabeçalho,
+    CSV, tabela de conferência e nada no meio. Acontece de verdade quando o modelo devolve só blocos
+    de raciocínio.
+    """
+    aprovada = resumo.Conferencia(citados=(), reprovados=())
+    assert aprovada.ok, "texto sem número não tem número errado: a conferência aprova"
+
+    with pytest.raises(ValueError, match="mínimo"):
+        resumo.documento(
+            mes="2026-09",
+            narrativa="   ",
+            conferencia=aprovada,
+            csv_totais=CSV_TOTAIS,
+            csv_zonas="",
+            sql_dos_totais="select 1",
+            sql_das_zonas="select 2",
+            gerado_em="2026-12-08 21:00 UTC",
+        )
 
 
 def test_documento_mostra_a_entrada_a_conferencia_e_o_sql():

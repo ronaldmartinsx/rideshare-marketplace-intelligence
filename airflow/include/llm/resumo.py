@@ -206,8 +206,13 @@ def sql_zonas(mes: str, ambiente: str = "prod", quantas: int = ZONAS_NO_RANKING)
 comparada as (
     select
         zona_origem_id,
-        max(case when mes = '{ref}' then corridas end) as corridas_mes,
-        max(case when mes = '{ant}' then corridas end) as corridas_anterior
+        -- COALESCE PARA ZERO, e isto conserta a queda mais grave de todas.
+        -- Zona sem nenhuma corrida no mês não tem linha na Gold, então `max(case ...)` devolve
+        -- NULO, não zero. Sem o coalesce, a zona que ia de 5.000 corridas para ZERO desaparecia
+        -- do ranking: a maior queda possível era justamente a invisível. Com ele, a variação é
+        -- -5.000 e ela aparece no topo das quedas, que é onde ela tem de estar.
+        coalesce(max(case when mes = '{ref}' then corridas end), 0) as corridas_mes,
+        coalesce(max(case when mes = '{ant}' then corridas end), 0) as corridas_anterior
     from por_zona
     group by zona_origem_id
 ),
@@ -220,8 +225,9 @@ com_nome as (
         c.corridas_mes - c.corridas_anterior        as variacao
     from comparada c
     join {banco}.dim_zona z on z.zona_id = c.zona_origem_id
-    where c.corridas_mes is not null
-      and c.corridas_anterior >= {PISO_DE_CORRIDAS}
+    -- O piso olha o MAIOR dos dois meses, não só o anterior: assim a zona que nasceu (0 -> 5.000)
+    -- e a que morreu (5.000 -> 0) entram as duas, e a zona que sempre foi minúscula fica fora.
+    where greatest(c.corridas_mes, c.corridas_anterior) >= {PISO_DE_CORRIDAS}
       and z.is_zona_conhecida
 ),
 ranqueada as (
@@ -238,7 +244,9 @@ select
     cast(corridas_mes as varchar)                                       as corridas_mes,
     cast(corridas_anterior as varchar)                                  as corridas_mes_anterior,
     cast(variacao as varchar)                                           as variacao_corridas,
-    cast(round(variacao * 100.0 / corridas_anterior, 2) as varchar)     as variacao_pct
+    -- `nullif`: a zona que nasceu tem zero no denominador, e aí o percentual não existe. A
+    -- célula vem vazia e a regra 7 da instrução manda declarar a ausência em vez de inventar.
+    cast(round(variacao * 100.0 / nullif(corridas_anterior, 0), 2) as varchar) as variacao_pct
 from ranqueada
 where posicao_subiu <= {quantas} or posicao_caiu <= {quantas}
 order by variacao desc"""
@@ -260,6 +268,10 @@ order by variacao desc"""
 # se repete nada. Mesma decisão, dado diferente.
 
 MAX_PALAVRAS = 130
+
+# Piso de caracteres da narrativa, cobrado no `documento()`. Não é régua de qualidade: é a tapa de um
+# buraco que a conferência de números deixa aberta por construção, e que está explicada lá embaixo.
+MINIMO_DE_CARACTERES = 120
 
 
 def instrucao() -> str:
@@ -285,8 +297,10 @@ são a sua única fonte de número.
 6. NÃO EXPLIQUE A CAUSA. Você não recebeu nada sobre clima, preço, evento, feriado ou concorrência.
    Dizer por que algo subiu seria invenção com cara de análise, e é o pior defeito possível num
    resumo de operação, porque não parece defeito. Descreva o movimento, não o motivo.
-7. CÉLULA VAZIA É DADO QUE NÃO EXISTE para aquele mês. Diga isso com estas palavras ("não há dado
-   de setembro de 2025 para comparar") e nunca trate vazio como zero.
+7. CÉLULA VAZIA É DADO QUE NÃO EXISTE para aquele recorte. Diga isso com estas palavras ("não há
+   dado de setembro de 2025 para comparar") e nunca trate vazio como zero. O mesmo vale para um CSV
+   que venha só com o cabeçalho, sem nenhuma linha: nesse caso diga que não há movimento por zona a
+   relatar, e não escreva o parágrafo das zonas.
 8. FORMATO: dois parágrafos curtos, no máximo {MAX_PALAVRAS} palavras no total, português do Brasil,
    texto puro, sem markdown, sem título e sem lista. O primeiro parágrafo é o mês inteiro (corridas,
    take rate, receita por milha); o segundo é o movimento por zona."""
@@ -471,6 +485,17 @@ def documento(
             "resumo REPROVADO na conferência de números e por isso não tem documento: "
             f"{', '.join(conferencia.reprovados)} não existem na entrada. "
             "Todo número do texto tem de vir dos CSV calculados em SQL (spec 9.3 b)."
+        )
+
+    # NARRATIVA VAZIA PASSA NA CONFERÊNCIA DE NÚMEROS, porque texto sem número não tem número
+    # errado. É o buraco óbvio de uma checagem que só olha dígitos: a resposta vazia é a mais
+    # "aprovada" de todas. Se o modelo devolver só blocos de raciocínio, ou uma frase de três
+    # palavras, o documento sai com cabeçalho, CSV, conferência e nada no meio.
+    if len(narrativa.strip()) < MINIMO_DE_CARACTERES:
+        raise ValueError(
+            f"a narrativa tem {len(narrativa.strip())} caracteres, e o mínimo é "
+            f"{MINIMO_DE_CARACTERES}. Resumo de dois parágrafos não cabe nisso: o que veio é "
+            "resposta cortada, bloco de raciocínio sem texto, ou recusa. Nada é publicado."
         )
 
     custo = f"${dolares:.5f}" if dolares is not None else "não medido"

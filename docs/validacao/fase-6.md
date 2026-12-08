@@ -886,7 +886,23 @@ agente não serve para a DAG. A leitura passou a ser pelo `include/ml/dados.cons
 da identidade do Airflow e já existia para consulta pequena e avulsa. Registrado como emenda no
 próprio ADR, com as três saídas pesadas.
 
-### 11.6 O que NÃO foi verificado
+### 11.6 O que a revisão do próprio código achou, no mesmo dia
+
+Quatro defeitos, nenhum deles encontrado por falha: três por teste e um relendo o arquivo. Vale
+registrar porque todos são da mesma família que a fase inteira persegue.
+
+| defeito | o que acontecia | como apareceu |
+|---|---|---|
+| pedaços de toda célula liberados na conferência | `27.44` liberava o `27`, então o modelo podia arredondar sozinho e **passar** na checagem que existe para impedir isso | teste falhou na 1ª execução |
+| `Conferencia(reprovados=())` montada à mão na task `publicar` | a trava do `documento()` ficava **decorativa**: só dispararia se alguém escrevesse um reprovado de propósito | releitura do arquivo |
+| zona que **zerou** fora do ranking | zona sem corrida no mês não tem linha na Gold, o `max(case ...)` devolve nulo, e a maior queda possível era justamente a invisível. Com `coalesce` para zero ela aparece no topo das quedas. O piso passou a olhar o maior dos dois meses, para a zona que **nasceu** entrar também | releitura do SQL |
+| narrativa vazia aprovada | texto sem número não tem número errado: a resposta vazia é a mais "aprovada" de todas numa checagem de dígitos, e o documento sairia com cabeçalho, CSV e nada no meio. Piso de 120 caracteres no `documento()` | releitura da checagem |
+
+O terceiro não é defeito de software, é defeito de **análise**: o SQL rodava, o número estava certo, e
+a resposta à pergunta "onde a demanda caiu" estava errada por omissão. É o parente mais próximo do
+SQL válido-mas-errado, do lado de quem escreve a consulta em vez de do lado do modelo.
+
+### 11.7 O que NÃO foi verificado
 
 **As duas consultas nunca rodaram no Athena.** Elas estão provadas no que dá para provar sem nuvem:
 
@@ -910,14 +926,14 @@ A pendência 8 de 06/12/2026 era que `./scripts/testar.sh` não havia rodado com
 o lado do Mac. Rodou.
 
 ```
-254 testes distintos | contêiner: 240 | Mac: 254
-254 passaram em ao menos um lugar
+256 testes distintos | contêiner: 242 | Mac: 256
+256 passaram em ao menos um lugar
 42 pularam no contêiner e foram cobertos pelo Mac (testes de contrato)
 CONFERÊNCIA COMPLETA: todo teste foi respondido em ao menos um lugar.
 ```
 
 O `test_llm_resumo.py` entrou na lista dos arquivos conferidos nas duas pontas, e passou nas duas
-(28 testes). A suíte foi de 225 (06/12) para **260** no Mac.
+(30 testes). A suíte foi de 225 (06/12) para **262** no Mac.
 
 **Integridade das DAGs**, rodada separada (`astro dev pytest .astro/test_dag_integrity_default.py`):
 7 passaram, incluindo a `llm_monthly_summary`, que é a única prova de que a DAG nova monta com o

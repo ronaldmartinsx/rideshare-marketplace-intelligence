@@ -194,7 +194,7 @@ pergunta.
 | O desfecho que falta no avaliador (`SEM_DADO_NO_RECORTE`) e o descarte da N06 | **Ronald** leu a resposta no detalhe e disse que ela declarou a ausência; o Claude pesou as três saídas e escreveu a defesa do descarte | 06/12/2026 |
 | O defeito do `if resposta` no `avaliar.py`, achado pelo `situacao: null` da F03 | **Claude** achou, diagnosticou e consertou, com 3 testes de regressão | 06/12/2026 |
 | O desfecho `SEM_DADO_NO_RECORTE` no avaliador, com 6 testes | **Claude**, sozinho, a pedido dele de caminhar com as próprias pernas. A decisão de a máquina não dar nota ali é minha e precisa do OK dele | 08/12/2026 |
-| `include/llm/resumo.py`, a DAG `llm_monthly_summary` e 28 testes | **Claude**, idem. As fórmulas são as do `_gold.yml`; nenhuma métrica nova foi inventada | 08/12/2026 |
+| `include/llm/resumo.py`, a DAG `llm_monthly_summary` e 30 testes | **Claude**, idem. As fórmulas são as do `_gold.yml`; nenhuma métrica nova foi inventada | 08/12/2026 |
 | ADR 0025 (dicionário incompleto) e a emenda do ADR 0024 | **Claude** escreveu; os dois estão **propostos**, não aceitos | 08/12/2026 |
 
 Sobre a família C ser do Claude: pergunta **aberta** pode ser, porque o conjunto aberto existe para
@@ -235,7 +235,7 @@ dicionário) está **escrita e proposta**, a 4 (DAG do resumo) está **construí
 | # | pendência | de quem | por quê |
 |---|---|---|---|
 | 1 | **Passo 5: as 10 lacradas entram no repositório**, com as duas edições já decididas (a N05 ganha o gabarito `1.29`; a N06 sai da medição) | **só do Ronald** | o Claude Code nunca leu nem tocou o arquivo, e não vai |
-| 2 | **Rodar o resumo mensal de verdade**, e registrar os números e o custo | **Ronald**, no terminal dele | gasta (Athena e uma chamada ao modelo) e precisa da sessão da AWS. O SQL nunca rodou: ver Seção 11.6 do relatório |
+| 2 | **Rodar o resumo mensal de verdade**, e registrar os números e o custo | **Ronald**, no terminal dele | gasta (Athena e uma chamada ao modelo) e precisa da sessão da AWS. O SQL nunca rodou: ver Seção 11.7 do relatório |
 | 3 | **Aplicar o ADR 0025** (as duas `description` no `_gold.yml`) e rodar a confirmação das 24 abertas | Ronald decide, Claude aplica | muda o contexto que estava congelado, então só depois do passo 5. Custo contado no ADR: uma chamada fria, ~$0,042 |
 | 4 | **Abrir o app no navegador** (`./scripts/subir_app.sh`) | **Ronald** | depende da sessão SSO dele |
 | 5 | **UX do app**, começando pela lista dele (combinado de 05/12/2026) | Ronald lista, Claude faz | por último, de propósito |
