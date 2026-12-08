@@ -88,3 +88,34 @@ A spec 11.1 e as entregas da Fase 6 (spec 12) foram atualizadas: `llm/` → `air
   `prompt`, com a identidade do Airflow. Se esse SQL fixo um dia precisar de tabela fora das 10 do
   núcleo (uma `ml_forecast_demanda`, por exemplo), isso é **ADR novo**, não um parâmetro de desvio
   no validador.
+
+## Emenda de 08/12/2026: a DAG do resumo NÃO reusa o `athena.executar` nem o `prompt`
+
+A última consequência acima previu errado, e o motivo apareceu ao construir a DAG. Fica registrado
+aqui em vez de corrigido em silêncio, porque a previsão errada é o que ensina.
+
+**Por que não o `athena.executar`.** Ele manda `WorkGroup=config.WORKGROUP` escrito no código, e
+esse workgroup é o `rideshare-agente`, de 1 GiB. A identidade do Airflow **não tem permissão nele**:
+o `iam_airflow.tf` restringe as ações de Athena ao workgroup `rideshare`, e o `iam_agente.tf`
+restringe as do agente ao `rideshare-agente`. Era essa a intenção da camada 1, e ela funcionou como
+projetada: a porta do agente não serve para a DAG, e isso é a prova de que as duas identidades estão
+de fato separadas.
+
+Havia três saídas, e a escolhida é a terceira:
+
+| saída | por que não |
+|---|---|
+| dar ao papel do Airflow acesso ao workgroup do agente | `terraform apply` para furar a separação que a fase inteira existe para provar. O teto de 1 GiB do agente deixaria de medir só o agente |
+| passar o workgroup por parâmetro no `athena.executar` | um botão novo na camada 3 do guardrail, para uso de UMA chamadora. Guardrail com parâmetro de desvio é guardrail que um dia é desviado |
+| **ler pelo `include/ml/dados.consultar`** | é a porta da identidade do Airflow, no workgroup `rideshare`, e já existe para "consulta pequena e avulsa (contagens, listas de meses, conferências)". A DAG não ganha caminho novo: ela usa o que a Fase 5 já abriu |
+
+**Por que não o `prompt`.** O `prompt.sistema()` leva a instrução das três tarefas **e o dicionário
+de dados**, 16.977 caracteres, porque o agente escreve SQL e precisa do schema. No resumo o SQL já
+rodou: o modelo recebe dois CSV e nada mais. Mandar o dicionário junto pagaria pelo que ninguém usa
+e, pior, convidaria o modelo a "conferir" a fórmula e recalcular, que é exatamente o proibido pela
+regra inviolável da spec 9.3 "b". O `include/llm/resumo.py` tem a sua própria instrução, curta, e
+**não** marca bloco de cache: uma chamada por mês nunca releria um cache de 5 minutos.
+
+O que a emenda **não** muda: a decisão deste ADR continua valendo inteira. O `resumo.py` não importa
+`airflow`, não importa boto3, pandas nem anthropic no topo, e recebe todo I/O de fora. Quem lê o
+Athena e quem chama a API é a DAG.
