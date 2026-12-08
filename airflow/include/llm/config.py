@@ -220,3 +220,23 @@ CUSTO_POR_PERGUNTA_MORNA = 0.00593
 # A PRIMEIRA pergunta de cada sessão custa 7x: ela ESCREVE o cache (1,25x a entrada) em vez de ler
 # (1/20). Não é desperdício, é o preço de entrada que as perguntas seguintes amortizam.
 CUSTO_DA_PRIMEIRA_PERGUNTA = 0.04162
+
+
+# ---------------------------------------------------------------------------
+# O resumo mensal (spec 9.3 "b")
+# ---------------------------------------------------------------------------
+
+# Onde o Markdown do resumo é publicado. Mesmo bucket do lake e mesma ideia do BUCKET_MODELOS da
+# Fase 5: S3, nunca Git. Git é para código; resumo é dado produzido por pipeline, muda todo mês e
+# não tem revisão humana antes de existir.
+#
+# A spec 9.3 "b" aceita "docs/resumos/ ou no S3", e aqui tem de ser o S3 por um motivo prático: a
+# DAG roda dentro do contêiner do Astro, que monta só a pasta dbt/ do repositório. Um resumo escrito
+# em docs/ pelo contêiner não existiria no Mac.
+BUCKET_RESUMOS = "rmartins-rideshare-lake"
+PREFIXO_RESUMOS = "llm/resumos"
+
+# Teto de chamadas à API numa rodada do resumo: a narrativa e a única segunda chance (a correção,
+# quando a conferência de números reprova). Mesma decisão D2 do agente: uma tentativa só. Sem teto,
+# um mês com dado estranho viraria cinco chamadas pagas sem ninguém pedir.
+TETO_DE_CHAMADAS_DO_RESUMO = 2

@@ -27,7 +27,7 @@ from datetime import datetime, timedelta, timezone
 
 from airflow.sdk import Param, dag, task
 
-from include.ingestao.assets import GOLD_DEMANDA
+from include.ingestao.assets import GOLD_DEMANDA, GOLD_PREVISAO
 
 log = logging.getLogger(__name__)
 
@@ -148,7 +148,11 @@ def ml_forecast():
             "venceu": int((avaliadas["ganho_pp"] > 0).sum()),
         }
 
-    @task
+    # O outlet publica o Asset `gold_previsao`, que dispara a llm_monthly_summary (Fase 6).
+    # Fica na `conferir`, e não na `executar`, de propósito: o que a DAG de baixo espera não é "o
+    # treino rodou", é "a previsão foi gravada E relida". Asset publicado por uma task que ainda
+    # não conferiu nada avisa cedo demais, e quem depende dele lê dado pela metade.
+    @task(outlets=[GOLD_PREVISAO])
     def conferir(resumo: dict, **contexto) -> dict:
         """Relê a tabela gravada e confirma que ela bate com o que a execução reportou.
 
