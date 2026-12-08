@@ -179,7 +179,7 @@ def llm_monthly_summary():
 
         # A origem da autorização é a execução da DAG: numa rodada agendada não há ninguém no
         # teclado, e o que importa é ficar escrito QUAL rodada gastou.
-        execucao = str(contexto["dag_run"].run_id)
+        execucao = str(contexto["run_id"])  # mesma chave que a tlc_ingest e a weather_ingest usam
         cliente = resumo.cliente_da_api(f"execução {execucao} da DAG llm_monthly_summary")
 
         mensagens = resumo.pedir_narrativa(
@@ -262,9 +262,23 @@ def llm_monthly_summary():
             log.warning("gastar=False: nada a publicar.")
             return {"publicado": False}
 
-        conferencia = resumo.Conferencia(
-            citados=tuple(narrado["citados"]), reprovados=()
+        # A conferência roda DE NOVO aqui, sobre os textos que esta task tem na mão, e NÃO é
+        # reconstruída a partir do que a task anterior disse que deu. A primeira versão deste
+        # arquivo montava `Conferencia(citados=..., reprovados=())`, ou seja, afirmava "passou" por
+        # decreto: a trava do `documento()` ficava decorativa, porque o único jeito de ela disparar
+        # era alguém escrever um reprovado à mão. Conferir custa zero (é função pura, sem API e sem
+        # AWS) e transforma a trava em verificação de verdade. É o mesmo defeito que a fase achou
+        # três vezes: a trava que não pode falhar não protege nada.
+        conferencia = resumo.conferir(
+            narrado["narrativa"], medido["csv_totais"], medido["csv_zonas"]
         )
+        if len(conferencia.citados) != len(narrado["citados"]):
+            log.warning(
+                "a conferência da publicação viu %d números e a da narração viu %d: "
+                "os textos divergiram entre as tasks",
+                len(conferencia.citados), len(narrado["citados"]),
+            )
+
         texto = resumo.documento(
             mes=medido["mes"],
             narrativa=narrado["narrativa"],
