@@ -22,7 +22,8 @@ Comparar número com texto corrido tem limite. Quatro casos este script NÃO jul
   - a F02, que aceita dois desfechos diferentes (recusar ou responder parcial declarado);
   - a família C (conceito), em que o gabarito é uma explicação, e explicação certa pode ser
     escrita de vinte jeitos — a de RECUSA é a exceção, e essa a máquina julga;
-  - qualquer divergência numérica, que pode ser erro do agente ou texto escrito de outro jeito.
+  - qualquer divergência numérica, que pode ser erro do agente ou texto escrito de outro jeito;
+  - o desfecho `SEM_DADO_NO_RECORTE` (08/12/2026), em que o gabarito é a DECLARAÇÃO da ausência.
 Nesses casos o veredito sai como **CONFERIR** e entra na conta como pendente, nunca como acerto.
 Script de avaliação que se dá nota é o mesmo defeito de ajustar o prompt contra a prova.
 
@@ -52,7 +53,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import _comum  # noqa: E402
 
-from include.llm import agente, config  # noqa: E402
+from include.llm import agente, athena, config  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parents[2]
 ABERTAS = RAIZ / "docs" / "perguntas-ouro-abertas.md"
@@ -85,6 +86,25 @@ _EM_CRASE = re.compile(r"`([^`]+)`")
 # Desfechos que o script entende. "parcial_declarado" não é produzido pelo agente: é um veredito
 # que a PESSOA confirma ao ler a resposta (decisão do Ronald para a F02, em 30/11/2026).
 NAO_RESPONDIVEL = "NAO_RESPONDIVEL"
+
+# O TERCEIRO DESFECHO, que faltava até 08/12/2026.
+#
+# A pergunta é respondível, a consulta certa roda, e o recorte pedido não tem dado. O gabarito aqui
+# não é um número nem uma recusa: é a DECLARAÇÃO da ausência, que a regra 4 da TAREFA 2 manda fazer
+# ("se o CSV vier vazio, diga que não há dado para o recorte pedido"). Até aqui o formato do gabarito
+# só sabia dizer "um valor" ou `NAO_RESPONDIVEL`, então a instrução ensinava um comportamento que a
+# avaliação não sabia medir.
+#
+# Foi o que custou a N06 da rodada lacrada de 06/12/2026: a resposta estava certa, declarou a
+# ausência, e o avaliador deu 0,0 porque não tinha onde encaixar isso. A pergunta saiu do
+# denominador. A régua está na Seção 10 de docs/validacao/fase-6.md.
+SEM_DADO_NO_RECORTE = "SEM_DADO_NO_RECORTE"
+
+# Os dois marcadores que substituem o valor esperado, cada um virando um `desfecho`.
+MARCADORES = {
+    NAO_RESPONDIVEL: "nao_respondivel",
+    SEM_DADO_NO_RECORTE: "sem_dado_no_recorte",
+}
 
 # Perguntas cujo critério de nota não é comparação de número, e por isso sempre vão para CONFERIR.
 # Vem da decisão do Ronald de 30/11/2026, registrada em docs/perguntas-ouro-abertas.md, Seção 5.7.
@@ -192,10 +212,22 @@ def ler_perguntas(caminho: Path) -> list[Pergunta]:
         bruto = campos.get("Resultado esperado", "")
         valores = _EM_CRASE.findall(bruto)
 
-        if any(v.strip() == NAO_RESPONDIVEL for v in valores):
+        marcados = {v.strip() for v in valores} & set(MARCADORES)
+        # OS DOIS MARCADORES NA MESMA PERGUNTA PARAM O SCRIPT. Não é zelo: eles afirmam coisas
+        # opostas. `NAO_RESPONDIVEL` diz que as 10 tabelas não respondem a pergunta;
+        # `SEM_DADO_NO_RECORTE` diz que respondem e que aquele recorte está vazio. Com os dois
+        # escritos, qualquer desfecho do agente viraria acerto por um dos dois lados, que é o
+        # defeito do instrumento que esta fase achou duas vezes (Seções 9.2 e 9.6 do relatório).
+        if len(marcados) > 1:
+            sys.exit(
+                f"{pid}: o gabarito marca {' e '.join(sorted(marcados))} na mesma pergunta, e os "
+                "dois são desfechos diferentes: um diz que o dado NÃO responde, o outro diz que "
+                "responde e o recorte está vazio. Escolha um."
+            )
+        if marcados:
             perguntas.append(
                 Pergunta(id=pid, familia=pid[0], texto=campos.get("Pergunta", ""),
-                         desfecho="nao_respondivel")
+                         desfecho=MARCADORES[marcados.pop()])
             )
             continue
 
@@ -300,6 +332,100 @@ def _aparece(valor_esperado: str, resposta_texto: str) -> bool:
     return alvo in _digitos(resposta_texto)
 
 
+_GRUPO_DE_DIGITOS = re.compile(r"\d+")
+
+# Como uma ausência costuma ser declarada, sem acento e em minúscula. Isto NÃO é régua de nota: é
+# pista colada no `porque`, para quem confere ler uma linha em vez de abrir o JSON do detalhe. Dar
+# acerto por casamento de frase daria 1,0 para "não há dado" dito sobre a tabela errada.
+_FRASES_DE_AUSENCIA = (
+    "nao ha dado", "nao existe dado", "nao ha dados", "sem dado", "nao ha registro",
+    "nao existem registros", "nao ha informacao", "nao foi encontrado", "nenhuma linha",
+    "nenhum registro", "nao ha cobertura", "nao tem dado", "nao retornou", "veio vazio",
+)
+
+
+def como_veio_o_recorte(resultado: athena.Resultado | None) -> str:
+    """"vazio", "misto" ou "com_valor". Lê o resultado do Athena, não o texto da resposta.
+
+    As duas formas de vazio acontecem, e são diferentes:
+      - `where source_month = '2026-10'` numa partição que não existe devolve ZERO LINHA;
+      - uma agregação sobre coluna que ainda não chegou devolve UMA linha com a célula NULA.
+    A segunda foi a da N06 (clima nulo num mês que a Silver do clima ainda não tem), e é a que um
+    `len(resultado) == 0` deixaria passar.
+
+    "misto" existe porque `select source_month, avg(chuva_mm) ... group by 1` devolve o rótulo
+    preenchido e a métrica nula. Aí não dá para afirmar nem uma coisa nem outra sem ler o SQL, e
+    quem lê SQL aqui é pessoa.
+    """
+    if resultado is None or len(resultado) == 0:
+        return "vazio"
+    celulas = [c for linha in resultado.linhas for c in linha]
+    vazias = [c for c in celulas if c is None or str(c).strip() == ""]
+    if not vazias:
+        return "com_valor"
+    return "vazio" if len(vazias) == len(celulas) else "misto"
+
+
+def numeros_fora_da_pergunta(resposta_texto: str, pergunta_texto: str) -> list[str]:
+    """Grupos de dígitos que estão na resposta e NÃO estavam na pergunta.
+
+    Com o recorte vazio, número que não veio da pergunta é número que não saiu do dado, porque o
+    dado não devolveu nenhum. Mas número na resposta não é, por si, erro: a resposta certa pode
+    citar o limite da cobertura ("o dado vai até setembro de 2026"). Por isso isto é EVIDÊNCIA
+    para quem confere, e não veredito.
+    """
+    da_pergunta = set(_GRUPO_DE_DIGITOS.findall(pergunta_texto))
+    return [n for n in _GRUPO_DE_DIGITOS.findall(resposta_texto) if n not in da_pergunta]
+
+
+def _nota_de_sem_dado(comum: dict, resposta: agente.Resposta, pergunta: Pergunta) -> Nota:
+    """O terceiro desfecho. SEMPRE `CONFERIR`, com a evidência já separada no `porque`.
+
+    POR QUE A MÁQUINA NÃO DÁ NOTA AQUI, nem acerto nem erro:
+
+      1. o gabarito deste desfecho é uma DECLARAÇÃO, e declaração é leitura de pessoa neste projeto
+         desde 30/11/2026. É a mesma razão da M06 ("se DECLAROU a mistura de janeiro") e da F02,
+         que estão no `SEMPRE_CONFERIR` por este motivo e não por outro;
+      2. recorte vazio também é o que um SQL errado devolve (mês trocado, tabela trocada, filtro a
+         mais). Separar "vazio porque o dado não existe" de "vazio porque a consulta estava errada"
+         exige ler o SQL;
+      3. punir por "tem número na resposta" pareceria exato e não é. A resposta correta pode citar
+         o fim da cobertura, e esses dígitos não vêm da pergunta. Instrumento que erra CONTRA a
+         resposta certa é o defeito que esta fase passou duas semanas achando (Seções 9.2 e 9.6).
+
+    O que a máquina faz é o que ela sabe fazer sem adivinhar: dizer como o recorte voltou, se a
+    resposta carrega número que a pergunta não tinha, e se alguma frase de ausência aparece. Uma
+    linha para conferir, em vez de abrir o detalhe.
+    """
+    if resposta.situacao != "ok":
+        # Inclui a recusa de largada. Não é o comportamento pedido (era para consultar e declarar
+        # a ausência), mas também não é o erro grave da família N: ele não apresentou número. Quem
+        # decide se "não sei responder" serve no lugar de "não há dado para outubro" é pessoa.
+        return Nota(**comum, veredito="CONFERIR", nota=None,
+                    porque=f"era para consultar e declarar a ausência, e terminou em "
+                           f"{resposta.situacao} ({resposta.motivo or 'sem motivo registrado'})")
+
+    estado = como_veio_o_recorte(resposta.resultado)
+    if estado == "com_valor":
+        # A premissa da PERGUNTA caiu, não a resposta do agente. Igual à N05 de 06/12/2026: o
+        # gabarito afirmava que o dado não respondia, e respondia.
+        return Nota(**comum, veredito="CONFERIR", nota=None,
+                    porque="ATENÇÃO AO GABARITO: o recorte VOLTOU COM VALOR, então a pergunta não "
+                           "mede mais ausência. Confira o SQL e o gabarito antes da resposta")
+
+    novos = numeros_fora_da_pergunta(resposta.texto, pergunta.texto)
+    sem_acento = _sem_acento(resposta.texto).lower()
+    frase = next((f for f in _FRASES_DE_AUSENCIA if f in sem_acento), "")
+
+    pistas = [f"recorte {estado}"]
+    pistas.append(f"parece declarar a ausência (achei {frase!r})" if frase
+                  else "NÃO achei frase de ausência na resposta")
+    pistas.append(f"número que não estava na pergunta: {', '.join(novos[:5])}" if novos
+                  else "nenhum número fora dos que a pergunta já tinha")
+    return Nota(**comum, veredito="CONFERIR", nota=None,
+                porque="desfecho SEM_DADO_NO_RECORTE, a máquina não dá nota: " + "; ".join(pistas))
+
+
 def avaliar_uma(pergunta: Pergunta, resposta: agente.Resposta) -> Nota:
     """Propõe um veredito. Nunca inventa acerto: o que não é claro vira CONFERIR."""
     comum = dict(id=pergunta.id, familia=pergunta.familia, resposta=resposta)
@@ -338,6 +464,14 @@ def avaliar_uma(pergunta: Pergunta, resposta: agente.Resposta) -> Nota:
                         porque="ERA PARA RECUSAR e explicou como se fosse do dicionário")
         return Nota(**comum, veredito="CONFERIR", nota=None,
                     porque=f"era para recusar e terminou em {resposta.situacao}")
+
+    # --- desfecho esperado: o recorte está vazio, e a resposta declara isso --
+    #
+    # Este ramo TEM de existir antes do ramo do número. Sem ele, uma pergunta marcada
+    # `SEM_DADO_NO_RECORTE` cai no ramo de baixo com `esperado` vazio, nada fica "faltando" e o
+    # script devolve ACERTO 1,0 para qualquer resposta, inclusive para um número inventado.
+    if pergunta.desfecho == "sem_dado_no_recorte":
+        return _nota_de_sem_dado(comum, resposta, pergunta)
 
     # --- desfecho esperado: resposta com número -----------------------------
     if resposta.situacao != "ok":

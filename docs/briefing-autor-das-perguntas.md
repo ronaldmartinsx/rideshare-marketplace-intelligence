@@ -262,10 +262,14 @@ As de **N**, **F** e a **C04** não têm SQL de referência: no lugar do bloco, 
 
 ### Regra dura sobre a nota das 10 lacradas
 
-Cada lacrada tem de ser julgada por **um** dos dois mecanismos que o avaliador **já tem**:
+Cada lacrada tem de ser julgada por **um** dos três mecanismos que o avaliador **já tem**:
 
 1. os valores esperados **aparecem** na resposta; ou
-2. o desfecho esperado é **`NAO_RESPONDIVEL`**.
+2. o desfecho esperado é **`NAO_RESPONDIVEL`**; ou
+3. o desfecho esperado é **`SEM_DADO_NO_RECORTE`** (desde 08/12/2026): o dado responde a pergunta,
+   mas o recorte pedido está vazio, e a resposta certa é **declarar a ausência**. Atenção: este
+   terceiro sai sempre como `CONFERIR`, com a evidência separada, e quem dá a nota é o Ronald lendo
+   a resposta. Use-o quando a ausência é o ponto da pergunta, não para fugir de escrever o gabarito.
 
 **Não escreva lacrada que precise de critério novo** — nada de "vale 0,5 se declarar a limitação",
 nada de "aceito dois desfechos". Existem duas perguntas assim entre as 20 abertas, e é lá que elas

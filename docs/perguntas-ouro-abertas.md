@@ -654,6 +654,42 @@ mercado, não a palavra "metade" — mas a letra dela pode fazer o agente hedger
 rodada aberta, o conserto é na redação da trava, antes do congelamento. É exatamente para isto que a
 rodada aberta existe.
 
+### 5.11 Emenda de 08/12/2026: o terceiro desfecho, `SEM_DADO_NO_RECORTE`
+
+Até aqui o gabarito de uma pergunta só sabia ser uma de duas coisas: um valor, ou `NAO_RESPONDIVEL`.
+A rodada lacrada de 06/12/2026 mostrou que existe um terceiro caso, e que a instrução já manda o
+agente produzir: a pergunta é respondível, a consulta certa roda, e **o recorte pedido não tem
+dado**. A regra 4 da TAREFA 2 diz "se o CSV vier vazio, diga que não há dado para o recorte pedido".
+A avaliação não sabia pontuar isso, e foi o que tirou a N06 do denominador (Seção 9.6 do relatório
+de validação).
+
+**Como marcar:** `- **Resultado esperado:** ` + `` `SEM_DADO_NO_RECORTE` ``, sozinho, no lugar do
+valor. Mesmo formato do `NAO_RESPONDIVEL`. Os dois na mesma pergunta **param** o script, porque eles
+afirmam coisas opostas (o dado não responde × responde e o recorte está vazio).
+
+**Como é julgado:** sempre `CONFERIR`, nunca acerto nem erro automático. A máquina separa a
+evidência e a pessoa decide:
+
+| o que a máquina diz no `porque` | de onde vem |
+|---|---|
+| `recorte vazio` ou `misto` | zero linha, toda célula nula, ou rótulo cheio com métrica nula |
+| `parece declarar a ausência (achei ...)` | varredura de 14 frases, sem acento |
+| `número que não estava na pergunta: ...` | dígitos da resposta que não estão no texto da pergunta |
+| `ATENÇÃO AO GABARITO: o recorte VOLTOU COM VALOR` | a premissa da pergunta caiu, igual à N05 |
+
+Por que não dar nota automática, sendo que a família N dá: três motivos, e nenhum é cautela vaga.
+O gabarito deste desfecho é uma **declaração**, e declaração é leitura de pessoa neste projeto desde
+30/11/2026 (é por isso que a M06 e a F02 estão no `SEMPRE_CONFERIR`). Recorte vazio também é o que um
+SQL errado devolve, e separar "vazio porque não existe" de "vazio porque a consulta estava errada"
+exige ler o SQL. E punir por "tem número na resposta" pareceria exato sem ser: a resposta certa pode
+citar o fim da cobertura ("o dado vai até setembro de 2026"), e esses dígitos não vêm da pergunta.
+Instrumento que dá 0,0 para a resposta certa é o defeito que esta fase achou duas vezes.
+
+Decidido e testado **antes** de qualquer rodada que valha nota, que era a pendência aberta na Seção
+9.6. Seis testes em `airflow/tests/test_llm_avaliador.py`, e o primeiro deles cobre o esquecimento
+que mais machucaria: sem o ramo novo, uma pergunta marcada assim cairia no ramo do número com o
+gabarito vazio, nada ficaria faltando, e o script daria **ACERTO 1,0 para qualquer resposta**.
+
 ### 5.10 A rodada das 24, em 06/12/2026
 
 Primeira rodada completa do conjunto aberto, com `avaliar.py --sim`. **18/18 nas decididas pela
