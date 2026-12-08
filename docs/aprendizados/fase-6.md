@@ -1,12 +1,14 @@
 # Fase 6: Agente NL2SQL e resumo mensal (registro de aprendizado)
 
-- **Período:** aberta em 23/11/2026, **em andamento** (este registro é parcial, de 06/12/2026).
+- **Período:** aberta em 23/11/2026, **em andamento** (este registro é parcial, de 08/12/2026).
 - **Objetivo:** um agente que responde pergunta em português sobre a Gold, com guardrail provado, e
   o resumo mensal automático (spec 9.3).
 - **Estado:** o agente responde, as três camadas do guardrail estão provadas, o app Streamlit existe,
-  o conjunto-ouro está escrito, **a rodada aberta das 24 passou com 22/22 e a instrução foi
-  congelada** (06/12/2026). O **resumo mensal ainda não foi construído**, a rodada lacrada ainda não
-  rodou e o **gate de domínio não aconteceu**, então a fase não fechou.
+  o conjunto-ouro está escrito, a rodada aberta das 24 passou com 22/22, a instrução foi congelada e
+  a **rodada lacrada deu 9/9 pontuáveis** (06/12/2026). Em 08/12/2026 entraram o terceiro desfecho do
+  avaliador, a **DAG do resumo mensal** e o ADR 0025. Falta, para fechar: o **passo 5** (as lacradas
+  entrarem no repositório, só do Ronald), **rodar o resumo** de verdade no Athena, aplicar o ADR 0025
+  e o **gate de domínio**.
 
 > Este arquivo é o registro de **aprendizado**: o que cada tecnologia é, o que deu errado e quem
 > escreveu o quê. A medição, com números e evidência, fica em
@@ -27,6 +29,8 @@
 | Interface | App Streamlit local, com o SQL e o custo à mostra ([ADR 0010](../adr/0010-interface-do-agente.md)) | `app/agente_streamlit.py` |
 | Medição | `avaliar.py` sobre o conjunto-ouro, e `medir_chamada.py` para custo | `scripts/fase-6/` |
 | Conjunto-ouro | 24 perguntas abertas e 10 lacradas, estas fora do Git até a medição terminar | `docs/perguntas-ouro-abertas.md` |
+| Resumo mensal (08/12) | SQL fixo calcula tudo, o modelo só redige, e a conferência de números é pré-requisito da publicação | `airflow/include/llm/resumo.py`, `airflow/dags/llm_monthly_summary.py` |
+| Terceiro desfecho (08/12) | `SEM_DADO_NO_RECORTE` no avaliador: o recorte vazio deixa de virar 0,0 | `scripts/fase-6/avaliar.py` |
 
 ---
 
@@ -55,6 +59,21 @@ do que eu esperava.
 do Power BI reconhece: é o relatório reimportando a tabela toda a cada clique no filtro. Daí o
 `@st.cache_resource` para o que é caro de montar, e daí o cuidado de a chamada paga ficar dentro do
 `if clicou:`, porque qualquer coisa fora desse `if` roda a cada tecla digitada.
+
+**O tipo de uma coluna é uma garantia barata.** No resumo mensal, toda coluna numérica sai do SQL
+com `cast(... as varchar)`. Parece exagero, e é a trava mais importante da peça. O número vai do
+Athena ao prompt passando por pandas, e pandas que recebe inteiro com nulo devolve `20491199.0`: o
+modelo escreveria "20.491.199", a conferência compararia com "204911990", e não casaria. Nada
+falharia, só pararia de conferir. A ponte: é a coluna do Power Query tipada como Texto de propósito,
+para o CEP com zero à esquerda não virar número. Tipo errado no meio do caminho não dá erro, dá
+resultado diferente.
+
+**Asset do Airflow é contrato de dado pronto, não de task terminada.** O Asset `gold_previsao` é
+publicado pelo `outlets` da task `conferir` da `ml_forecast`, não pela `executar`. O que a DAG de
+baixo espera não é "o treino rodou": é "a previsão foi gravada e relida". Publicar no fim da
+execução avisaria mais cedo e entregaria dado pela metade. A ponte com o Power BI: é a diferença
+entre "a atualização começou" e "a atualização terminou com sucesso", e só a segunda serve para
+disparar alguém.
 
 **Identidade separada para o que escreve SQL.** O agente tem papel próprio, com sessão curta e só
 leitura do `gold`. A DAG do resumo mensal vai seguir com a identidade do Airflow, porque o SQL dela
@@ -132,6 +151,25 @@ mecanismo do gasto sem autorização e do teto de sessão. Quando um objeto tem 
 "deu certo?", perguntar a ele "você existe?" com `if` devolve a resposta de outra pergunta, e nada
 falha. `is not None` pergunta o que se quis perguntar.
 
+**A regra escrita para o caso fácil abriu a porta do caso grave (08/12/2026).** Na conferência de
+números do resumo, a função que lista o que o modelo pode citar liberava os **pedaços** de toda
+célula: de `2026-09` saem `202609`, `2026` e `09`, e é isso que permite a narrativa escrever
+"setembro de 2026". A mesma regra, aplicada a `27.44`, liberava o `27`. Ou seja: o modelo podia
+escrever "o take rate ficou em 27%", arredondar por conta própria, e **passar na conferência que
+existe para impedir exatamente isso**. O teste falhou na primeira execução e mostrou. Conserto: só
+célula no formato de data libera os pedaços. A lição não é nova, é a mesma de toda esta fase vista
+de outro ângulo: a regra conveniente para o caso natural costuma ser larga demais para o caso
+perigoso, e a largura não falha, ela aprova.
+
+**Uma previsão minha num ADR estava errada, e o erro é informativo (08/12/2026).** O ADR 0024
+terminava dizendo que a DAG do resumo reusaria o `athena.executar` e o `prompt`. As duas estavam
+erradas. O `athena.executar` manda o workgroup do agente escrito no código, e o papel do Airflow não
+tem permissão nele: a camada 1 do guardrail funcionou como projetada, e a porta do agente não serve
+para a DAG. O `prompt` leva o dicionário de 16.977 caracteres, que num resumo só convidaria o modelo
+a recalcular. Virou emenda no ADR, não correção silenciosa, porque a previsão errada ensina mais que
+a decisão certa: eu previ reúso onde a separação de identidades proibia reúso, e foi a própria trava
+que me parou.
+
 **Estimativa de custo dada baixa (06/12/2026).** Estimei $0,22 a $0,27 para a rodada das 24 e ela
 custou $0,37809 (o script reportou $0,32124, subcontado pelo defeito acima). Faltou contar a segunda chamada, a da redação da TAREFA 2, em todas as perguntas com
 SQL. O erro não teve consequência, porque o teto de desenho ($0,12 por pergunta) nunca esteve perto
@@ -155,6 +193,9 @@ pergunta.
 | A rodada LACRADA, e a investigação dos dois zeros da família N | **Ronald** rodou, no terminal dele, e achou o defeito do próprio gabarito. O Claude conferiu a evidência no dbt e registrou | 06/12/2026 |
 | O desfecho que falta no avaliador (`SEM_DADO_NO_RECORTE`) e o descarte da N06 | **Ronald** leu a resposta no detalhe e disse que ela declarou a ausência; o Claude pesou as três saídas e escreveu a defesa do descarte | 06/12/2026 |
 | O defeito do `if resposta` no `avaliar.py`, achado pelo `situacao: null` da F03 | **Claude** achou, diagnosticou e consertou, com 3 testes de regressão | 06/12/2026 |
+| O desfecho `SEM_DADO_NO_RECORTE` no avaliador, com 6 testes | **Claude**, sozinho, a pedido dele de caminhar com as próprias pernas. A decisão de a máquina não dar nota ali é minha e precisa do OK dele | 08/12/2026 |
+| `include/llm/resumo.py`, a DAG `llm_monthly_summary` e 28 testes | **Claude**, idem. As fórmulas são as do `_gold.yml`; nenhuma métrica nova foi inventada | 08/12/2026 |
+| ADR 0025 (dicionário incompleto) e a emenda do ADR 0024 | **Claude** escreveu; os dois estão **propostos**, não aceitos | 08/12/2026 |
 
 Sobre a família C ser do Claude: pergunta **aberta** pode ser, porque o conjunto aberto existe para
 ajustar a instrução, e quem ajusta a instrução é o Claude. O que não pode é o Claude conhecer as
@@ -169,6 +210,8 @@ da medição.
 |---|---|
 | [0024](../adr/0024-agente-sem-dependencia-do-airflow.md) | O agente não depende do Airflow e recebe todo I/O de fora |
 | [0010](../adr/0010-interface-do-agente.md) | A interface é um app Streamlit local, com SQL e custo à mostra. Emenda de 05/12/2026: o teto de sessão caiu para $0,15 e a justificativa foi refeita |
+| [0024](../adr/0024-agente-sem-dependencia-do-airflow.md), emenda de 08/12/2026 | A DAG do resumo **não** reusa o `athena.executar` (workgroup do agente, sem permissão para o Airflow) nem o `prompt` (dicionário que convidaria a recalcular) |
+| [0025](../adr/0025-dicionario-de-dados-incompleto.md) | **Proposto.** Coluna com armadilha ganha `description` no `_gold.yml`. Só se aplica depois do passo 5 |
 
 Princípio adotado em 30/11/2026, e que já custou trabalho para ser respeitado: **nada deve aparecer
 pela primeira vez na rodada lacrada.** Foi por ele que a família C precisou existir em aberto antes
@@ -183,27 +226,31 @@ fora do dicionário e pergunta sobre o setor) rodassem em aberto primeiro.
 
 ---
 
-## 7. Pendências em 06/12/2026
+## 7. Pendências em 08/12/2026
 
-1. **Passo 5: as 10 lacradas entram no repositório**, e isso é só do Ronald, porque o Claude Code
-   nunca leu nem tocou o arquivo. Antes de entrar, duas edições dentro dele, as duas com o motivo
-   escrito ao lado: a **N05** ganha o gabarito `1.29` (o dado responde, o gabarito dizia que não) e a
-   **N06** sai da medição (a resposta certa é declarar a ausência, e o avaliador não tem desfecho para
-   isso). Os passos 1 a 4 estão fechados: rodada aberta 22/22, instrução congelada no commit
-   `611c2e7` (tag `fase-6-instrucao-congelada`), rodada lacrada **8/10 pela máquina e 9/9 depois da
-   auditoria** (Seção 9 do relatório de validação).
-2. **O desfecho `SEM_DADO_NO_RECORTE` no avaliador**, decidido e testado **antes** de qualquer
-   rodada que valha nota. A instrução já manda declarar a ausência (regra 4 da TAREFA 2) e a
-   avaliação não sabe pontuar isso: foi o que custou a N06.
-3. **ADR do dicionário de dados incompleto.** O `_gold.yml` não documenta coluna que a tabela tem
-   (gorjetas, as cinco de clima), e coluna fora do dicionário é coluna **sem `cuidado`**. Decisão com
-   troca real: documentar engorda o prefixo cacheado e custa uma chamada fria por rodada. Só **depois**
-   do passo 5, porque o `_gold.yml` é o contexto que estava congelado.
-4. A DAG `llm_monthly_summary` (spec 9.3 "b"): SQL fixo calcula os deltas, o modelo só escreve a
-   narrativa, e uma checagem confirma que todo número do texto existe na entrada.
-5. O app nunca foi aberto no navegador: depende da sessão SSO. Primeiro comando, `./scripts/subir_app.sh`.
-6. UX do app, por último, começando pela lista dele (combinado de 05/12/2026).
-7. Publicar o app para outras pessoas é assunto de Fase 7, com ADR próprio. O problema não é o custo
-   do modelo, é que um servidor público precisaria de credencial AWS de vida longa.
-8. A conferência completa dos testes (`./scripts/testar.sh` com Docker ligado, Python 3.14 do Astro)
-   não rodou em 06/12/2026: só o Mac. Fazer antes de fechar a fase.
+O que mudou desde 06/12: a pendência 2 (desfecho do avaliador) está **feita**, a 3 (ADR do
+dicionário) está **escrita e proposta**, a 4 (DAG do resumo) está **construída e não medida**, e a 8
+(conferência completa dos testes) **passou**. Ficou assim:
+
+| # | pendência | de quem | por quê |
+|---|---|---|---|
+| 1 | **Passo 5: as 10 lacradas entram no repositório**, com as duas edições já decididas (a N05 ganha o gabarito `1.29`; a N06 sai da medição) | **só do Ronald** | o Claude Code nunca leu nem tocou o arquivo, e não vai |
+| 2 | **Rodar o resumo mensal de verdade**, e registrar os números e o custo | **Ronald**, no terminal dele | gasta (Athena e uma chamada ao modelo) e precisa da sessão da AWS. O SQL nunca rodou: ver Seção 11.6 do relatório |
+| 3 | **Aplicar o ADR 0025** (as duas `description` no `_gold.yml`) e rodar a confirmação das 24 abertas | Ronald decide, Claude aplica | muda o contexto que estava congelado, então só depois do passo 5. Custo contado no ADR: uma chamada fria, ~$0,042 |
+| 4 | **Abrir o app no navegador** (`./scripts/subir_app.sh`) | **Ronald** | depende da sessão SSO dele |
+| 5 | **UX do app**, começando pela lista dele (combinado de 05/12/2026) | Ronald lista, Claude faz | por último, de propósito |
+| 6 | **Gate de domínio** (Apêndice C da spec) | os dois | a fase não fecha sem ele, e ele depende das respostas dele |
+| 7 | Publicar o app para outras pessoas | Fase 7, com ADR próprio | o problema não é o custo do modelo: é que um servidor público precisaria de credencial AWS de vida longa |
+
+Os passos 1 a 4 da medição continuam fechados: rodada aberta 22/22, instrução congelada no commit
+`611c2e7` (tag `fase-6-instrucao-congelada`), rodada lacrada **8/10 pela máquina e 9/9 depois da
+auditoria** (Seção 9 do relatório de validação).
+
+Duas coisas que precisam do OK dele, e que o Claude decidiu sozinho em 08/12/2026, por causa do
+pedido de caminhar com as próprias pernas:
+
+1. **A máquina não dá nota no desfecho `SEM_DADO_NO_RECORTE`** (sai sempre `CONFERIR`). Os três
+   motivos estão na Seção 10.2 do relatório de validação. Se ele preferir nota automática no caso de
+   recorte vazio com frase de ausência, é uma linha de código e um teste.
+2. **O destino do resumo é o S3**, não `docs/resumos/`. A spec 9.3 "b" aceita os dois; o contêiner do
+   Astro monta só a pasta `dbt/`, então um arquivo escrito em `docs/` pela DAG não existiria no Mac.

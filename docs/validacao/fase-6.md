@@ -756,3 +756,173 @@ Redação sugerida para o README na Fase 7, com os dois números juntos, porque 
 > declarar a ausência, desfecho que o avaliador não sabia pontuar e que por isso saiu do denominador.
 > A auditoria também achou um defeito no próprio script de medição. Rastro completo, com a ordem dos
 > eventos e os erros de quem escreveu a régua, em `docs/validacao/fase-6.md`, Seção 9.
+
+---
+
+## 10. O terceiro desfecho do avaliador, decidido antes de valer nota (08/12/2026)
+
+A pendência que a Seção 9.6 deixou aberta: o avaliador precisava de um desfecho
+`SEM_DADO_NO_RECORTE`, **decidido e testado antes de qualquer rodada que valha nota**. Está feito, e
+esta seção é o registro do que foi decidido, porque a decisão tem uma parte contraintuitiva.
+
+### 10.1 O que entrou
+
+| peça | o que faz |
+|---|---|
+| marcador `SEM_DADO_NO_RECORTE` | vai no campo `Resultado esperado`, sozinho, no lugar do valor. Mesmo formato do `NAO_RESPONDIVEL` |
+| os dois marcadores juntos **param** o script | eles afirmam coisas opostas, e com os dois escritos qualquer desfecho do agente viraria acerto por um dos lados |
+| ramo próprio no `avaliar_uma` | obrigatório: sem ele a pergunta cai no ramo do número com o gabarito vazio, nada fica faltando e sai **ACERTO 1,0 para qualquer resposta** |
+| `como_veio_o_recorte()` | lê o resultado do Athena e responde "vazio", "misto" ou "com_valor" |
+| `numeros_fora_da_pergunta()` | dígitos que estão na resposta e não estavam na pergunta |
+| 6 testes novos | suíte do Mac de 225 para 232 |
+
+### 10.2 A parte contraintuitiva: a máquina NÃO dá nota aqui
+
+O veredito é sempre `CONFERIR`, nem acerto nem erro automático. Parece um recuo, e é o contrário:
+é o que impede o instrumento de errar nos dois sentidos. Três motivos, nenhum deles cautela vaga.
+
+1. **O gabarito deste desfecho é uma declaração.** Declaração é leitura de pessoa neste projeto
+   desde 30/11/2026, e é por isso que a M06 ("se DECLAROU a mistura de janeiro") e a F02 estão no
+   `SEMPRE_CONFERIR`. Um desfecho novo com régua mais frouxa que as duas antigas seria incoerente.
+2. **Recorte vazio também é o que um SQL errado devolve.** Mês trocado, tabela trocada, filtro a
+   mais: tudo isso volta vazio. Separar "vazio porque o dado não existe" de "vazio porque a consulta
+   estava errada" exige ler o SQL, e quem lê SQL aqui é pessoa.
+3. **Punir por "tem número na resposta" pareceria exato e não é.** A resposta correta pode citar o
+   fim da cobertura ("o dado vai até setembro de 2026"), e esses dígitos não vêm da pergunta. Um
+   instrumento que dá 0,0 para a resposta certa é o defeito que esta fase passou duas semanas
+   achando (Seções 9.2 e 9.6).
+
+O que a máquina faz é separar a evidência e entregar em uma linha: como o recorte voltou, se alguma
+frase de ausência aparece (varredura de 14 frases, sem acento) e quais números do texto não estavam
+na pergunta. Aplicado à N06 de 06/12/2026, o veredito teria saído
+`CONFERIR: recorte vazio; parece declarar a ausência (achei 'nao ha dado'); nenhum número fora dos
+que a pergunta já tinha` em vez de `ERRO 0,0`. A leitura do Ronald teria virado 1,0 em um segundo,
+em vez de uma investigação.
+
+E há um quarto caso, que a máquina julga e que aponta para o lado certo: se o recorte **volta com
+valor**, o recado é `ATENÇÃO AO GABARITO`. Quem errou foi quem escreveu a régua, igual à N05.
+
+### 10.3 Onde ficou escrito
+
+Seção 5.11 de `docs/perguntas-ouro-abertas.md` (formato e tabela de julgamento) e Seção 6 do
+`docs/briefing-autor-das-perguntas.md`, cuja "regra dura" passou de dois mecanismos para três. O
+briefing mudou porque a lição mais cara da rodada lacrada é de processo: **quem escreve a prova
+precisa ler a mesma fonte que o aluno lê.**
+
+---
+
+## 11. O resumo mensal (spec 9.3 "b"), construído em 08/12/2026
+
+### 11.1 O desenho, e onde cada garantia mora
+
+A regra inviolável da spec é "o LLM nunca calcula números". Ela não se prova lendo o código: ela
+mora em três travas, e nenhuma delas é um passo que alguém possa esquecer de executar.
+
+| trava | o que ela impede | onde está |
+|---|---|---|
+| todo número sai do SQL **já em texto** (`cast(... as varchar)`) | que o número mude de forma no caminho | `resumo.sql_totais`, `resumo.sql_zonas` |
+| o arredondamento é o da **regra 6 da instrução do agente** | que duas peças do projeto respondam diferente à mesma pergunta | as duas consultas |
+| `documento()` **se recusa a existir** com número reprovado dentro | que texto reprovado seja publicado por reordenação de passos | `resumo.documento` |
+| `cliente_da_api()` **se recusa a existir** sem origem de autorização | gasto anônimo | `resumo.cliente_da_api` |
+
+O `cast as varchar` parece exagero e é a trava mais importante das quatro. O caminho do número até o
+prompt passa por pandas, e pandas que recebe inteiro com nulo devolve `20491199.0`. O modelo
+escreveria "20.491.199", a conferência compararia com "204911990", e não casaria. **Nada falharia:
+só pararia de conferir.** É o mesmo mecanismo do `if resposta` da Seção 9.7, e da estimativa velha
+em comentário da Seção 3: o defeito que não quebra nada é o que fica.
+
+### 11.2 A conferência de números: o que ela garante e o que não garante
+
+Ela extrai todo número do texto e exige que cada um exista na entrada, comparando por **dígito**.
+`20.491.199` passa porque formato pode mudar; `20,5 milhões` não passa porque dígito não pode.
+Quando reprova, há **uma** segunda chance (mesma decisão D2 do agente), com os números reprovados
+escritos no pedido. Reprovou duas vezes: a task falha e **nada é publicado**.
+
+O que ela **não** garante, escrito aqui e também dentro de cada resumo publicado:
+
+- não confere a **direção**: um texto que diga "subiu" sobre uma queda cita um número que existe;
+- não julga se a narrativa é boa;
+- não impede frase de causa inventada.
+
+Essas três coisas são seguradas pelas regras 5, 6 e 8 da instrução, que são **instrução, não
+garantia**. A garantia é só sobre o número, e dizer isso no próprio artefato é o que separa um
+documento auditável de um que parece auditado.
+
+### 11.3 O buraco que o teste achou, antes de rodar
+
+A primeira versão de `numeros_permitidos` liberava os **pedaços** de toda célula: de `2026-09` saíam
+`202609`, `2026` e `09`. Serve para a narrativa escrever "setembro de 2026", que é a frase mais
+natural do resumo inteiro. Só que a mesma regra, aplicada a `27.44`, liberava o `27`: o modelo podia
+escrever "o take rate ficou em 27%", **arredondar por conta própria, e passar na conferência**.
+
+Exatamente o cálculo que a peça existe para impedir, liberado pela regra que servia para escrever o
+mês. O teste `test_arredondar_por_conta_propria_e_reprovado` falhou na primeira execução e mostrou
+isso. Conserto: só célula no formato de data (`AAAA-MM`) libera os pedaços, e o padrão é estreito de
+propósito, para decimal e número negativo não passarem por ele.
+
+A lição é a da fase inteira, de novo: **a regra escrita para o caso fácil abriu a porta do caso
+grave, e nada falhava.** Aqui foi achada por teste em vez de por rodada paga, que é a diferença que
+a Seção 6.2 já registrou.
+
+### 11.4 O gatilho, e o Asset que faltava
+
+A Seção 7 da spec define o gatilho desta DAG como "Após `ml_forecast`". O Asset correspondente não
+existia, porque a `ml_forecast` era a última DAG da cadeia. Entrou o `GOLD_PREVISAO`
+(`s3://.../gold/ml_forecast_demanda`), publicado pelo `outlets` da task **`conferir`**, e não da
+`executar`: o que a DAG de baixo espera não é "o treino rodou", é "a previsão foi gravada e relida".
+Asset publicado antes da conferência avisa cedo demais, e quem depende dele lê dado pela metade.
+
+O preço dessa escolha fica registrado: o resumo não usa a previsão (ele fala do realizado), então
+uma falha na `ml_forecast` impede um resumo que tinha todo o dado de que precisava. A troca foi
+aceita porque serializa as duas DAGs que gastam e porque é o que a spec já dizia.
+
+### 11.5 A emenda do ADR 0024
+
+O ADR 0024 previu que esta DAG reusaria o `athena.executar` e o `prompt`. As duas previsões estavam
+erradas, e o motivo é bom: o `athena.executar` manda `WorkGroup=config.WORKGROUP` escrito no código,
+e esse workgroup é o do agente, no qual **o papel do Airflow não tem permissão** (`iam_airflow.tf`
+limita as ações de Athena ao workgroup `rideshare`). A camada 1 funcionou como projetada: a porta do
+agente não serve para a DAG. A leitura passou a ser pelo `include/ml/dados.consultar`, que é a porta
+da identidade do Airflow e já existia para consulta pequena e avulsa. Registrado como emenda no
+próprio ADR, com as três saídas pesadas.
+
+### 11.6 O que NÃO foi verificado
+
+**As duas consultas nunca rodaram no Athena.** Elas estão provadas no que dá para provar sem nuvem:
+
+- as duas são lidas pelo `sqlglot` no dialeto `athena` dentro do teste, então erro de sintaxe
+  apareceria ali;
+- todas as colunas numéricas do `SELECT` final têm `cast ... as varchar` em **todos** os ramos do
+  `CASE`, conferido pela árvore e não por texto;
+- o filtro de partição dos três meses, o banco por ambiente (`gold` × `dev_gold`), o piso do
+  ranking e a exclusão da zona 264 estão cobertos por teste.
+
+O que falta é a execução, e com ela os números de verdade e o custo real. Quem roda é o Ronald, no
+terminal dele, com `scripts/fase-6/mostrar_sql_do_resumo.py` para ver o SQL antes de gastar. Até
+isso acontecer, o resumo mensal está **construído e não medido**, e a Fase 6 não fecha por este
+item.
+
+---
+
+## 12. A conferência completa dos testes (08/12/2026)
+
+A pendência 8 de 06/12/2026 era que `./scripts/testar.sh` não havia rodado com o Docker ligado: só
+o lado do Mac. Rodou.
+
+```
+254 testes distintos | contêiner: 240 | Mac: 254
+254 passaram em ao menos um lugar
+42 pularam no contêiner e foram cobertos pelo Mac (testes de contrato)
+CONFERÊNCIA COMPLETA: todo teste foi respondido em ao menos um lugar.
+```
+
+O `test_llm_resumo.py` entrou na lista dos arquivos conferidos nas duas pontas, e passou nas duas
+(28 testes). A suíte foi de 225 (06/12) para **260** no Mac.
+
+**Integridade das DAGs**, rodada separada (`astro dev pytest .astro/test_dag_integrity_default.py`):
+7 passaram, incluindo a `llm_monthly_summary`, que é a única prova de que a DAG nova monta com o
+Airflow de verdade (no Mac não há Airflow instalado). A única falha é a `dags/dbt_mes.py`, com
+`CosmosValueError: Could not find dbt_project.yml at /usr/local/airflow/dbt/dbt_project.yml`:
+**limitação conhecida do ambiente de teste**, não defeito do código. O `astro dev pytest` copia só
+`airflow/`, e a pasta `dbt/` é montada por volume apenas no `scheduler` e no `dag-processor`
+(Fase 3, decisão F6). É a mesma causa dos 42 testes de contrato que pulam no contêiner.

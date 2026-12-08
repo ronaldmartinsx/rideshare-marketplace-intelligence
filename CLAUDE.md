@@ -8,6 +8,9 @@ Fase 4 fechada em 08/11/2026, sem pendências. O Power BI lê a Gold pelo papel 
 Fase 5 fechada em 22/11/2026 (gate no Windows): modelo venceu o baseline em 6 de 6; raia 5 e textos dinâmicos
 (ADR 0023) no relatório. Registro: docs/aprendizados/fase-5.md. PR #6 (fase-5-ml) mergeado na main em 22/11/2026,
 commit e065e6f. Sem pendências: a conferência do realizado (126.277.028) fechou em 23/11/2026.
+Fase 6 em 08/12/2026: agente medido (9/9 pontuáveis nas lacradas), resumo mensal construído e NÃO rodado, terceiro
+desfecho do avaliador feito, ADR 0025 proposto. Pendências e quem as resolve: docs/aprendizados/fase-6.md, Seção 7.
+Falta o passo 5 (só dele) e o gate de domínio.
 
 ## Objetivo duplo (inegociável)
 1. Construir o sistema com qualidade de mercado.
