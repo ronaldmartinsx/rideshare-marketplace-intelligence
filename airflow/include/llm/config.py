@@ -53,6 +53,25 @@ TABELAS_NUCLEO = (
 )
 
 # ---------------------------------------------------------------------------
+# Qual recorte de tempo o dado cobre
+# ---------------------------------------------------------------------------
+# Serve ao app, que anuncia isto na tela para quem chega de fora e não sabe o que é o projeto.
+#
+# POR QUE É CONSTANTE E NÃO CONSULTA: a pergunta "até que mês existe dado?" não tem resposta barata.
+# A `dim_mes` é CALENDÁRIO (36 meses, 2024 a 2026, com ou sem corrida dentro), então o máximo dela
+# diria 2026-12 e estaria errado. E um `max(source_month)` numa tabela de FATO é consulta sem filtro
+# de partição, que a regra R4 do validador barra, com razão.
+#
+# POR QUE ENVELHECER AQUI É SEGURO: o `test_app_tema.py` compara estes valores com o que o
+# `docs/perguntas-ouro-abertas.md` declara no Anexo A. Se um mês novo entrar na Gold e só um dos
+# dois lugares for atualizado, o teste reprova. Número velho em comentário envelhece calado, e esta
+# fase já perdeu um dia com isso (o teto de sessão justificado com a medição errada, 05/12/2026).
+# Conferido em 06/12/2026.
+RECORTE_DOS_DADOS = ("2024-01", "2026-09")
+MESES_DE_DADO = 33
+
+
+# ---------------------------------------------------------------------------
 # Onde está a semântica (grão, descrições, fórmulas, cuidados)
 # ---------------------------------------------------------------------------
 # O _gold.yml é a FONTE ÚNICA das métricas (spec 2.5): as mesmas fórmulas alimentam as medidas DAX

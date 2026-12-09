@@ -2,6 +2,80 @@
 # da pasta de onde o app é iniciado, então isto vale para quem clonar o repositório, sem depender
 # de nada na máquina de ninguém.
 
+# ---------------------------------------------------------------------------
+# O TEMA, do design system Bancada (camada de dados)
+# ---------------------------------------------------------------------------
+# De onde vem: ronaldmartinsx/bancada-design-system, `tokens/dados.css` e
+# `entrega/dados/GUIA.md` (seção 5, "Aplicação web"). O espelho em Streamlit já existia no
+# dashboard-financeiro-frotas, e é dele que este arquivo foi portado. Mesmo Streamlit nas duas
+# pontas (1.50.0), então as chaves são as mesmas.
+#
+# A TESE, e por que ela manda um app CLARO num design system escuro: "a bancada é escura, os
+# artefatos são claros". O site de portfólio é a mesa de trabalho; tudo que o trabalho produz,
+# relatório, planilha, painel, app de dados, tem fundo claro, para a captura de tela ler como
+# coisa produzida em vez de se dissolver no fundo. Este app é artefato, então ele é claro. Não é
+# exceção à tese: é ela sendo cumprida.
+#
+# REGRA DE MANUTENÇÃO, herdada do frotas: nenhum hex nasce aqui. Todo valor existe primeiro como
+# token em app/tema.py, e o test_app_tema.py reprova se os dois divergirem. Duas cópias da mesma
+# verdade divergem, e esta fase já gastou um dia com isso.
+[theme]
+base = "light"
+
+# --- superfícies e tinta ---------------------------------------------------
+backgroundColor          = "#F4F6F8"   # --claro-superficie (o --papel do Bancada)
+secondaryBackgroundColor = "#E6EBEF"   # --claro-canvas: fundo de bloco e de balão
+textColor                = "#101A24"   # --claro-titulo, 16,2:1 sobre a superfície
+linkColor                = "#1C4468"   # --dado-1: o link herda a marca
+
+# --- identidade -----------------------------------------------------------
+# Prússia saturado, o --dado-1. É o que pinta o cursor do campo de chat e a barra de progresso
+# do teto da sessão.
+primaryColor = "#1C4468"
+
+# --- tipografia -----------------------------------------------------------
+# O config.toml aceita o NOME da fonte e não aceita URL, então o carregamento das famílias é o
+# @import de app/tema.py. Aqui só se declara quem usa o quê.
+# Mono só em rótulo, versalete e código: nesta superfície quem alinha número é `tabular-nums`,
+# não a monoespaçada (GUIA do Bancada, seção 2.1).
+font         = "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif"
+headingFont  = "'Archivo', 'Arial Narrow', system-ui, sans-serif"
+codeFont     = "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
+baseFontSize = 14
+
+# --- superfície e borda ---------------------------------------------------
+baseRadius       = "3px"      # raio de bloco
+buttonRadius     = "2px"      # raio de controle
+borderColor      = "#DDE4EA"  # --claro-grade
+showWidgetBorder = true
+
+# --- cores semânticas dos elementos nativos -------------------------------
+# O app usa st.success, st.info, st.warning e st.error para as cinco saídas do agente, então
+# estas chaves não são enfeite: é o que faz um "não sei" parecer informação e não falha. Fundo é
+# o véu de 10% do Bancada, nunca bloco cheio, e os sinais do tema escuro não sobrevivem aqui
+# (o verde cai de 9,9:1 para 1,7:1 sobre papel), por isso são valores recalibrados.
+redColor              = "#A8321C"
+redTextColor          = "#A8321C"
+redBackgroundColor    = "#ECE2E2"
+yellowColor           = "#8A5A00"
+yellowTextColor       = "#8A5A00"
+yellowBackgroundColor = "#E9E6DF"
+greenColor            = "#1D6F5C"
+greenTextColor        = "#1D6F5C"
+greenBackgroundColor  = "#DEE8E8"
+blueColor             = "#1C4468"
+blueTextColor         = "#1C4468"
+blueBackgroundColor   = "#DEE4EA"
+grayColor             = "#7C8B98"
+grayTextColor         = "#5B6B78"
+grayBackgroundColor   = "#DDE3E8"
+
+[client]
+# Barra de ferramentas mínima: o menu de hambúrguer do Streamlit oferece "Record a screencast",
+# "Clear cache" e "Rerun". Num app que GASTA por pergunta, "Rerun" ao alcance do mouse de quem não
+# sabe o que ele faz é um clique pago sem autorização nova.
+toolbarMode = "minimal"
+
 [browser]
 # Telemetria DESLIGADA. Não é preferência: este app mostra pergunta, SQL e nome de tabela da Gold,
 # e nada disso tem motivo para sair da máquina. A regra do projeto é a mesma do repositório ser
