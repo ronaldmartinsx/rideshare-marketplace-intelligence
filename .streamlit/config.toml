@@ -83,9 +83,20 @@ toolbarMode = "minimal"
 gatherUsageStats = false
 
 [server]
-# O app não é publicado (ADR 0010): roda no Mac, para uma pessoa. Sem CORS e sem XSRF desligados,
-# sem porta exposta, sem proteção falsa — é localhost.
-headless = false
+# HEADLESS = TRUE, e isto mudou em 10/12/2026 depois de derrubar o primeiro deploy.
+#
+# `headless = false` manda o Streamlit abrir o navegador E mostrar o prompt de boas-vindas que
+# pede e-mail na primeira execução. No Mac isso é conveniência. No servidor do Streamlit Cloud não
+# há ninguém para apertar Enter: o processo fica esperando a resposta, nunca abre a porta 8501, e
+# o health check morre com "connection refused". O log do deploy mostra as duas coisas coladas, o
+# "Welcome to Streamlit!" e o erro.
+#
+# A regra que fica: o padrão VERSIONADO é o que serve a qualquer máquina, inclusive a que não tem
+# teclado. A conveniência local mora no scripts/subir_app.sh, que passa --server.headless=false na
+# linha de comando. Arquivo de configuração versionado é o que vai junto para todo lugar.
+#
+# O resto continua valendo: sem CORS e sem XSRF desligados, sem porta exposta, sem proteção falsa.
+headless = true
 
 [runner]
 # Sem recarregar sozinho ao salvar arquivo. Recarregar reexecuta o script, e no Streamlit isso

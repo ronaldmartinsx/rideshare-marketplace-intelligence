@@ -76,6 +76,35 @@ def test_o_requirements_do_deploy_nao_tem_boto3_nem_anthropic():
 
 
 @precisa_do_repo
+def test_o_config_versionado_sobe_em_servidor_sem_teclado():
+    """Regressão do primeiro deploy, derrubado em 10/12/2026 por uma linha de conveniência.
+
+    `headless = false` manda o Streamlit abrir o navegador E perguntar o e-mail na primeira
+    execução. No Mac isso é conveniência; no servidor do Streamlit Cloud não há ninguém para
+    apertar Enter, e o processo fica esperando a resposta: a porta 8501 nunca abre e o health check
+    morre com "connection refused". O log mostra o "Welcome to Streamlit!" colado no erro.
+
+    O padrão VERSIONADO tem de ser o que funciona em qualquer máquina, inclusive a sem teclado. A
+    conveniência local é passada na linha de comando pelo `scripts/subir_app.sh`.
+    """
+    config = (RAIZ / ".streamlit" / "config.toml").read_text(encoding="utf-8")
+    linhas = [
+        linha.split("#")[0].strip()
+        for linha in config.splitlines()
+        if linha.split("#")[0].strip().startswith("headless")
+    ]
+    assert linhas == ["headless = true"], (
+        f"o .streamlit/config.toml versionado tem {linhas}. Com `headless = false` o deploy "
+        "público trava no prompt de e-mail do Streamlit e nunca abre a porta."
+    )
+
+    subir = (RAIZ / "scripts" / "subir_app.sh").read_text(encoding="utf-8")
+    assert subir.count("--server.headless=false") == 2, (
+        "o subir_app.sh deixou de abrir o navegador nos dois modos (vivo e demonstração)"
+    )
+
+
+@precisa_do_repo
 def test_o_app_nao_importa_o_comum_no_topo():
     """`_comum` é a porta da AWS e da API. No topo, ele é importado mesmo em modo demonstração.
 

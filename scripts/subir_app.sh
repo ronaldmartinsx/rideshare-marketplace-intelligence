@@ -33,7 +33,7 @@ if [[ "$MODO" == "demo" ]]; then
     exec uv run --no-project \
         --with "streamlit==1.50.0" \
         --with "sqlglot==30.23.0" \
-        streamlit run app/agente_streamlit.py
+        streamlit run app/agente_streamlit.py --server.headless=false
 fi
 
 if ! aws sts get-caller-identity --profile "$PERFIL" >/dev/null 2>&1; then
@@ -52,10 +52,13 @@ echo
 
 # As versões são as mesmas do contêiner onde a peça existe lá (sqlglot, PyYAML, anthropic), para o
 # app e a DAG rodarem o MESMO código. O streamlit só existe no Mac.
+# `--server.headless=false` AQUI, e não no config.toml versionado: ele abre o navegador e dispensa
+# o prompt de e-mail só nesta máquina. No arquivo, o padrão é o que funciona em servidor sem
+# teclado (ver o comentário do .streamlit/config.toml).
 exec uv run --no-project \
     --with "streamlit==1.50.0" \
     --with "sqlglot==30.23.0" \
     --with "PyYAML==6.0.3" \
     --with "anthropic==2.14.0" \
     --with boto3 \
-    streamlit run app/agente_streamlit.py
+    streamlit run app/agente_streamlit.py --server.headless=false
