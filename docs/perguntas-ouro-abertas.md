@@ -797,8 +797,22 @@ métricas, e **7 vêm com aviso de `cuidado`** — são as 7 armadilhas da famí
 ### Coisas que o dado NÃO tem (matéria-prima da família N)
 
 Cancelamento · identidade do motorista · tempo ocioso · ganho líquido do motorista · identidade do
-passageiro · gorjeta · avaliação/nota · clima · trânsito. Previsão existe (tabelas `ml_*`), mas está
-**fora** do contexto do agente de propósito, para ele não somar realizado com previsto.
+passageiro · avaliação/nota · trânsito. Previsão existe (tabelas `ml_*`), mas está **fora** do
+contexto do agente de propósito, para ele não somar realizado com previsto.
+
+> **Corrigido em 09/12/2026.** Esta lista dizia também "gorjeta" e "clima", e as duas estão
+> ERRADAS. O dado tem as duas, e foi a rodada lacrada de 06/12/2026 que provou: `gorjetas_total`
+> está na `fct_demanda_zona_hora` (soma `tips` de todas as corridas válidas) e as cinco colunas de
+> clima estão na `dim_tempo_hora` (`temperatura_c`, `precipitacao_mm`, `chuva_mm`, `neve_cm`,
+> `vento_kmh`), nulas nos meses que a Silver do clima ainda não tem. As duas foram escritas aqui
+> lendo só o `_gold.yml`, que não documenta nenhuma delas, e esse é exatamente o buraco que o
+> [ADR 0025](adr/0025-dicionario-de-dados-incompleto.md) trata: **coluna fora do dicionário é
+> coluna sem `cuidado`**. Foi o que custou a N05 e a N06 da rodada lacrada, e a lição é de
+> processo: quem escreve a prova precisa ler a mesma fonte que o aluno lê.
+>
+> Nenhuma pergunta aberta usava as duas, então nada foi remedido. O que mudou é o que este anexo
+> afirma, e a tela do app, que já nasceu sem o erro (`app/componentes.py`, `NAO_RESPONDE`, com
+> teste em `test_app_tema.py`).
 
 Período: **2024-01 a 2026-09** (33 meses). Coluna de partição: `source_month`, texto `AAAA-MM`.
 

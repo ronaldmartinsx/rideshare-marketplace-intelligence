@@ -942,3 +942,99 @@ Airflow de verdade (no Mac não há Airflow instalado). A única falha é a `dag
 **limitação conhecida do ambiente de teste**, não defeito do código. O `astro dev pytest` copia só
 `airflow/`, e a pasta `dbt/` é montada por volume apenas no `scheduler` e no `dag-processor`
 (Fase 3, decisão F6). É a mesma causa dos 42 testes de contrato que pulam no contêiner.
+
+---
+
+## 13. A UX do app, com o design system do projeto (09/12/2026)
+
+A pendência 5 da Fase 6 era "UX do app, começando pela lista dele". A lista veio em 08/12/2026, com
+seis itens, e foi atendida em duas rodadas de revisão dele. Esta seção registra o que mudou e,
+principalmente, os três defeitos que a mudança trouxe, porque dois deles são velhos conhecidos.
+
+### 13.1 O que foi reaproveitado, e por que isso importa
+
+Nada do tema foi inventado. O Ronald tem um design system próprio
+(`ronaldmartinsx/bancada-design-system`) e, melhor, um app Streamlit que já o aplica
+(`dashboard-financeiro-frotas`), na **mesma versão** do Streamlit (1.50.0). O tema, o rodapé, os
+chips e o versalete vieram de lá, com o prefixo de classe trocado de `fv-` para `ag-`.
+
+A tese do sistema decide o tema deste app sem discussão: *"a bancada é escura, os artefatos são
+claros"*. O site de portfólio é a mesa de trabalho; tudo que o trabalho produz tem fundo claro,
+para a captura de tela ler como coisa produzida em vez de se dissolver no fundo. Este app é
+artefato, logo é claro.
+
+### 13.2 O defeito do estado que atravessa a reexecução
+
+A folha de estilo nasceu com um guard em `st.session_state`, para "não injetar duas vezes". Ele
+fazia o contrário do que prometia:
+
+| execução | o que acontecia |
+|---|---|
+| 1ª | marca a chave, emite o `<style>`, página correta |
+| 2ª em diante | lê a chave, decide que já aplicou, **não emite nada** |
+
+O Streamlit **reconstrói a página do zero** a cada interação; o `session_state` **sobrevive**. Então
+a partir da primeira resposta do chat a página voltava sem CSS nenhum. O sintoma relatado foi o
+rodapé "bugado", virando uma linha de links colados: ele é o pedaço que mais depende de CSS, então
+foi onde o sumiço apareceu primeiro. Os chips e o versalete tinham sumido junto.
+
+É o **quarto** caso do mesmo mecanismo nesta fase, e vale listar os quatro juntos, porque a forma é
+idêntica: o gasto sem autorização (uma trava que era um passo), o teto justificado com a medição
+velha (um número que envelheceu em comentário), o `if resposta` (um `__bool__` respondendo outra
+pergunta) e agora este. **Nenhum deles quebra nada.** Todos continuam produzindo uma tela plausível.
+
+Conserto: o guard saiu, e virou teste de regressão por AST (`estilos()` não pode consultar o
+`session_state`).
+
+### 13.3 O defeito das sugestões, e o conserto que quase repetiu o defeito
+
+Os quatro exemplos clicáveis eram desenhados **só enquanto não havia conversa**. Clicar no segundo
+exemplo, depois da primeira resposta, fazia as sugestões sumirem sem nada acontecer: o clique
+chegava numa reexecução em que o bloco já não era desenhado, e ninguém lia a escolha.
+
+O conserto imediato (deixar os exemplos sempre na tela) trouxe a pergunta seguinte: como não
+reprocessar a mesma escolha a cada reexecução, já que a seleção **permanece marcada** e cada
+reprocessamento é uma chamada **paga**? A saída óbvia, zerar a seleção no começo da reexecução
+seguinte, está **errada** e foi descartada antes de entrar: quando a pessoa clica em outro exemplo,
+o valor novo chega do navegador **antes** de o script rodar, já dentro do `session_state`. Zerar ali
+jogaria fora exatamente o clique novo, que é o defeito que se estava consertando.
+
+A memória do que já foi processado ficou numa chave **separada**, e a função não escreve no estado
+do widget. Efeito colateral bom: desmarcar e marcar de novo repete a mesma pergunta.
+
+### 13.4 A ordem da página, e o que o `st.chat_input` impõe
+
+O `st.chat_input` chamado no corpo do app é **fixado no pé da janela** pelo Streamlit, e aí nada
+consegue ficar abaixo dele: o rodapé ficava no meio da página. Dentro de qualquer contêiner de
+layout ele entra no fluxo do documento (está no código do Streamlit: `position = "bottom"` no corpo,
+`"inline"` aninhado). O preço, aceito: numa conversa longa o campo desce com a página em vez de
+ficar sempre à mão.
+
+Ordem final: título, chips, aviso de independência, os três painéis de contexto, exemplos, conversa,
+campo, rodapé.
+
+### 13.5 O que a tela afirma, e um erro de documentação que ela não repetiu
+
+O painel "O que este agente responde" lista o que o dado **não** tem, para quem chega de fora não
+achar que o app travou ao receber uma recusa. A lista do Anexo A das perguntas-ouro **não** pôde ser
+copiada: ela citava gorjeta e clima, e a rodada lacrada de 06/12/2026 provou que o dado tem os dois.
+A tela nasceu correta, o Anexo A foi corrigido no mesmo commit, e um teste cobra que a lista da tela
+nunca volte a citar os dois.
+
+### 13.6 Cobertura
+
+`airflow/tests/test_app_tema.py`, **9 guardas** novas: todo hex do `config.toml` existe como token
+no `tema.py`; o `@import` das fontes é a primeira regra da folha; `estilos()` não consulta o
+`session_state`; o recorte do dado anunciado na tela é o mesmo que o Anexo A declara; o link do
+Power BI é o mesmo do README; o rodapé leva portfólio, GitHub e LinkedIn; a lista do que o dado não
+tem não cita gorjeta nem clima.
+
+Nenhuma delas importa o `streamlit`: são guardas **estáticas**, que leem o código pela árvore. Pôr
+36 dependências na suíte para conferir quatro strings seria pagar caro por nada, e o contêiner do
+Airflow não tem Streamlit.
+
+**Limitação encontrada:** o `AppTest` do Streamlit quebra ao serializar um `st.pills` de seleção
+única entre execuções (`TypeError: 'NoneType' object is not iterable`, dentro do próprio AppTest).
+É defeito da ferramenta de teste, não do app, e significa que não dá para simular o clique nos
+exemplos automaticamente. O que o AppTest ainda faz, e foi usado o tempo todo: montar a página
+inteira sem navegador e provar que ela não levanta exceção.

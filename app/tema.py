@@ -31,9 +31,6 @@ from dataclasses import dataclass
 
 import streamlit as st
 
-_CHAVE_ESTILOS = "_ag_estilos_aplicados"
-
-
 @dataclass(frozen=True)
 class Tokens:
     """A camada de dados do Bancada, só o que este app usa.
@@ -61,10 +58,23 @@ class Tokens:
     # Ação e marca. Prússia saturado, o --dado-1. Única cor do app.
     marca: str = "#1C4468"
 
-    # Sinais recalibrados para fundo claro (os do tema escuro não sobrevivem aqui).
+    # Sinais recalibrados para fundo claro (os do tema escuro não sobrevivem aqui: o verde cai de
+    # ~9,9:1 para ~1,7:1 sobre papel).
     positivo: str = "#1D6F5C"
     negativo: str = "#A8321C"
     atencao: str = "#8A5A00"
+
+    # O VÉU de cada sinal: a cor a 10% sobre o papel, para fundo de aviso. Sinal como véu, nunca
+    # como bloco cheio. É o que o `st.success`, o `st.info`, o `st.warning` e o `st.error` usam,
+    # pelo `config.toml`.
+    #
+    # Eles existem aqui, e não só lá, por causa da regra de manutenção deste par de arquivos:
+    # nenhum hex nasce no `config.toml`. Quando o `test_app_tema.py` foi escrito, estes quatro
+    # eram os únicos que violavam a regra que o próprio comentário do `config.toml` anuncia.
+    positivo_veu: str = "#DEE8E8"
+    negativo_veu: str = "#ECE2E2"
+    atencao_veu: str = "#E9E6DF"
+    marca_veu: str = "#DEE4EA"
 
 
 CLARO = Tokens()
@@ -83,21 +93,23 @@ FONTE_DISPLAY = "'Archivo', 'Arial Narrow', system-ui, sans-serif"
 FONTE_MONO = "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
 
 
-def reiniciar_estilos() -> None:
-    """Esquece que a folha foi aplicada. Serve ao teste e ao desenvolvimento com recarga."""
-    st.session_state.pop(_CHAVE_ESTILOS, None)
-
-
 def estilos() -> None:
-    """Injeta a folha de estilo. Idempotente dentro de uma mesma reexecução.
+    """Injeta a folha de estilo. Chamada UMA vez por reexecução, no topo do app.
 
-    O guard existe porque o Streamlit roda o script inteiro a cada interação: sem ele, cada tecla
-    digitada acrescentaria um `<style>` igual ao anterior no HTML da página.
+    ESTA FUNÇÃO JÁ TEVE UM GUARD EM `st.session_state`, E ELE ERA UM DEFEITO (achado em
+    09/12/2026, na primeira resposta do chat). O raciocínio errado era "não injetar duas vezes".
+    Mas o Streamlit não acrescenta à página anterior: a cada reexecução ele RECONSTRÓI a página
+    inteira, do zero, com o que o script emitir desta vez. O `st.session_state`, ao contrário,
+    sobrevive à reexecução. Então o guard acertava na primeira execução e, da segunda em diante,
+    dizia "já apliquei" e não emitia nada: a página voltava SEM FOLHA DE ESTILO.
+
+    O sintoma foi o rodapé virando uma linha de links colados, logo depois da primeira resposta.
+    O rodapé não tinha nada de errado: ele era o pedaço que mais depende de CSS, então foi onde o
+    sumiço apareceu primeiro. Os chips e o versalete tinham sumido junto.
+
+    A lição é a mesma da fase inteira, de novo: estado que sobrevive a um ciclo tomando decisão
+    sobre o que precisa ser refeito a cada ciclo. Nada falha, só para de aparecer.
     """
-    if st.session_state.get(_CHAVE_ESTILOS):
-        return
-    st.session_state[_CHAVE_ESTILOS] = True
-
     t, esp, tp = CLARO, ESPACO, TIPOGRAFIA
     st.markdown(
         f"""
@@ -142,6 +154,33 @@ h1 {{
   font-size: {tp['kicker']}px; font-weight: 500;
   letter-spacing: .14em; text-transform: uppercase;
   color: var(--ag-tinta-3);
+}}
+
+/* O emoji do kicker, com corpo próprio. Dentro do `.ag-kicker` ele herdaria 12px e o
+   letter-spacing do versalete, e sai minúsculo e descolado. */
+.ag-kicker__emoji {{
+  font-size: 20px; line-height: 1;
+  margin-right: {esp['sm']}px; vertical-align: -3px;
+}}
+
+/* O ESTADO VAZIO, que no sistema é conteúdo e não ausência dele: ele diz o que fazer agora.
+   Fio e superfície, sem sombra e sem cor, como todo bloco. */
+.ag-convite {{
+  border: 1px solid var(--ag-fio);
+  border-radius: var(--ag-raio);
+  background: var(--ag-superficie);
+  padding: {esp['lg']}px {esp['lg']}px {esp['md']}px;
+  margin: {esp['lg']}px 0 {esp['sm']}px;
+}}
+.ag-convite__titulo {{
+  margin: 0; font-family: var(--ag-mono);
+  font-size: {tp['nota']}px; font-weight: 500;
+  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--ag-tinta-3);
+}}
+.ag-convite__corpo {{
+  margin: {esp['xs']}px 0 0; color: var(--ag-tinta-2);
+  font-size: {tp['corpo']}px; line-height: 1.5;
 }}
 
 /* Chip de contexto: mono, acromático. No Bancada, cor pertence ao dado, nunca ao cromo. */

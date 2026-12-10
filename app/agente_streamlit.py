@@ -87,6 +87,7 @@ def main() -> None:
     componentes.cabecalho(
         "Agente da Gold · NL2SQL",
         "Pergunte em português sobre as corridas de Nova York",
+        emoji="🤖",
     )
 
     try:
@@ -131,53 +132,32 @@ def main() -> None:
     previsto = config.CUSTO_DA_PRIMEIRA_PERGUNTA if primeira else config.CUSTO_POR_PERGUNTA_MORNA
 
     de, ate = config.RECORTE_DOS_DADOS
+    # TRÊS CHIPS, E O TEXTO DE CADA UM É CURTO DE PROPÓSITO: eles têm de caber numa linha só.
+    # Eram quatro e quebravam em duas, o que transforma uma faixa de contexto em bloco de leitura.
+    # O quarto ("N pergunta(s) nesta sessão") saiu por ser a informação mais fácil de obter
+    # olhando a própria tela: as perguntas estão ali, uma embaixo da outra.
+    # A largura máxima prevista é a de agora: o gasto cresce em dígitos já reservados
+    # ($0,00000 tem o mesmo tamanho de $0,12345).
     componentes.linha_chips(
         [
-            componentes.chip(f"{config.MESES_DE_DADO} meses · {de} a {ate}"),
+            componentes.chip(f"{de} a {ate} · {config.MESES_DE_DADO} meses"),
             componentes.chip(f"{len(config.TABELAS_NUCLEO)} tabelas da Gold"),
             componentes.chip(
-                f"sessão: {componentes.dinheiro(gasto)} de {componentes.dinheiro(teto, 2)}",
+                f"gasto: {componentes.dinheiro(gasto)} de {componentes.dinheiro(teto, 2)}",
                 forte=True,
-            ),
-            componentes.chip(
-                f"{st.session_state['perguntas']} pergunta(s) nesta sessão", forte=True
             ),
         ]
     )
-    # O custo da próxima pergunta e o aviso de independência ficam no TOPO, e não sob o campo de
-    # chat: o `st.chat_input` é fixado no pé da janela pelo próprio Streamlit e não aceita nada
-    # abaixo dele. O número também vai no texto de dentro do campo, que é o último lugar que a
-    # pessoa lê antes do Enter.
-    componentes.aviso_de_custo(proxima=previsto, gasto=gasto, teto=teto)
+    componentes.aviso_de_independencia()
 
     # O painel que EXPLICA vem antes do que mostra o relatório, de propósito: quem abre o app sem
     # saber o que é precisa primeiro do assunto, e só depois do artefato.
-    exemplo = componentes.painel_do_que_responde(
-        de=de, ate=ate, meses=config.MESES_DE_DADO, tabelas=len(config.TABELAS_NUCLEO)
-    )
+    # OS TRÊS PAINÉIS FICAM JUNTOS, e a conversa vem depois deles. Até 09/12/2026 o
+    # "Como funciona por dentro" aparecia DEPOIS do campo de conversa, e aí a página tinha dois
+    # blocos de contexto separados pela caixa de pergunta no meio. Contexto é o que se lê antes de
+    # perguntar: ele todo vem antes.
+    componentes.painel_do_que_responde()
     componentes.painel_do_relatorio()
-
-    for turno in st.session_state["conversa"]:
-        _desenhar_turno(turno["pergunta"], turno["resposta"])
-
-    if estourou:
-        st.warning(
-            f"Esta sessão já gastou {componentes.dinheiro(gasto)}, e o teto é "
-            f"{componentes.dinheiro(teto, 2)}. Feche e abra o app para começar outra."
-        )
-
-    digitada = st.chat_input(
-        f"Pergunte algo sobre as corridas de Nova York   "
-        f"(gasta ~{componentes.dinheiro(previsto, 4)})",
-        disabled=estourou,
-    )
-
-    # O ENTER (ou o clique num exemplo) É A AUTORIZAÇÃO DE GASTO. No terminal se autoriza a rodada
-    # inteira uma vez; aqui, cada pergunta. Ver `_comum.autorizar` e a emenda do ADR 0010.
-    pergunta = (digitada or exemplo or "").strip()
-    if pergunta and not estourou:
-        _responder(pergunta, estado, teto)
-
     componentes.painel_por_dentro(
         identidade=identidade,
         banco=config.BANCO[AMBIENTE],
@@ -187,6 +167,49 @@ def main() -> None:
         prefixo=len(estado["prefixo"]),
         autorizado_por=_comum.quem_autorizou(),
     )
+
+    # Os exemplos ficam SEMPRE; o convite em volta deles, só enquanto não há conversa.
+    exemplo = componentes.exemplos(com_convite=not st.session_state["conversa"])
+
+    for turno in st.session_state["conversa"]:
+        _desenhar_turno(turno["pergunta"], turno["resposta"])
+
+    if st.session_state["conversa"] and componentes.botao_limpar():
+        # Só a conversa. O gasto e a contagem de perguntas sobrevivem de propósito: o dinheiro já
+        # saiu, e zerar o contador aqui seria abrir um caminho para passar do teto da sessão
+        # limpando a tela. Ver `componentes.botao_limpar`.
+        st.session_state["conversa"] = []
+        st.rerun()
+
+    if estourou:
+        st.warning(
+            f"Esta sessão já gastou {componentes.dinheiro(gasto)}, e o teto é "
+            f"{componentes.dinheiro(teto, 2)}. Feche e abra o app para começar outra."
+        )
+
+    # O CAMPO VAI DENTRO DE UM CONTÊINER, E ISSO É O QUE DECIDE ONDE ELE APARECE.
+    # O `st.chat_input` chamado no corpo do app é FIXADO no pé da janela pelo Streamlit, e aí
+    # nada consegue ficar abaixo dele: o rodapé ficava no meio da página, com o campo flutuando
+    # por cima. Dentro de qualquer contêiner de layout, ele entra no fluxo do documento (está no
+    # código do próprio Streamlit: `position = "bottom"` no corpo, `"inline"` aninhado).
+    # O preço dessa escolha: numa conversa longa o campo desce com a página, em vez de ficar
+    # sempre à mão. Numa sessão de poucas perguntas, que é o uso deste app, a ordem de leitura
+    # vale mais.
+    with st.container():
+        # O texto de dentro do campo NÃO repete o título. Ele dizia "Pergunte algo sobre as
+        # corridas de Nova York", que é o título da página palavra por palavra, três centímetros
+        # acima. O que só existe aqui é o preço do Enter.
+        digitada = st.chat_input(
+            f"Sua pergunta   (gasta ~{componentes.dinheiro(previsto, 4)})",
+            disabled=estourou,
+        )
+
+    # O ENTER (ou o clique num exemplo) É A AUTORIZAÇÃO DE GASTO. No terminal se autoriza a rodada
+    # inteira uma vez; aqui, cada pergunta. Ver `_comum.autorizar` e a emenda do ADR 0010.
+    pergunta = (digitada or exemplo or "").strip()
+    if pergunta and not estourou:
+        _responder(pergunta, estado, teto)
+
     componentes.rodape()
 
 

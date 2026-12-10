@@ -105,3 +105,67 @@ fazendo uma resposta certa parecer prova de uma camada que estava desligada.
   pelo `scripts/testar.sh`, que cruza as duas pontas por identificador.
 - **Telemetria do Streamlit desligada** em `.streamlit/config.toml`, versionado: o app mostra
   pergunta, SQL e nomes de tabela, e nada disso tem motivo para sair da máquina.
+
+## Emenda de 09/12/2026: a tela ganhou o design system, e o custo saiu do rótulo do botão
+
+A interface continua sendo a decidida aqui (Streamlit local, SQL e custo à mostra). O que mudou é
+o desenho, e duas mudanças tocam o que este ADR afirma.
+
+### 1. O custo não está mais no botão, porque o botão não existe mais
+
+Este ADR dizia que a autorização de gasto é "o clique num botão que mostra o custo ANTES". A tela
+virou conversa: o `st.chat_input` não tem rótulo onde escrever um número. O custo passou a aparecer
+em **dois lugares fixos**, e eles respondem perguntas diferentes:
+
+| onde | o que diz |
+|---|---|
+| chip no topo, sempre visível | quanto a **sessão** já gastou, contra o teto de $0,15 |
+| dentro do campo de conversa | quanto a **próxima** pergunta gasta |
+
+O que **não** mudou: a autorização continua passando pela mesma porta (`_comum.autorizar`, com a
+origem registrada, agora `"envio no campo de conversa do app Streamlit"`), o teto de sessão
+continua sendo pré-requisito e não aviso, e `cliente_da_api()` continua se recusando a existir sem
+autorização. A trava é a mesma; mudou onde o número aparece.
+
+Um detalhe que custou uma iteração: o custo chegou a ficar em **três** lugares (chip, uma linha
+sob os chips e o campo). Três cópias do mesmo número não reforçam nada: fazem o leitor parar de ler
+as três. A linha do meio ficou só com o que não está em lugar nenhum, que é o aviso de que **cada
+pergunta é independente** (o histórico é desenho, e não vai para o modelo).
+
+### 2. O tema vem do design system do autor, e o app é um artefato claro
+
+A aparência passou a ser a camada de dados do **Bancada**
+(`ronaldmartinsx/bancada-design-system`), portada do `dashboard-financeiro-frotas`, que já a aplica
+em Streamlit na mesma versão (1.50.0). A tese do sistema é "a bancada é escura, os artefatos são
+claros", então um app de dados **claro** não é exceção à regra: é ela sendo cumprida.
+
+Divisão de trabalho, porque o Streamlit tem duas portas de aparência e nenhuma sozinha resolve:
+`.streamlit/config.toml` pinta o que o Streamlit já desenha, e `app/tema.py` injeta o `<style>` com
+o que ele não alcança, a começar pelas três fontes (o TOML aceita o nome da fonte e não aceita URL).
+Regra de manutenção, com teste: **nenhum hex nasce no `config.toml`**.
+
+A barra lateral saiu. Papel do IAM, banco, workgroup e tamanho do prefixo não são informação de
+quem veio perguntar quantas corridas saíram do JFK, mas são a prova do que a fase construiu, então
+foram para um painel recolhido ("Como funciona por dentro"), reescritos como as três barreiras. A
+conferência de identidade, que **recusa** rodar como admin, continua exatamente igual: ela só parou
+de aparecer na tela.
+
+### 3. O defeito que essa mudança trouxe, e que vale mais que ela
+
+A folha de estilo foi escrita com um guard em `st.session_state` para "não injetar duas vezes".
+Resultado: ela era emitida na primeira execução e **nunca mais**. O Streamlit reconstrói a página
+do zero a cada interação; o `session_state` sobrevive. Da segunda execução em diante a página
+voltava sem CSS, e o primeiro lugar em que isso apareceu foi o rodapé virando uma linha de links
+colados.
+
+É o mesmo mecanismo que esta fase já achou três vezes (o `if resposta`, o teto justificado com a
+medição velha, o gasto sem autorização): **estado que atravessa o ciclo decidindo sobre coisa que
+precisa ser refeita a cada ciclo, sem nada falhar.** Virou teste de regressão por AST: `estilos()`
+não pode consultar o `session_state`.
+
+### O que a emenda não muda
+
+O app continua **não publicado** (o risco de credencial de vida longa é o mesmo, e é Fase 7), o
+`@st.cache_resource` continua sendo parede estrutural, e a tela em si continua sem teste de
+renderização: o que tem teste são as guardas, agora em dois arquivos
+(`test_app_guardas.py` e `test_app_tema.py`, 9 guardas novas).

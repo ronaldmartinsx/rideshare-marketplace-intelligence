@@ -31,6 +31,7 @@
 | Conjunto-ouro | 24 perguntas abertas e 10 lacradas, estas fora do Git até a medição terminar | `docs/perguntas-ouro-abertas.md` |
 | Resumo mensal (08/12) | SQL fixo calcula tudo, o modelo só redige, e a conferência de números é pré-requisito da publicação | `airflow/include/llm/resumo.py`, `airflow/dags/llm_monthly_summary.py` |
 | Terceiro desfecho (08/12) | `SEM_DADO_NO_RECORTE` no avaliador: o recorte vazio deixa de virar 0,0 | `scripts/fase-6/avaliar.py` |
+| UX do app (09/12) | Tema do design system Bancada, conversa, painéis de contexto e rodapé do portfólio | `app/tema.py`, `app/componentes.py`, `.streamlit/config.toml` |
 
 ---
 
@@ -74,6 +75,14 @@ baixo espera não é "o treino rodou": é "a previsão foi gravada e relida". Pu
 execução avisaria mais cedo e entregaria dado pela metade. A ponte com o Power BI: é a diferença
 entre "a atualização começou" e "a atualização terminou com sucesso", e só a segunda serve para
 disparar alguém.
+
+**Streamlit, parte 2: o que sobrevive à reexecução e o que não.** A folha de estilo nasceu com
+um guard em `st.session_state` para "não injetar duas vezes". Ela foi emitida na primeira execução
+e nunca mais: o Streamlit **reconstrói a página do zero** a cada interação, e o `session_state`
+**sobrevive**. Da segunda execução em diante, página sem CSS. A ponte que fecha a ideia: é a
+diferença entre o que está no relatório e o que está no modelo. O relatório é redesenhado a cada
+clique; o modelo continua carregado. Guardar no modelo a decisão de "já desenhei" é garantir que
+na segunda vez não se desenha nada.
 
 **Identidade separada para o que escreve SQL.** O agente tem papel próprio, com sessão curta e só
 leitura do `gold`. A DAG do resumo mensal vai seguir com a identidade do Airflow, porque o SQL dela
@@ -196,6 +205,8 @@ pergunta.
 | O desfecho `SEM_DADO_NO_RECORTE` no avaliador, com 6 testes | **Claude**, sozinho, a pedido dele de caminhar com as próprias pernas. A decisão de a máquina não dar nota ali é minha e precisa do OK dele | 08/12/2026 |
 | `include/llm/resumo.py`, a DAG `llm_monthly_summary` e 30 testes | **Claude**, idem. As fórmulas são as do `_gold.yml`; nenhuma métrica nova foi inventada | 08/12/2026 |
 | ADR 0025 (dicionário incompleto) e a emenda do ADR 0024 | **Claude** escreveu; os dois estão **propostos**, não aceitos | 08/12/2026 |
+| A lista de ajustes da tela do app, em duas rodadas de revisão | **Ronald** olhou e listou; o Claude implementou e explicou cada troca | 08 e 09/12/2026 |
+| Tema, componentes e conversa do app, com 9 guardas | **Claude**, portando o design system e o app de frotas que ele já tinha | 09/12/2026 |
 
 Sobre a família C ser do Claude: pergunta **aberta** pode ser, porque o conjunto aberto existe para
 ajustar a instrução, e quem ajusta a instrução é o Claude. O que não pode é o Claude conhecer as
@@ -212,6 +223,7 @@ da medição.
 | [0010](../adr/0010-interface-do-agente.md) | A interface é um app Streamlit local, com SQL e custo à mostra. Emenda de 05/12/2026: o teto de sessão caiu para $0,15 e a justificativa foi refeita |
 | [0024](../adr/0024-agente-sem-dependencia-do-airflow.md), emenda de 08/12/2026 | A DAG do resumo **não** reusa o `athena.executar` (workgroup do agente, sem permissão para o Airflow) nem o `prompt` (dicionário que convidaria a recalcular) |
 | [0025](../adr/0025-dicionario-de-dados-incompleto.md) | **Proposto.** Coluna com armadilha ganha `description` no `_gold.yml`. Só se aplica depois do passo 5 |
+| [0010](../adr/0010-interface-do-agente.md), emenda de 09/12/2026 | A tela virou conversa com o design system Bancada; o custo saiu do rótulo do botão e passou ao chip e ao campo, com a mesma porta de autorização |
 
 Princípio adotado em 30/11/2026, e que já custou trabalho para ser respeitado: **nada deve aparecer
 pela primeira vez na rodada lacrada.** Foi por ele que a família C precisou existir em aberto antes
@@ -238,7 +250,7 @@ dicionário) está **escrita e proposta**, a 4 (DAG do resumo) está **construí
 | 2 | **Rodar o resumo mensal de verdade**, e registrar os números e o custo | **Ronald**, no terminal dele | gasta (Athena e uma chamada ao modelo) e precisa da sessão da AWS. O SQL nunca rodou: ver Seção 11.7 do relatório |
 | 3 | **Aplicar o ADR 0025** (as duas `description` no `_gold.yml`) e rodar a confirmação das 24 abertas | Ronald decide, Claude aplica | muda o contexto que estava congelado, então só depois do passo 5. Custo contado no ADR: uma chamada fria, ~$0,042 |
 | 4 | **Abrir o app no navegador** (`./scripts/subir_app.sh`) | **Ronald** | depende da sessão SSO dele |
-| 5 | **UX do app**, começando pela lista dele (combinado de 05/12/2026) | Ronald lista, Claude faz | por último, de propósito |
+| 5 | ~~UX do app~~ **FEITA em 09/12/2026**, em duas rodadas de revisão dele | Ronald listou, Claude fez | Seção 13 do relatório de validação |
 | 6 | **Gate de domínio** (Apêndice C da spec) | os dois | a fase não fecha sem ele, e ele depende das respostas dele |
 | 7 | Publicar o app para outras pessoas | Fase 7, com ADR próprio | o problema não é o custo do modelo: é que um servidor público precisaria de credencial AWS de vida longa |
 
