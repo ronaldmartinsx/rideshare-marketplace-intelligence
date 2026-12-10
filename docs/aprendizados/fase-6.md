@@ -260,7 +260,7 @@ dicionário) está **escrita e proposta**, a 4 (DAG do resumo) está **construí
 |---|---|---|---|
 | 1 | ~~Passo 5: as 10 lacradas entram no repositório~~ **FEITO em 10/12/2026**, commit `8b6c5be` | foi dele, como tinha de ser | o ciclo das perguntas-ouro fechou; o 9/9 agora é auditável por qualquer pessoa |
 | 2 | **Rodar o resumo mensal de verdade**, e registrar os números e o custo | **Ronald**, no terminal dele | gasta (Athena e uma chamada ao modelo) e precisa da sessão da AWS. O SQL nunca rodou: ver Seção 11.7 do relatório |
-| 3 | **Aplicar o ADR 0025** (as duas `description` no `_gold.yml`) e rodar a confirmação das 24 abertas | Ronald decide, Claude aplica | muda o contexto que estava congelado, então só depois do passo 5. Custo contado no ADR: uma chamada fria, ~$0,042 |
+| 3 | ~~Aplicar o ADR 0025~~ **FEITO em 10/12/2026**: as duas `description` estão no `_gold.yml`, e o delta foi medido em +627 caracteres (~157 tokens). Falta a **rodada de confirmação das 24 abertas** | a rodada é dele, e gasta ~$0,21 | o contexto mudou: o que se sabe do agente ainda é o que foi medido com o dicionário incompleto |
 | 4 | **Abrir o app no navegador** (`./scripts/subir_app.sh`) | **Ronald** | depende da sessão SSO dele |
 | 5 | ~~UX do app~~ **FEITA em 09/12/2026**, em duas rodadas de revisão dele | Ronald listou, Claude fez | Seção 13 do relatório de validação |
 | 6 | **Gate de domínio** (Apêndice C da spec) | os dois | a fase não fecha sem ele, e ele depende das respostas dele |

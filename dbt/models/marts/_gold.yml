@@ -79,6 +79,17 @@ models:
                 to: ref('dim_periodo_espera')
                 field: periodo_id
 
+      # Documentada em 10/12/2026 pelo ADR 0025. O aviso do nulo existia só num comentário do
+      # dim_tempo_hora.sql, que o agente não lê. As outras quatro colunas de clima entram na mesma
+      # descrição, e não repetidas quatro vezes: cada caractere daqui é pago em TODA pergunta, e o
+      # aviso é o mesmo para as cinco.
+      - name: temperatura_c
+        description: >
+          Clima da hora local, vindo da Silver do clima por left join. CUIDADO: NULO nos meses que
+          a Silver do clima ainda não tem. Uma média sobre um período que atravesse esse limite
+          mistura horas com clima e horas sem, sem erro nenhum. O mesmo vale para precipitacao_mm,
+          chuva_mm, neve_cm e vento_kmh.
+
   - name: dim_mes
     description: >
       Uma linha por mês (2024 a 2026). Topo da hierarquia de tempo no Power BI: filtra a
@@ -170,6 +181,16 @@ models:
                 field: operadora_id
               config:
                 where: "source_month = '{{ var(\"source_month\", \"2025-01\") }}'"
+
+      # Documentada em 10/12/2026 pelo ADR 0025. Ela não tinha descrição, e coluna fora do
+      # dicionário é coluna sem CUIDADO: o agente a enxerga pela Glue, com o nome sugerindo que
+      # ela combina com as outras somas, e nada avisando que a população é outra.
+      - name: gorjetas_total
+        description: >
+          Soma das gorjetas (tips) de TODAS as corridas válidas. CUIDADO: população diferente das
+          métricas econômicas, que somam só as corridas com tarifa válida. Não divida
+          gorjetas_total por tarifa_base_total: numerador e denominador seriam conjuntos diferentes
+          de corridas. Para gorjeta por corrida, use qtd_corridas como denominador.
 
   - name: fct_espera_histograma
     description: >

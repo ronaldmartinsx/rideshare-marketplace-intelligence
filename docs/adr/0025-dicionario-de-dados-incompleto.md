@@ -1,8 +1,7 @@
 # ADR 0025: Coluna que a tabela tem e o dicionário não documenta
 
-- **Status:** Proposto em 08/12/2026. **Destravado em 10/12/2026**, com o passo 5 feito (commit
-  `8b6c5be`): o congelamento acabou e o `_gold.yml` pode mudar. Falta só o OK do Ronald para
-  aplicar as duas `description` e rodar a confirmação das 24 abertas
+- **Status:** **Aceito e aplicado em 10/12/2026.** As duas `description` estão no `_gold.yml`.
+  Falta a rodada de confirmação das 24 abertas, que é dele e gasta (~$0,21)
 - **Data:** 08/12/2026
 - **Fase:** 6
 - **Relacionado:** spec 2.5 (o `_gold.yml` é a fonte única das métricas), ADR 0010, ADR 0024,
@@ -78,9 +77,9 @@ Esta é a parte que torna a decisão real, e não uma preferência por documenta
 | item | valor |
 |---|---|
 | prefixo cacheado hoje | 16.977 caracteres (medido em 06/12/2026) |
-| o que as duas `description` acrescentam | ~620 caracteres, ~155 tokens |
-| custo por pergunta MORNA, depois da mudança | +$0,00003 (155 tokens a $0,20/milhão de leitura de cache) |
-| custo da primeira pergunta depois da mudança | +$0,0008 (escrita de cache, $5,00/milhão) |
+| o que as duas `description` acrescentam | **medido em 10/12/2026: +627 caracteres, ~157 tokens** (a estimativa era ~620 e ~155) |
+| custo por pergunta MORNA, depois da mudança | **+$0,000031** (157 tokens a $0,20/milhão de leitura de cache) |
+| custo da primeira pergunta depois da mudança | **+$0,000784** (escrita de cache, $5,00/milhão) |
 | custo de uma vez, no dia da mudança | **uma chamada fria**, ~$0,042: o prefixo muda, o cache antigo é jogado fora |
 
 Em resumo: documentar as duas armadilhas custa **uma chamada fria** e três centésimos de milésimo de
@@ -113,3 +112,21 @@ silencioso.
 - **O briefing de quem escreve perguntas-ouro mudou junto** (08/12/2026): quem escreve a prova lê as
   duas fontes, não só o dicionário. Foi a lição mais cara da rodada lacrada, e ela é de processo, não
   de código.
+
+## Aplicação, em 10/12/2026
+
+As duas `description` entraram no `_gold.yml` nos dois models, cada uma com um comentário YAML ao
+lado dizendo por que ela existe. Nenhuma métrica nova foi declarada: `meta.metricas` não mudou, e
+por isso as medidas DAX da Fase 4 continuam valendo sem revisão.
+
+**O delta foi medido, não estimado**, e sem gastar nada: o `contexto.montar_texto()` foi chamado
+duas vezes com o MESMO schema de mentira, uma com o `_gold.yml` de antes (`git show HEAD:`) e outra
+com o de agora. O schema vem da Glue e não mudou neste commit, então a diferença é só a semântica.
+Resultado: **+627 caracteres, ~157 tokens**, contra a estimativa de ~620 e ~155. É a primeira
+estimativa desta fase que bate com a medição, e vale dizer que ela era a mais fácil de todas: o
+texto já estava escrito no próprio ADR.
+
+**O que falta, e é dele:** a rodada de confirmação das 24 abertas (~$0,21). Ela não é cerimônia. O
+contexto mudou, e o comportamento do agente nas perguntas da família M (as de `cuidado`) pode mudar
+junto, para melhor ou para pior. Até ela rodar, o que se sabe do agente é o que foi medido com o
+contexto incompleto.
