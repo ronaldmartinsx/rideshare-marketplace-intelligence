@@ -1,0 +1,124 @@
+{
+  "versao": 1,
+  "gravado_em": "2026-12-09",
+  "respostas": [
+    {
+      "pergunta": "Quantas corridas saíram do JFK em setembro de 2026?",
+      "situacao": "ok",
+      "texto": "Em setembro de 2026 saíram 374.883 corridas válidas do JFK, contando como origem as zonas da TLC com \"JFK\" no nome.",
+      "sql": "SELECT SUM(f.qtd_corridas) AS corridas_validas FROM gold.fct_demanda_zona_hora AS f JOIN gold.dim_zona AS z ON f.zona_origem_id = z.zona_id WHERE f.source_month = '2026-09' AND z.zona LIKE '%JFK%'",
+      "motivo": "",
+      "tentativas_de_sql": 1,
+      "resultado": {
+        "colunas": [
+          "corridas_validas"
+        ],
+        "linhas": [
+          [
+            "374883"
+          ]
+        ],
+        "bytes_varridos": 825211,
+        "milissegundos": 3430,
+        "truncado": false
+      },
+      "gasto": {
+        "entrada": 262,
+        "escrita_cache": 0,
+        "leitura_cache": 16198,
+        "saida": 368,
+        "chamadas": 2
+      }
+    },
+    {
+      "pergunta": "Quais as 5 zonas com mais corridas em julho de 2026?",
+      "situacao": "ok",
+      "texto": "Em julho de 2026, as 5 zonas de origem com mais corridas válidas foram LaGuardia Airport (Queens) com 415.127, JFK Airport (Queens) com 373.037, Crown Heights North (Brooklyn) com 275.594, Times Sq/Theatre District (Manhattan) com 262.847 e East New York (Brooklyn) com 248.714. A contagem é por zona de embarque e deixa de fora a zona Unknown.",
+      "sql": "SELECT z.zona_id, z.zona, z.borough, SUM(f.qtd_corridas) AS corridas_validas FROM gold.fct_demanda_zona_hora AS f JOIN gold.dim_zona AS z ON f.zona_origem_id = z.zona_id WHERE f.source_month = '2026-07' AND z.is_zona_conhecida = TRUE GROUP BY z.zona_id, z.zona, z.borough ORDER BY corridas_validas DESC LIMIT 5",
+      "motivo": "",
+      "tentativas_de_sql": 1,
+      "resultado": {
+        "colunas": [
+          "zona_id",
+          "zona",
+          "borough",
+          "corridas_validas"
+        ],
+        "linhas": [
+          [
+            "138",
+            "LaGuardia Airport",
+            "Queens",
+            "415127"
+          ],
+          [
+            "132",
+            "JFK Airport",
+            "Queens",
+            "373037"
+          ],
+          [
+            "61",
+            "Crown Heights North",
+            "Brooklyn",
+            "275594"
+          ],
+          [
+            "230",
+            "Times Sq/Theatre District",
+            "Manhattan",
+            "262847"
+          ],
+          [
+            "76",
+            "East New York",
+            "Brooklyn",
+            "248714"
+          ]
+        ],
+        "bytes_varridos": 825795,
+        "milissegundos": 1788,
+        "truncado": false
+      },
+      "gasto": {
+        "entrada": 428,
+        "escrita_cache": 0,
+        "leitura_cache": 16198,
+        "saida": 470,
+        "chamadas": 2
+      }
+    },
+    {
+      "pergunta": "O que significa take rate neste projeto?",
+      "situacao": "conceito",
+      "texto": "Pelo dicionário da camada Gold, take rate é a fatia da tarifa base que fica com a operadora: a soma da tarifa base menos a soma do repasse ao motorista, dividida pela soma da tarifa base, calculada na fct_demanda_zona_hora. O cálculo é sempre a razão das somas do recorte, nunca a média de take rates de zonas, horas ou operadoras. Entram só as corridas com tarifa maior que zero.",
+      "sql": "",
+      "motivo": "",
+      "tentativas_de_sql": 1,
+      "resultado": null,
+      "gasto": {
+        "entrada": 42,
+        "escrita_cache": 0,
+        "leitura_cache": 8099,
+        "saida": 224,
+        "chamadas": 1
+      }
+    },
+    {
+      "pergunta": "Quantas corridas foram canceladas pelos passageiros em agosto de 2026?",
+      "situacao": "nao_respondivel",
+      "texto": "as tabelas da camada Gold registram só corridas válidas e não têm informação de cancelamento.",
+      "sql": "",
+      "motivo": "",
+      "tentativas_de_sql": 1,
+      "resultado": null,
+      "gasto": {
+        "entrada": 58,
+        "escrita_cache": 0,
+        "leitura_cache": 8099,
+        "saida": 78,
+        "chamadas": 1
+      }
+    }
+  ]
+}
