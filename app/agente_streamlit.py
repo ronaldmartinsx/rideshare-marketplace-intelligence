@@ -75,7 +75,29 @@ AMBIENTE = "prod"
 # viraria demonstração sem ninguém notar, servindo resposta gravada com cara de resposta nova. Erro
 # que não falha é o que esta fase inteira passou achando. Para ser demonstração, alguém tem de
 # dizer que é, e fica escrito onde o app foi publicado.
-DEMONSTRACAO = os.environ.get("RIDESHARE_APP_MODO", "vivo").strip().lower() == "demo"
+def modo_configurado() -> str:
+    """O modo pedido, lido das duas portas que um deploy do Streamlit oferece.
+
+    POR QUE DUAS. Na máquina, o modo vem de variável de ambiente
+    (`RIDESHARE_APP_MODO=demo ./scripts/subir_app.sh`). No Streamlit Community Cloud, o que a tela
+    de configuração oferece é a caixa de **Secrets**, em TOML, que vira `st.secrets`. Ler só uma
+    das duas transformaria o deploy numa caça ao motivo de a página subir em modo vivo, procurar
+    credencial e mostrar erro.
+
+    `st.secrets` LEVANTA quando não existe arquivo de segredos, que é o caso normal no Mac. Por
+    isso o acesso é protegido, e o padrão continua sendo `vivo` nos dois caminhos: para ser
+    demonstração, alguém tem de dizer que é.
+    """
+    do_ambiente = os.environ.get("RIDESHARE_APP_MODO")
+    if do_ambiente:
+        return do_ambiente.strip().lower()
+    try:
+        return str(st.secrets.get("RIDESHARE_APP_MODO", "vivo")).strip().lower()
+    except Exception:  # noqa: BLE001  (sem arquivo de segredos: é o caso normal fora da nuvem)
+        return "vivo"
+
+
+DEMONSTRACAO = modo_configurado() == "demo"
 
 # O `_comum` NÃO é importado no topo de propósito: é ele que abre a porta da AWS e da API. No modo
 # demonstração nenhum caminho da tela pode alcançá-lo, e o `test_app_demo.py` cobra isso lendo a

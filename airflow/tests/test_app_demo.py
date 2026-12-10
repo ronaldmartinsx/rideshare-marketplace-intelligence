@@ -163,10 +163,19 @@ def test_o_modo_e_explicito_e_o_padrao_e_o_app_vivo():
     máquina do dono passaria a mostrar respostas gravadas com cara de respostas novas, sem nada
     falhar. O modo tem de ser dito por quem publica.
     """
-    fonte = CAMINHO_APP.read_text(encoding="utf-8")
-    assert 'os.environ.get("RIDESHARE_APP_MODO", "vivo")' in fonte, (
-        "o modo deixou de vir de variável de ambiente com padrão 'vivo'"
+    (funcao,) = [
+        no for no in ast.walk(_arvore(CAMINHO_APP))
+        if isinstance(no, ast.FunctionDef) and no.name == "modo_configurado"
+    ]
+    corpo = ast.unparse(funcao)
+    assert "RIDESHARE_APP_MODO" in corpo, "o nome da variável do modo mudou"
+    assert "os.environ.get" in corpo, "o modo deixou de ler a variável de ambiente"
+    assert "st.secrets" in corpo, (
+        "o modo deixou de ler o st.secrets, que é a porta que o Streamlit Community Cloud oferece"
     )
+    # O padrão é o app vivo nas DUAS portas: nenhuma delas pode ligar a demonstração sozinha.
+    # `ast.unparse` reescreve aspas duplas como simples, então a busca é pela forma normalizada.
+    assert corpo.count("'vivo'") >= 2, "o padrão vivo sumiu de um dos dois caminhos"
 
 
 # ---------------------------------------------------------------------------
