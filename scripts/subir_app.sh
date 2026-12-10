@@ -20,6 +20,21 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PERFIL="rideshare-agente"
+MODO="${RIDESHARE_APP_MODO:-vivo}"
+
+# NO MODO DEMONSTRAÇÃO NÃO SE PEDE CREDENCIAL, e isso não é conveniência: é coerência.
+# A página pública serve respostas gravadas e não tem caminho até a AWS (ADR 0026). Exigir sessão
+# SSO para subi-la diria, na prática, que a versão "sem credencial" precisa de credencial. E quem
+# clonar o repositório para olhar a demonstração não tem perfil nenhum configurado.
+if [[ "$MODO" == "demo" ]]; then
+    echo "Modo DEMONSTRAÇÃO: respostas gravadas, nenhuma chamada à AWS ou à API."
+    echo "Nada é gasto. Ctrl+C para parar."
+    echo
+    exec uv run --no-project \
+        --with "streamlit==1.50.0" \
+        --with "sqlglot==30.23.0" \
+        streamlit run app/agente_streamlit.py
+fi
 
 if ! aws sts get-caller-identity --profile "$PERFIL" >/dev/null 2>&1; then
     echo "A sessão do SSO para o perfil '$PERFIL' não está válida."
