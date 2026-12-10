@@ -1,7 +1,8 @@
 # ADR 0025: Coluna que a tabela tem e o dicionário não documenta
 
-- **Status:** Proposto em 08/12/2026. **Não aplicado**: depende do passo 5 da Fase 6 (as 10 lacradas
-  entrarem no repositório) e do OK do Ronald, porque mexe no contexto que estava congelado
+- **Status:** Proposto em 08/12/2026. **Destravado em 10/12/2026**, com o passo 5 feito (commit
+  `8b6c5be`): o congelamento acabou e o `_gold.yml` pode mudar. Falta só o OK do Ronald para
+  aplicar as duas `description` e rodar a confirmação das 24 abertas
 - **Data:** 08/12/2026
 - **Fase:** 6
 - **Relacionado:** spec 2.5 (o `_gold.yml` é a fonte única das métricas), ADR 0010, ADR 0024,

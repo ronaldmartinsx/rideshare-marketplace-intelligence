@@ -68,7 +68,7 @@ necessária, a medição é descartada e recomeça do passo 3 — e isso fica re
 **Regra para a conversa:** se precisar de ajuda com uma lacrada, descreva o *tipo* ("uma sobre
 percentil de espera"), nunca o texto. Colar o conteúdo no chat quebra o lacre na hora.
 
-### Estado do ciclo (06/12/2026)
+### Estado do ciclo (fechado em 10/12/2026)
 
 | passo | estado |
 |---|---|
@@ -76,7 +76,7 @@ percentil de espera"), nunca o texto. Colar o conteúdo no chat quebra o lacre n
 | 2. as abertas ajustam a instrução | ✅ **feito em 06/12/2026**: as 24 rodaram, 18/18 pela máquina e 22/22 com as confirmações do Ronald. Um ajuste na instrução (Seção 5.10) |
 | 3. instrução congelada, commit marcado | ✅ **congelada em 06/12/2026**, no commit `611c2e7`, marcado pela tag anotada **`fase-6-instrucao-congelada`**. A conferência dos gabaritos lacrados contra a regra nova de arredondamento foi feita pelo Ronald, sozinho, e as casas decimais foram ajustadas por ele antes do congelamento |
 | 4. avaliação roda nas 10 | ✅ **feito em 06/12/2026**, por ele, no terminal dele. **8/10 pela máquina; 9/9** depois da auditoria: dois dos três defeitos estavam na prova, não no agente. Rastro em [docs/validacao/fase-6.md](../validacao/fase-6.md), Seção 9 |
-| 5. as 10 entram no repositório | 🟡 **falta o arquivo entrar**, e isso é só dele: o Claude Code nunca leu nem tocou o arquivo lacrado. Antes de entrar, a **N05** ganha o gabarito `1.29` e a **N06** sai da medição, as duas com o motivo escrito ao lado |
+| 5. as 10 entram no repositório | ✅ **feito em 10/12/2026**, no commit `8b6c5be`, por ele. A **N05** entrou com o gabarito `1.29` e a **N06** marcada como fora da medição, as duas com o motivo escrito ao lado. O Claude Code nunca leu nem tocou o arquivo, nem antes nem depois: o commit é dele, e é isso que torna o 9/9 auditável |
 
 **Por que o passo 3 esperou por uma conferência.** A regra de arredondamento mudou em 06/12/2026, e
 gabarito de lacrada escrito antes dela podia ter 4 casas. Alinhar a PRECISÃO do gabarito a uma regra
@@ -85,9 +85,10 @@ Descobrir o desalinhamento **depois** não é, e obrigaria a descartar a mediç�
 A conferência foi do Ronald e só dele: nada sobre as lacradas, nem o tipo de nenhuma delas, passou
 pelo chat.
 
-**A partir daqui, até o passo 5, nada muda na instrução, no contexto ou no validador.** Se alguma
-mudança for necessária, a medição lacrada é descartada e recomeça do passo 3, e isso fica registrado
-aqui. O que exatamente está congelado é verificável por `git show fase-6-instrucao-congelada`:
+**O congelamento valeu do passo 3 ao 5, e terminou em 10/12/2026.** Entre eles nada mudou na
+instrução, no contexto ou no validador. A partir daqui, mudar qualquer um dos três é permitido e
+**não** invalida nada do que já foi medido: o que vale é que a medição de 06/12/2026 é da versão
+marcada pela tag, e qualquer rodada futura precisa do próprio ciclo, do passo 1. O que exatamente está congelado é verificável por `git show fase-6-instrucao-congelada`:
 `prompt.py` (a instrução), `contexto.py` e o `_gold.yml` (o contexto) e `validador.py` (as 6 regras).
 Tag anotada, e não só um commit na história, porque "o commit do congelamento" precisa ser achável
 sem alguém ter de lembrar o hash.
