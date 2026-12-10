@@ -86,6 +86,14 @@ def argumentos() -> argparse.Namespace:
         help="prod lê o banco gold. O papel do agente SÓ alcança o gold: dev exige perfil de admin",
     )
     analisador.add_argument("--sim", action="store_true", help="pula a confirmação de gasto")
+    analisador.add_argument(
+        "--gravar",
+        action="store_true",
+        help=(
+            "grava as respostas em app/demo/respostas.json, para o modo demonstração do app "
+            "(ADR 0026). Só grava o que o agente respondeu de verdade."
+        ),
+    )
     return analisador.parse_args()
 
 
@@ -160,6 +168,18 @@ def main() -> int:
             continue
         respostas.append(resposta)
         mostrar(numero, resposta, time.time() - inicio)
+
+    if args.gravar:
+        # A GRAVAÇÃO VEM DEPOIS DE TUDO TER RODADO, e só com o que rodou. É aqui que o modo
+        # demonstração do app (ADR 0026) ganha o conteúdo dele: nada é escrito à mão, nada é
+        # editado depois. Pergunta que falhou não entra, porque `respostas` só tem as que
+        # chegaram ao fim.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "app"))
+        import demo  # noqa: E402  (fica aqui dentro: o script normal não precisa dele)
+
+        caminho = demo.gravar(respostas)
+        print(f"\n  {len(respostas)} resposta(s) gravada(s) em {caminho}")
+        print("  Confira o conteúdo antes de empurrar: o repositório é público.")
 
     return fechar_a_conta(respostas)
 

@@ -1038,3 +1038,72 @@ Airflow não tem Streamlit.
 É defeito da ferramenta de teste, não do app, e significa que não dá para simular o clique nos
 exemplos automaticamente. O que o AppTest ainda faz, e foi usado o tempo todo: montar a página
 inteira sem navegador e provar que ela não levanta exceção.
+
+---
+
+## 14. O app no ar, em modo demonstração (09/12/2026)
+
+A pendência 7 dizia "publicar o app para outras pessoas é assunto de Fase 7, com ADR próprio", e o
+motivo registrado era que um servidor público precisaria de credencial AWS de vida longa. O Ronald
+propôs desfazer o nó por outro lado: publicar o app **sem que ele chame nada**, com quatro perguntas
+fixas e as respostas já gravadas. Antecipado a pedido dele, para a Fase 7 começar sem a pendência.
+
+### 14.1 Por que isso não é maquiar o portfólio
+
+A diferença entre uma demonstração honesta e um registro fabricado não está no rótulo: está em
+**de onde vem o conteúdo**. É a mesma régua da Seção 9.3, quando a N05 foi corrigida depois de ver
+o resultado (legítimo, porque a evidência estava no dbt versionado e não dependia da resposta do
+agente).
+
+Aqui: tudo que a página pública mostra saiu de uma execução real do agente, com a identidade real,
+consultando o Athena de verdade. O texto, o SQL normalizado executado, as linhas que voltaram, os
+megabytes varridos e o custo em dólar. Nada é escrito à mão, e a tela diz em faixa fixa que são
+gravadas e em que data.
+
+Uma resposta redigida por alguém com a cara de resposta do agente seria registro fabricado, e aí
+nenhum rótulo conserta. A regra ficou escrita no código, no ADR e num teste.
+
+### 14.2 As travas, e por que uma delas é uma ausência
+
+| trava | o que impede |
+|---|---|
+| `RIDESHARE_APP_MODO` explícito, padrão `vivo` | que o app do Mac vire demonstração sozinho no dia em que a sessão SSO expirar |
+| `_comum` fora dos imports do topo | que a página pública carregue a porta da AWS e da API só por existir |
+| `requirements.txt` do deploy **sem** boto3 e **sem** anthropic | que exista biblioteca para chamar a nuvem, mesmo que alguém queira |
+| `app/demo.py` sem rede | que o módulo das respostas gravadas ganhe um caminho de saída |
+
+A terceira é a mais forte e a mais fácil de desfazer sem querer, porque **ausência não grita**: um
+`pip install` a mais num arquivo de dependências não falha em lugar nenhum. Por isso ela é o
+primeiro teste do `test_app_demo.py`.
+
+### 14.3 O que a tela pública mostra, e o que ela não inventa
+
+A tela é a **mesma** do app vivo: as respostas gravadas passam pelo mesmo `_mostrar()`, com o mesmo
+painel "Como esta resposta foi produzida". Não existe versão pública enfeitada.
+
+Duas coisas somem, porque seriam afirmação sem medição: o chip do gasto da sessão (nada é gasto) e
+a frase do tamanho do prefixo cacheado dentro de "Como funciona por dentro" (é medição do contexto
+montado na hora). O painel passa para o tempo certo: *foram estas as barreiras que produziram as
+respostas gravadas; nesta página elas não estão agindo, porque nada está sendo consultado*.
+
+### 14.4 Cobertura
+
+`airflow/tests/test_app_demo.py`, **9 guardas**: o `requirements.txt` do deploy não tem boto3,
+anthropic nem botocore; o app não importa `_comum` no topo; a função da tela pública não usa
+`_comum`, `preparar`, `cliente_da_api` nem `autorizar`; `app/demo.py` não importa rede; o modo vem
+de variável de ambiente com padrão `vivo`; a ida e volta do JSON preserva texto, SQL, situação,
+tentativas, custo, linhas e MB; o identificador de execução do Athena **não** é publicado; versão
+de formato diferente **para** em vez de adivinhar; e a falta do arquivo diz como gravar.
+
+Duas guardas precisaram ser reescritas para ler a **árvore** em vez do texto do código: elas
+casavam com a própria docstring, que lista o que a função não pode ter. É o mesmo cuidado do
+validador de SQL, que lê a árvore e não procura palavras (Seção 1.3).
+
+Suíte do Mac: 265 → **274**.
+
+### 14.5 O que falta, e é dele
+
+A gravação (`perguntar.py --gravar`, ~$0,06, com confirmação no terminal) e a publicação no
+Streamlit Community Cloud, que é a conta dele. Até a gravação existir, o modo demonstração sobe e
+diz que não tem respostas para mostrar, que é o comportamento certo para um arquivo que ninguém
+escreveu à mão.

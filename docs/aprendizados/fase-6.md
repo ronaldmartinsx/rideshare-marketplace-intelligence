@@ -32,6 +32,7 @@
 | Resumo mensal (08/12) | SQL fixo calcula tudo, o modelo só redige, e a conferência de números é pré-requisito da publicação | `airflow/include/llm/resumo.py`, `airflow/dags/llm_monthly_summary.py` |
 | Terceiro desfecho (08/12) | `SEM_DADO_NO_RECORTE` no avaliador: o recorte vazio deixa de virar 0,0 | `scripts/fase-6/avaliar.py` |
 | UX do app (09/12) | Tema do design system Bancada, conversa, painéis de contexto e rodapé do portfólio | `app/tema.py`, `app/componentes.py`, `.streamlit/config.toml` |
+| Modo demonstração (09/12) | Quatro respostas gravadas de uma execução real, para o app ir ao ar sem credencial nenhuma | `app/demo.py`, [ADR 0026](../adr/0026-app-publico-em-modo-demonstracao.md) |
 
 ---
 
@@ -75,6 +76,14 @@ baixo espera não é "o treino rodou": é "a previsão foi gravada e relida". Pu
 execução avisaria mais cedo e entregaria dado pela metade. A ponte com o Power BI: é a diferença
 entre "a atualização começou" e "a atualização terminou com sucesso", e só a segunda serve para
 disparar alguém.
+
+**A porta que eu tinha dado como fechada.** Eu registrei, na pendência 7, que publicar o app
+exigia credencial AWS de vida longa, e parei ali. O Ronald voltou com a pergunta certa: *e se o app
+não precisasse consultar nada?* A restrição que eu tratei como propriedade do problema era
+propriedade de **uma** solução, a de servir resposta nova a cada clique. Servindo resposta gravada,
+as três travas caem de uma vez, porque não existe chamada. A lição não é sobre Streamlit: quando
+uma decisão vira "não dá", vale conferir se o que não dá é o objetivo ou o caminho que eu escolhi
+para ele.
 
 **Streamlit, parte 2: o que sobrevive à reexecução e o que não.** A folha de estilo nasceu com
 um guard em `st.session_state` para "não injetar duas vezes". Ela foi emitida na primeira execução
@@ -207,6 +216,8 @@ pergunta.
 | ADR 0025 (dicionário incompleto) e a emenda do ADR 0024 | **Claude** escreveu; os dois estão **propostos**, não aceitos | 08/12/2026 |
 | A lista de ajustes da tela do app, em duas rodadas de revisão | **Ronald** olhou e listou; o Claude implementou e explicou cada troca | 08 e 09/12/2026 |
 | Tema, componentes e conversa do app, com 9 guardas | **Claude**, portando o design system e o app de frotas que ele já tinha | 09/12/2026 |
+| A ideia do modo demonstração, que destravou a publicação | **Ronald**. O Claude tinha fechado a porta ("precisa de credencial de vida longa") e não tinha visto a saída | 09/12/2026 |
+| Código do modo demonstração, 9 guardas e o ADR 0026 | **Claude** | 09/12/2026 |
 
 Sobre a família C ser do Claude: pergunta **aberta** pode ser, porque o conjunto aberto existe para
 ajustar a instrução, e quem ajusta a instrução é o Claude. O que não pode é o Claude conhecer as
@@ -224,6 +235,7 @@ da medição.
 | [0024](../adr/0024-agente-sem-dependencia-do-airflow.md), emenda de 08/12/2026 | A DAG do resumo **não** reusa o `athena.executar` (workgroup do agente, sem permissão para o Airflow) nem o `prompt` (dicionário que convidaria a recalcular) |
 | [0025](../adr/0025-dicionario-de-dados-incompleto.md) | **Proposto.** Coluna com armadilha ganha `description` no `_gold.yml`. Só se aplica depois do passo 5 |
 | [0010](../adr/0010-interface-do-agente.md), emenda de 09/12/2026 | A tela virou conversa com o design system Bancada; o custo saiu do rótulo do botão e passou ao chip e ao campo, com a mesma porta de autorização |
+| [0026](../adr/0026-app-publico-em-modo-demonstracao.md) | O app vai ao ar em modo demonstração, com respostas gravadas de execução real e sem caminho até a nuvem |
 
 Princípio adotado em 30/11/2026, e que já custou trabalho para ser respeitado: **nada deve aparecer
 pela primeira vez na rodada lacrada.** Foi por ele que a família C precisou existir em aberto antes
@@ -252,7 +264,7 @@ dicionário) está **escrita e proposta**, a 4 (DAG do resumo) está **construí
 | 4 | **Abrir o app no navegador** (`./scripts/subir_app.sh`) | **Ronald** | depende da sessão SSO dele |
 | 5 | ~~UX do app~~ **FEITA em 09/12/2026**, em duas rodadas de revisão dele | Ronald listou, Claude fez | Seção 13 do relatório de validação |
 | 6 | **Gate de domínio** (Apêndice C da spec) | os dois | a fase não fecha sem ele, e ele depende das respostas dele |
-| 7 | Publicar o app para outras pessoas | Fase 7, com ADR próprio | o problema não é o custo do modelo: é que um servidor público precisaria de credencial AWS de vida longa |
+| 7 | **Publicar o app**: código FEITO em 09/12/2026 ([ADR 0026](../adr/0026-app-publico-em-modo-demonstracao.md)). Faltam a gravação (~$0,06) e o deploy | **Ronald** roda e publica | modo demonstração: quatro respostas gravadas de execução real, sem credencial nenhuma no servidor |
 
 Os passos 1 a 4 da medição continuam fechados: rodada aberta 22/22, instrução congelada no commit
 `611c2e7` (tag `fase-6-instrucao-congelada`), rodada lacrada **8/10 pela máquina e 9/9 depois da

@@ -1,0 +1,238 @@
+"""Guardas do modo demonstração do app (Fase 6, ADR 0026, 09/12/2026).
+
+O QUE ESTE MODO PROMETE, E O QUE PRECISA SER COBRADO
+A versão pública do app mostra quatro respostas GRAVADAS de uma execução real, e não chama a AWS
+nem a API. Duas promessas, e cada uma pode ser quebrada de um jeito que não falha:
+
+  1. "não chama nada": basta alguém importar o `_comum` no topo do arquivo, ou acrescentar boto3 ao
+     `requirements.txt` do deploy, e o servidor público passa a ter como falar com a nuvem. Nada
+     quebra; só deixa de ser verdade o que a faixa diz;
+  2. "gravadas de uma execução real": o formato tem de guardar o que PROVA isso (o SQL executado, o
+     custo, os bytes varridos). Um arquivo sem esses campos vira texto escrito por alguém com a
+     cara de resposta do agente, que é registro fabricado.
+
+A ausência de boto3 e de anthropic no `requirements.txt` é a trava de verdade do deploy: não é uma
+regra pedindo para não chamar, é não existir biblioteca para chamar.
+
+TESTE DE CONTRATO: precisa de `app/` e da raiz, que o `astro dev pytest` não copia. Roda no Mac
+pelo `scripts/testar.sh`, igual ao `test_app_tema.py`.
+"""
+
+from __future__ import annotations
+
+import ast
+import sys
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+CAMINHO_APP = RAIZ / "app" / "agente_streamlit.py"
+CAMINHO_DEMO = RAIZ / "app" / "demo.py"
+CAMINHO_REQUISITOS = RAIZ / "requirements.txt"
+
+precisa_do_repo = pytest.mark.skipif(
+    not CAMINHO_DEMO.is_file(),
+    reason="teste de CONTRATO: precisa de app/, que fica fora de airflow/ — rode no Mac.",
+)
+
+PROIBIDOS_NO_DEPLOY = ("boto3", "anthropic", "botocore")
+
+
+def _arvore(caminho: Path) -> ast.Module:
+    return ast.parse(caminho.read_text(encoding="utf-8"))
+
+
+def _importes_do_topo(arvore: ast.Module) -> set[str]:
+    nomes: set[str] = set()
+    for no in arvore.body:  # só o topo: import dentro de função é tardio, e é o que se quer
+        if isinstance(no, ast.Import):
+            nomes.update(a.name.split(".")[0] for a in no.names)
+        elif isinstance(no, ast.ImportFrom) and no.module:
+            nomes.add(no.module.split(".")[0])
+    return nomes
+
+
+# ---------------------------------------------------------------------------
+# 1. O servidor público não tem como falar com a nuvem
+# ---------------------------------------------------------------------------
+
+
+@precisa_do_repo
+def test_o_requirements_do_deploy_nao_tem_boto3_nem_anthropic():
+    """A trava do deploy é uma AUSÊNCIA, e por isso tem de ser testada: ausência não grita."""
+    linhas = [
+        linha.split("#")[0].strip().lower()
+        for linha in CAMINHO_REQUISITOS.read_text(encoding="utf-8").splitlines()
+    ]
+    pacotes = [linha for linha in linhas if linha]
+
+    for proibido in PROIBIDOS_NO_DEPLOY:
+        assert not any(p.startswith(proibido) for p in pacotes), (
+            f"{proibido} entrou no requirements.txt do deploy público. Com ele instalado, o "
+            "servidor passa a ter como chamar a nuvem, e a faixa de demonstração vira mentira."
+        )
+    assert any(p.startswith("streamlit==") for p in pacotes), "o deploy precisa do streamlit pinado"
+
+
+@precisa_do_repo
+def test_o_app_nao_importa_o_comum_no_topo():
+    """`_comum` é a porta da AWS e da API. No topo, ele é importado mesmo em modo demonstração.
+
+    Ele continua existindo para o app vivo, importado DENTRO das funções que precisam dele. Isto
+    aqui cobra só o lugar: topo não.
+    """
+    assert "_comum" not in _importes_do_topo(_arvore(CAMINHO_APP)), (
+        "o app voltou a importar `_comum` no topo: no modo demonstração isso carrega o caminho "
+        "da nuvem numa página pública."
+    )
+
+
+@precisa_do_repo
+def test_a_tela_de_demonstracao_nao_alcanca_a_nuvem():
+    """A função da versão pública não pode CHAMAR `_comum`, `preparar` nem cliente nenhum.
+
+    O teste olha os IDENTIFICADORES da árvore, não o texto do código: a primeira versão procurava
+    as palavras e casava com a própria docstring da função, que lista justamente o que ela não
+    pode ter. Pela árvore, a pergunta é "ela usa isso?" em vez de "a palavra aparece?".
+    """
+    (funcao,) = [
+        no for no in ast.walk(_arvore(CAMINHO_APP))
+        if isinstance(no, ast.FunctionDef) and no.name == "_tela_de_demonstracao"
+    ]
+    usados = {no.id for no in ast.walk(funcao) if isinstance(no, ast.Name)}
+    usados |= {no.attr for no in ast.walk(funcao) if isinstance(no, ast.Attribute)}
+    for no in ast.walk(funcao):
+        if isinstance(no, ast.Import):
+            usados |= {a.name.split(".")[0] for a in no.names}
+        elif isinstance(no, ast.ImportFrom) and no.module:
+            usados.add(no.module.split(".")[0])
+
+    proibidos = {"_comum", "preparar", "cliente_da_api", "autorizar", "boto3", "anthropic"}
+    achados = sorted(usados & proibidos)
+    assert not achados, (
+        f"a tela de demonstração usa {achados}. Ela não pode ter caminho até a nuvem."
+    )
+
+
+@precisa_do_repo
+def test_o_modulo_das_respostas_gravadas_e_puro():
+    """`app/demo.py` lê e escreve JSON. Nada de rede mora nele."""
+    importes = _importes_do_topo(_arvore(CAMINHO_DEMO))
+    for proibido in PROIBIDOS_NO_DEPLOY + ("_comum", "requests"):
+        assert proibido not in importes, f"app/demo.py importou {proibido}"
+
+
+@precisa_do_repo
+def test_o_modo_e_explicito_e_o_padrao_e_o_app_vivo():
+    """Deduzir o modo da falta de credencial serviria resposta gravada como se fosse nova.
+
+    A sessão SSO expira todo dia. Se a ausência dela ligasse o modo demonstração, um dia o app da
+    máquina do dono passaria a mostrar respostas gravadas com cara de respostas novas, sem nada
+    falhar. O modo tem de ser dito por quem publica.
+    """
+    fonte = CAMINHO_APP.read_text(encoding="utf-8")
+    assert 'os.environ.get("RIDESHARE_APP_MODO", "vivo")' in fonte, (
+        "o modo deixou de vir de variável de ambiente com padrão 'vivo'"
+    )
+
+
+# ---------------------------------------------------------------------------
+# 2. O formato guarda o que prova que a execução aconteceu
+# ---------------------------------------------------------------------------
+
+
+def _resposta_de_mentira(demo_mod, agente, athena):
+    """Uma resposta INVENTADA, só para o teste de ida e volta do formato.
+
+    Ela nunca vai para `app/demo/respostas.json`: o arquivo publicado é escrito pelo
+    `perguntar.py --gravar`, com o que o agente respondeu de verdade. Aqui é `tmp_path`.
+    """
+    return agente.Resposta(
+        pergunta="Quantas corridas saíram do JFK em setembro de 2026?",
+        situacao="ok",
+        texto="Em setembro de 2026 saíram 1.234.567 corridas do JFK.",
+        sql="SELECT 1",
+        tentativas_de_sql=1,
+        resultado=athena.Resultado(
+            colunas=("corridas",),
+            linhas=(("1234567",),),
+            bytes_varridos=12 * 1024 * 1024,
+            milissegundos=2500,
+            id_execucao="execucao-de-teste",
+        ),
+        gasto=agente.Gasto(entrada=10, escrita_cache=20, leitura_cache=30, saida=40, chamadas=2),
+    )
+
+
+@precisa_do_repo
+def test_ida_e_volta_preserva_o_que_a_tela_mostra(tmp_path: Path):
+    """O que a tela desenha tem de sobreviver ao JSON: texto, SQL, linhas, MB, custo e tentativas.
+
+    Se um campo se perder aqui, o painel "Como esta resposta foi produzida" aparece pela metade na
+    página pública, e a promessa de que são os números daquela execução deixa de ser verificável.
+    """
+    sys.path.insert(0, str(RAIZ / "app"))
+    sys.path.insert(0, str(RAIZ / "airflow"))
+    import demo as demo_mod
+    from include.llm import agente, athena
+
+    original = _resposta_de_mentira(demo_mod, agente, athena)
+    caminho = tmp_path / "respostas.json"
+    demo_mod.gravar([original], caminho)
+
+    gravado_em, lidas = demo_mod.carregar(caminho)
+
+    assert gravado_em
+    (volta,) = lidas.values()
+    assert volta.texto == original.texto
+    assert volta.sql == original.sql
+    assert volta.situacao == original.situacao
+    assert volta.tentativas_de_sql == original.tentativas_de_sql
+    assert volta.gasto == original.gasto
+    assert volta.gasto.dolares == original.gasto.dolares
+    assert volta.resultado is not None
+    assert len(volta.resultado) == len(original.resultado)
+    assert volta.resultado.megabytes_varridos == original.resultado.megabytes_varridos
+    assert volta.resultado.colunas == original.resultado.colunas
+
+
+@precisa_do_repo
+def test_o_identificador_da_execucao_nao_e_publicado(tmp_path: Path):
+    """Ele é identificador interno de uma conta, e não acrescenta nada a quem lê a demonstração."""
+    sys.path.insert(0, str(RAIZ / "app"))
+    sys.path.insert(0, str(RAIZ / "airflow"))
+    import demo as demo_mod
+    from include.llm import agente, athena
+
+    caminho = tmp_path / "respostas.json"
+    demo_mod.gravar([_resposta_de_mentira(demo_mod, agente, athena)], caminho)
+
+    assert "execucao-de-teste" not in caminho.read_text(encoding="utf-8")
+    _, lidas = demo_mod.carregar(caminho)
+    (volta,) = lidas.values()
+    assert volta.resultado is not None and volta.resultado.id_execucao == ""
+
+
+@precisa_do_repo
+def test_formato_de_outra_versao_para_em_vez_de_adivinhar(tmp_path: Path):
+    """Arquivo velho com campo faltando viraria tela pública pela metade, sem erro nenhum."""
+    sys.path.insert(0, str(RAIZ / "app"))
+    sys.path.insert(0, str(RAIZ / "airflow"))
+    import demo as demo_mod
+
+    caminho = tmp_path / "respostas.json"
+    caminho.write_text('{"versao": 0, "gravado_em": "2026-12-09", "respostas": []}', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="versão"):
+        demo_mod.carregar(caminho)
+
+
+@precisa_do_repo
+def test_sem_arquivo_a_falha_diz_como_gravar(tmp_path: Path):
+    sys.path.insert(0, str(RAIZ / "app"))
+    sys.path.insert(0, str(RAIZ / "airflow"))
+    import demo as demo_mod
+
+    with pytest.raises(FileNotFoundError, match="--gravar"):
+        demo_mod.carregar(tmp_path / "nao-existe.json")

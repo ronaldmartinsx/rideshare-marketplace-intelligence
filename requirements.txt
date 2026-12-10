@@ -1,0 +1,12 @@
+# Dependências do DEPLOY PÚBLICO do app (modo demonstração, ADR 0026).
+#
+# Este arquivo existe para o Streamlit Community Cloud, que procura um requirements.txt na raiz
+# do repositório. Ele NÃO é o ambiente de desenvolvimento: no Mac o app sobe pelo
+# scripts/subir_app.sh, com as mesmas versões, e o Airflow tem o airflow/requirements.txt.
+#
+# O QUE NÃO ESTÁ AQUI É A PARTE IMPORTANTE: sem boto3 e sem anthropic, o servidor público não
+# tem como falar com a AWS nem com a API, nem que alguém queira. A ausência é a trava.
+# As versões são as mesmas do contêiner e do scripts/testar.sh, de propósito.
+
+streamlit==1.50.0
+sqlglot==30.23.0

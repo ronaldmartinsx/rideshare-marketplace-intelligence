@@ -40,6 +40,7 @@ COMO SUBIR
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -49,13 +50,25 @@ sys.path.insert(0, str(RAIZ / "app"))
 
 import streamlit as st
 
-import _comum  # noqa: E402
 import componentes  # noqa: E402
+import demo  # noqa: E402
 import tema  # noqa: E402
 
 from include.llm import agente, config  # noqa: E402
 
 AMBIENTE = "prod"
+
+# O MODO VEM DE VARIÁVEL DE AMBIENTE EXPLÍCITA, e o padrão é o app de verdade.
+#
+# Por que não deduzir da falta de credencial: um dia a sessão SSO expira na máquina do dono e o app
+# viraria demonstração sem ninguém notar, servindo resposta gravada com cara de resposta nova. Erro
+# que não falha é o que esta fase inteira passou achando. Para ser demonstração, alguém tem de
+# dizer que é, e fica escrito onde o app foi publicado.
+DEMONSTRACAO = os.environ.get("RIDESHARE_APP_MODO", "vivo").strip().lower() == "demo"
+
+# O `_comum` NÃO é importado no topo de propósito: é ele que abre a porta da AWS e da API. No modo
+# demonstração nenhum caminho da tela pode alcançá-lo, e o `test_app_demo.py` cobra isso lendo a
+# árvore. Quem precisa dele importa dentro da função.
 
 # Nem o modo sem dicionário (o comparador da medição) nem o seletor dev/prod aparecem na tela. O
 # comparador é instrumento de MEDIÇÃO da fase, não função de usuário: um botão desses na tela
@@ -71,6 +84,8 @@ def preparar() -> dict:
     vivo com credencial que se renova. `cache_data` serializaria o retorno e devolveria uma CÓPIA,
     o que para um cliente de nuvem não faz sentido.
     """
+    import _comum
+
     return _comum.preparar(perfil=config.PERFIL_AWS, ambiente=AMBIENTE)
 
 
@@ -89,6 +104,9 @@ def main() -> None:
         "Pergunte em português sobre as corridas de Nova York",
         emoji="🤖",
     )
+
+    if DEMONSTRACAO:
+        return _tela_de_demonstracao()
 
     try:
         estado = preparar()
@@ -158,6 +176,8 @@ def main() -> None:
     # perguntar: ele todo vem antes.
     componentes.painel_do_que_responde()
     componentes.painel_do_relatorio()
+    import _comum
+
     componentes.painel_por_dentro(
         identidade=identidade,
         banco=config.BANCO[AMBIENTE],
@@ -213,6 +233,79 @@ def main() -> None:
     componentes.rodape()
 
 
+def _tela_de_demonstracao() -> None:
+    """A versão pública: quatro perguntas gravadas, nenhuma chamada a nada.
+
+    O QUE ESTA FUNÇÃO NÃO TEM, e é o ponto dela: `_comum`, boto3, anthropic, credencial, teto de
+    gasto. Não é que ela evita usar; é que não existe caminho daqui até lá. Por isso o app pode
+    ficar de pé num servidor público sem nenhuma chave.
+
+    O que ela tem é o MESMO `_desenhar_turno` do app vivo, com o mesmo `_mostrar`. A tela que a
+    pessoa vê é a tela de verdade, com SQL, custo e megabytes da execução que foi gravada.
+    """
+    try:
+        gravado_em, gravadas = demo.carregar()
+    except (FileNotFoundError, ValueError) as erro:
+        st.error(f"Modo demonstração sem respostas para mostrar: {erro}")
+        return
+
+    componentes.faixa_de_demonstracao(gravado_em)
+
+    de, ate = config.RECORTE_DOS_DADOS
+    componentes.linha_chips(
+        [
+            componentes.chip(f"{de} a {ate} · {config.MESES_DE_DADO} meses"),
+            componentes.chip(f"{len(config.TABELAS_NUCLEO)} tabelas da Gold"),
+            componentes.chip("respostas gravadas", forte=True),
+        ]
+    )
+    componentes.aviso_de_independencia()
+
+    componentes.painel_do_que_responde()
+    componentes.painel_do_relatorio()
+    componentes.painel_por_dentro(
+        # O papel e o workgroup são fatos do repositório (infra/terraform), não leitura ao vivo.
+        # O tamanho do prefixo é medição, e por isso não aparece aqui: ver `painel_por_dentro`.
+        identidade="RideshareAgenteGold",
+        banco=config.BANCO[AMBIENTE],
+        workgroup=config.WORKGROUP,
+        modelo=config.MODELO,
+        esforco=config.ESFORCO,
+        prefixo=None,
+        autorizado_por=None,
+        gravado=True,
+    )
+
+    st.session_state.setdefault("conversa", [])
+    escolhido = componentes.exemplos(
+        com_convite=not st.session_state["conversa"],
+        opcoes=tuple(gravadas),
+        convite_corpo="Clique numa das quatro perguntas gravadas:",
+    )
+    if escolhido:
+        st.session_state["conversa"].append(
+            {"pergunta": escolhido, "resposta": gravadas[escolhido]}
+        )
+        st.rerun()
+
+    for turno in st.session_state["conversa"]:
+        _desenhar_turno(turno["pergunta"], turno["resposta"])
+
+    if st.session_state["conversa"] and componentes.botao_limpar():
+        st.session_state["conversa"] = []
+        st.rerun()
+
+    with st.container():
+        # Desabilitado COM O MOTIVO ESCRITO, em vez de escondido: sumir com o campo faria a página
+        # parecer outra coisa, e a pessoa não entenderia por que só aquelas quatro respondem.
+        st.chat_input(
+            "Pergunta livre só na versão que roda com credencial. Aqui, as quatro acima.",
+            disabled=True,
+        )
+
+    componentes.rodape()
+
+
 def _responder(pergunta: str, estado: dict, teto: float) -> None:
     """Uma pergunta: autoriza, desenha a pergunta, chama o agente e guarda o turno.
 
@@ -220,6 +313,8 @@ def _responder(pergunta: str, estado: dict, teto: float) -> None:
     aparece. É o que faz a espera de alguns segundos parecer uma conversa em vez de uma tela
     congelada.
     """
+    import _comum
+
     try:
         _comum.autorizar(
             origem="envio no campo de conversa do app Streamlit",

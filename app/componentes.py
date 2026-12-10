@@ -120,6 +120,27 @@ def linha_chips(chips: Sequence[str]) -> None:
 
 
 # ---------------------------------------------------------------------------
+# A faixa do modo demonstração
+# ---------------------------------------------------------------------------
+def faixa_de_demonstracao(gravado_em: str) -> None:
+    """Diz, antes de qualquer resposta, que elas são gravadas. E diz de quando.
+
+    POR QUE ELA É FIXA E NÃO UM AVISO RECOLHIDO. Uma resposta gravada que apareça como se o agente
+    tivesse acabado de consultar o dado é registro fabricado, e nenhum rótulo escondido conserta
+    isso. A pessoa tem de saber ANTES de clicar, não depois de procurar.
+
+    O que a faixa afirma é verificável: o SQL, o custo e os MB varridos que ela mostra em cada
+    resposta são os daquela execução real, e o código que desenha a tela é o mesmo do app vivo.
+    """
+    st.info(
+        f"**Modo demonstração.** As respostas abaixo foram **gravadas em {gravado_em}**, de uma "
+        "execução real do agente: o SQL, o custo e os megabytes varridos são os daquela execução. "
+        "Nada está sendo consultado agora, e por isso só as perguntas gravadas respondem.",
+        icon=":material/videocam:",
+    )
+
+
+# ---------------------------------------------------------------------------
 # Painel 1: o que este agente responde
 # ---------------------------------------------------------------------------
 # PARA QUEM ESTE PAINEL EXISTE: para quem abre o app sem saber o que é. Sem ele, a primeira
@@ -176,7 +197,12 @@ realizado com previsto.
         )
 
 
-def exemplos(*, com_convite: bool) -> str | None:
+def exemplos(
+    *,
+    com_convite: bool,
+    opcoes: Sequence[str] = EXEMPLOS,
+    convite_corpo: str = "Escreva a sua no campo abaixo, ou comece por uma destas:",
+) -> str | None:
     """Os quatro exemplos clicáveis, e o convite quando ainda não há conversa.
 
     ELES FICAM NA TELA SEMPRE, e isso mudou em 09/12/2026. Antes sumiam depois da primeira
@@ -204,15 +230,14 @@ def exemplos(*, com_convite: bool) -> str | None:
         st.markdown(
             '<div class="ag-convite">'
             '<p class="ag-convite__titulo">Nenhuma pergunta ainda</p>'
-            '<p class="ag-convite__corpo">Escreva a sua no campo abaixo, ou comece por uma '
-            "destas:</p>"
+            f'<p class="ag-convite__corpo">{escape(convite_corpo)}</p>' 
             "</div>",
             unsafe_allow_html=True,
         )
 
     escolhido = st.pills(
         "Exemplos de pergunta",
-        options=list(EXEMPLOS),
+        options=list(opcoes),
         selection_mode="single",
         key="exemplo",
         label_visibility="collapsed",
@@ -272,8 +297,9 @@ def painel_do_relatorio(*, altura: int = 560) -> None:
 # Painel 3: como funciona por dentro
 # ---------------------------------------------------------------------------
 def painel_por_dentro(
-    *, identidade: str, banco: str, workgroup: str, modelo: str, esforco: str, prefixo: int,
-    autorizado_por: str | None,
+    *, identidade: str, banco: str, workgroup: str, modelo: str, esforco: str,
+    prefixo: int | None,
+    autorizado_por: str | None, gravado: bool = False,
 ) -> None:
     """O que estava na barra lateral até 08/12/2026: papel, banco, workgroup e prefixo cacheado.
 
@@ -283,7 +309,22 @@ def painel_por_dentro(
     bytes e prefixo cacheado estável. Num projeto de portfólio, apagar a prova custa mais que
     esconder: recolhido, ninguém tropeça nela e quem quer auditar acha em um clique.
     """
+    # A frase do prefixo é uma MEDIÇÃO, e só existe quando o contexto foi montado agora. No modo
+    # demonstração não há o que medir, e inventar o número seria o oposto do que a faixa promete.
+    cacheado = (
+        f" **Prefixo cacheado:** {prefixo} caracteres, idênticos em toda chamada, o que faz cada "
+        "leitura custar um vigésimo da entrada."
+        if prefixo is not None
+        else ""
+    )
     with st.expander("Como funciona por dentro", expanded=False, icon="🔒"):
+        if gravado:
+            # No modo demonstração as barreiras não estão agindo AGORA: elas agiram quando as
+            # respostas foram gravadas. A diferença é pequena na frase e grande no que se afirma.
+            st.caption(
+                "Foram estas as barreiras que produziram as respostas gravadas. "
+                "Nesta página elas não estão agindo, porque nada está sendo consultado."
+            )
         st.markdown(
             f"""
 Três barreiras, nenhuma delas um pedido no prompt:
@@ -295,8 +336,7 @@ Três barreiras, nenhuma delas um pedido no prompt:
 3. **Validador de SQL**: seis regras lidas na árvore da consulta, com `sqlglot`, antes de qualquer
    execução. Só `SELECT`, só estas tabelas, filtro de partição obrigatório em tabela de fato.
 
-**Modelo:** `{modelo}`, esforço {esforco}. **Prefixo cacheado:** {prefixo} caracteres, idênticos em
-toda chamada, o que faz cada leitura custar um vigésimo da entrada.
+**Modelo:** `{modelo}`, esforço {esforco}.{cacheado}
 """
         )
         if autorizado_por:
