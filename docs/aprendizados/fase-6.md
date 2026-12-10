@@ -264,7 +264,7 @@ dicionário) está **escrita e proposta**, a 4 (DAG do resumo) está **construí
 | 4 | **Abrir o app no navegador** (`./scripts/subir_app.sh`) | **Ronald** | depende da sessão SSO dele |
 | 5 | ~~UX do app~~ **FEITA em 09/12/2026**, em duas rodadas de revisão dele | Ronald listou, Claude fez | Seção 13 do relatório de validação |
 | 6 | **Gate de domínio** (Apêndice C da spec) | os dois | a fase não fecha sem ele, e ele depende das respostas dele |
-| 7 | **Publicar o app**: código FEITO em 09/12/2026 ([ADR 0026](../adr/0026-app-publico-em-modo-demonstracao.md)). Faltam a gravação (~$0,06) e o deploy | **Ronald** roda e publica | modo demonstração: quatro respostas gravadas de execução real, sem credencial nenhuma no servidor |
+| 7 | ~~Publicar o app~~ **NO AR em 10/12/2026**: https://agente-rideshare.streamlit.app | feito | gravação de $0,03568, [ADR 0026](../adr/0026-app-publico-em-modo-demonstracao.md), Seção 14 do relatório |
 
 Os passos 1 a 4 da medição continuam fechados: rodada aberta 22/22, instrução congelada no commit
 `611c2e7` (tag `fase-6-instrucao-congelada`), rodada lacrada **8/10 pela máquina e 9/9 depois da

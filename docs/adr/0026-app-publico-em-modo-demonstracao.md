@@ -1,7 +1,7 @@
 # ADR 0026: O app vai ao ar em modo demonstração, com respostas gravadas
 
-- **Status:** Decidido em 09/12/2026. Código aplicado; a **gravação** e a **publicação** dependem
-  do Ronald (as duas no terminal e na conta dele)
+- **Status:** Decidido em 09/12/2026, **no ar desde 10/12/2026**: https://agente-rideshare.streamlit.app
+  (quatro respostas gravadas em 09/12/2026, nenhuma credencial no servidor)
 - **Data:** 09/12/2026
 - **Fase:** 6 (a pendência 7 dizia "Fase 7, com ADR próprio"; foi antecipada a pedido dele, para a
   Fase 7 começar sem ela)

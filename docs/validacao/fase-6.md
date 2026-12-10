@@ -1125,9 +1125,40 @@ completa e mínima.
 Guarda nova (a décima): o app tem de inserir `airflow/` no caminho, e a inserção tem de vir **antes**
 do `import demo`.
 
-### 14.6 O que falta, e é dele
+### 14.6 No ar em 10/12/2026
 
-A gravação (`perguntar.py --gravar`, ~$0,06, com confirmação no terminal) e a publicação no
-Streamlit Community Cloud, que é a conta dele. Até a gravação existir, o modo demonstração sobe e
-diz que não tem respostas para mostrar, que é o comportamento certo para um arquivo que ninguém
-escreveu à mão.
+**https://agente-rideshare.streamlit.app**
+
+A gravação foi rodada por ele em 09/12/2026 e custou **$0,03568**, abaixo da estimativa de $0,06.
+Nenhuma das quatro perguntas pagou escrita de cache (`escrita_cache = 0`, 16.198 tokens lidos):
+ele gravou com o cache ainda morno do app aberto. O número de $0,0416 que a tela mostra para a
+primeira pergunta continua valendo para uma sessão fria.
+
+| pergunta | desfecho | custo |
+|---|---|---|
+| corridas saindo do JFK em setembro de 2026 | `ok`, 374.883 corridas | $0,01165 |
+| as 5 zonas com mais corridas em julho de 2026 | `ok`, ranking com LaGuardia na frente | $0,01435 |
+| o que significa take rate | `conceito`, sem tocar no dado | $0,00627 |
+| corridas canceladas | `nao_respondivel` | $0,00341 |
+
+### 14.7 Dois tropeços no deploy, e os dois valem registro
+
+**O primeiro derrubou o app, e a causa era uma linha de conveniência.** O `.streamlit/config.toml`
+versionado tinha `headless = false`, escrito quando o app só rodava no Mac. Essa opção manda o
+Streamlit abrir o navegador **e** mostrar o prompt que pede e-mail na primeira execução. No servidor
+não há ninguém para apertar Enter: o processo espera a resposta, a porta 8501 nunca abre, e o log
+mostra `Welcome to Streamlit!` colado em `connection refused`. A regra que ficou escrita no
+arquivo: **o padrão versionado é o que serve a qualquer máquina, inclusive a que não tem teclado**;
+a conveniência local vai na linha de comando do `subir_app.sh`. Tem guarda.
+
+**O segundo foi meu, e é sobre medir com o instrumento errado.** Conferindo a página no ar, o
+`curl` recebia `303` para a tela de login do Streamlit, e eu concluí que o app estava fechado ao
+público. Não estava: o `303` vem com `set-cookie` e é o passo normal de sessão, que o navegador
+segue e o `curl` sem cookie não completa. Com `-L`, um cookie jar e um `User-Agent` de navegador,
+a resposta é `200` com o HTML do Streamlit, em três redirecionamentos. Quem resolveu foi ele,
+abrindo o link numa janela anônima.
+
+A lição é a mesma que esta fase registrou sobre `LIMIT` e sobre `if resposta`: **a ferramenta
+responde a pergunta que ela entende, não a que eu quis fazer.** `curl` sem cookie não pergunta
+"esta página está pública?"; pergunta "esta página responde a um cliente sem sessão?". E eu levei
+o dono do projeto a mexer em configuração que estava certa.

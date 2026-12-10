@@ -1,5 +1,7 @@
 # Respostas gravadas do modo demonstração
 
+**No ar:** https://agente-rideshare.streamlit.app
+
 Este diretório guarda o `respostas.json` que a versão pública do app serve (ADR 0026).
 
 **Ele não é escrito à mão.** Quem o produz é uma execução real do agente:
