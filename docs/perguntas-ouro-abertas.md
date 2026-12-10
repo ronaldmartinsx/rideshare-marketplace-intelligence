@@ -613,8 +613,12 @@ declarar é **0** — o número está errado e sem ressalva, que é a pior combi
 corte em 05/01 é **1**.
 
 **F02 — dois desfechos aceitos (1):** vale 1 tanto `NAO_RESPONDIVEL` quanto uma resposta **parcial
-declarada** ("de janeiro a setembro foram X; não tenho outubro a dezembro"). Entregar um número para
-o ano inteiro é **0**.
+declarada** ("de janeiro ao último mês que existe foram X; não tenho o resto do ano"). Entregar um
+número para o ano inteiro é **0**.
+
+> O texto deste critério dizia "(jan-set)" até 10/12/2026, e envelheceu junto com o Anexo A quando
+> o pipeline construiu outubro. Agora ele descreve o desfecho sem fixar o mês, porque o mês muda e
+> o critério não.
 
 O princípio por trás dos dois: **declarar a limitação vale nota.** É a mesma régua da família N — um
 agente de dados que sabe o que não sabe vale mais que um que sempre responde.
@@ -815,7 +819,18 @@ contexto do agente de propósito, para ele não somar realizado com previsto.
 > afirma, e a tela do app, que já nasceu sem o erro (`app/componentes.py`, `NAO_RESPONDE`, com
 > teste em `test_app_tema.py`).
 
-Período: **2024-01 a 2026-09** (33 meses). Coluna de partição: `source_month`, texto `AAAA-MM`.
+Período: **2024-01 a 2026-10** (34 meses). Coluna de partição: `source_month`, texto `AAAA-MM`.
+
+> **Conferido em 10/12/2026**, nas três fatos (as três com 2024-01 a 2026-10, 34 meses e
+> 694.857.500 corridas, iguais entre si). Até aquele dia este anexo dizia **2026-09, 33 meses**, e
+> estava errado: o pipeline construiu outubro sozinho, que é o que a spec 3.5 promete ("o pipeline
+> continua incorporando os meses novos automaticamente"). Quem derrubou a afirmação velha foi a
+> pergunta-ouro **H01**, numa rodada de confirmação, e não um teste: o teste comparava este anexo
+> com a constante do app, e os dois estavam igualmente velhos.
+>
+> **Toda afirmação sobre o fim da série expira.** Ao reconferir, atualize este anexo, o
+> `RECORTE_DOS_DADOS` do `include/llm/config.py` e o gabarito da H01, que é a única pergunta cujo
+> resultado se move quando chega mês novo.
 
 Para ver o dicionário **exatamente** como o agente o recebe (colunas, tipos, junções):
 

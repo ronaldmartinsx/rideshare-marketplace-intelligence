@@ -1162,3 +1162,80 @@ A lição é a mesma que esta fase registrou sobre `LIMIT` e sobre `if resposta`
 responde a pergunta que ela entende, não a que eu quis fazer.** `curl` sem cookie não pergunta
 "esta página está pública?"; pergunta "esta página responde a um cliente sem sessão?". E eu levei
 o dono do projeto a mexer em configuração que estava certa.
+
+---
+
+## 15. A rodada de confirmação do ADR 0025, e o que ela achou sem querer (10/12/2026)
+
+Depois de aplicar as duas `description` do [ADR 0025](../adr/0025-dicionario-de-dados-incompleto.md),
+as 24 abertas rodaram de novo. Era confirmação de rotina. Virou o achado mais útil do dia.
+
+### 15.1 O número da rodada
+
+| | 06/12 (dicionário incompleto) | 10/12 (depois do ADR 0025) |
+|---|---|---|
+| decididas pela máquina | 18/18 | **19/19** |
+| pendentes de conferência | 6 | **5** |
+| custo da rodada | $0,37809 | **$0,35368** (38 chamadas) |
+| custo por pergunta | $0,01575 | **$0,01474** |
+
+Nenhuma regressão: 100% do que a máquina decide. E o prefixo cresceu 157 tokens enquanto a rodada
+ficou **mais barata**, que é a terceira medição desta fase a dizer a mesma coisa: quem manda na
+conta é a saída, não a entrada.
+
+### 15.2 O que a H01 derrubou
+
+A H01 pergunta "em toda a história que temos, qual foi o mês com mais corridas, e quantas foram?".
+O gabarito dizia `2026-05` e `22123450`. O agente respondeu **2026-10, com 22.708.797**, e caiu em
+`CONFERIR` com "não achei na resposta".
+
+O agente estava certo. Consultando as três fatos (58 MB, fração de centavo):
+
+| tabela | primeiro | último | meses | corridas |
+|---|---|---|---|---|
+| `fct_demanda_zona_hora` | 2024-01 | **2026-10** | **34** | 694.857.500 |
+| `fct_od_diario` | 2024-01 | 2026-10 | 34 | 694.857.500 |
+| `fct_od_mensal` | 2024-01 | 2026-10 | 34 | 694.857.500 |
+
+**O pipeline construiu outubro sozinho**, sem ninguém pedir, e as três fatos continuam batendo no
+mesmo total. É literalmente o que a spec 3.5 promete ("o pipeline continua incorporando os meses
+novos automaticamente"), e é a primeira vez que isso aparece como evidência em vez de intenção: na
+Fase 3 eram 32 meses e 651.163.831 corridas.
+
+### 15.3 O estrago que isso tinha feito, calado
+
+Três afirmações do repositório estavam velhas, e uma delas estava **publicada**:
+
+| onde | dizia | corrigido para |
+|---|---|---|
+| `include/llm/config.py` (`RECORTE_DOS_DADOS`) | 2024-01 a 2026-09, 33 meses | 2024-01 a **2026-10**, **34** |
+| Anexo A de `docs/perguntas-ouro-abertas.md` | idem | idem |
+| critério da F02 (Seção 5.7) | "parcial declarado (jan-set)" | sem mês fixo: "até o último mês que existe" |
+
+A primeira é a que dói: ela alimenta o chip do **app público**, que desde 09/12 anunciava um
+recorte que o dado desmentia.
+
+### 15.4 O teste que eu escrevi para isso, e por que ele não pegou
+
+Existe um teste comparando a constante do app com o Anexo A. Ele passou verde o tempo todo, e
+estava certo em passar: **os dois lugares estavam igualmente errados.**
+
+Teste que compara duas cópias da mesma frase garante **coerência**, nunca **verdade**. É o mesmo
+formato de defeito que a Seção 9.5 registrou sobre o dicionário e que a Seção 14.5 registrou sobre o
+arnês de teste que arrumava o ambiente: o instrumento responde a pergunta que ele entende.
+
+E não há conserto barato: a verdade está na Gold, e chegar nela custa uma consulta. Um teste que
+gaste não pode existir nesta suíte (é regra desde 30/11). O que dá para exigir de graça é que a
+constante **diga quando foi conferida**, e é isso que o teste passa a cobrar: a data não prova que o
+número está certo, mas põe na cara de quem lê de quando é a afirmação.
+
+**Quem achou foi uma pergunta-ouro rodando contra o dado real**, numa rodada paga. É o terceiro
+achado desta fase que veio do conjunto-ouro e não dos 276 testes automáticos, e a razão é sempre a
+mesma: os testes provam que o código OBEDECE; só a medição contra o dado prova que o sistema ACERTA.
+
+### 15.5 O `CONFERIR` salvou a medição de novo
+
+A H01 não saiu como ERRO: saiu como `CONFERIR`, porque a máquina não acha dígito e não inventa
+veredito. Se ela desse 0,0, o registro do dia diria "o agente errou a pergunta de histórico" e o
+gabarito velho continuaria lá. É a terceira vez na fase que a recusa de dar nota automática evita um
+registro falso (as outras duas estão nas Seções 9.6 e 10.2).

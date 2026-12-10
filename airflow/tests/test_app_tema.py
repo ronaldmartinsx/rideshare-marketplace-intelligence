@@ -163,11 +163,20 @@ def test_a_folha_e_emitida_em_toda_reexecucao():
 
 @precisa_do_repo
 def test_o_recorte_do_dado_na_tela_e_o_mesmo_do_conjunto_ouro():
-    """O app anuncia "2024-01 a 2026-09, 33 meses". O Anexo A das perguntas-ouro declara o mesmo.
+    """O recorte anunciado na tela é o mesmo que o Anexo A das perguntas-ouro declara.
 
     São dois lugares porque servem a leitores diferentes: a tela, para quem abre o app, e o anexo,
-    para quem escreve pergunta nova. Quando um mês novo entrar na Gold, os dois mudam, e este
-    teste é o que impede que só um mude.
+    para quem escreve pergunta nova. Este teste impede que só um dos dois seja atualizado.
+
+    O QUE ELE NÃO PEGA, E ISSO CUSTOU UM APP PÚBLICO MENTINDO (10/12/2026). Ele compara duas
+    cópias da mesma frase: garante COERÊNCIA entre elas, nunca a VERDADE de nenhuma. O pipeline
+    construiu 2026-10 sozinho, os dois lugares continuaram dizendo 2026-09, e este teste passou
+    verde enquanto a página pública afirmava um recorte que o dado desmentia.
+
+    Quem derrubou a afirmação velha foi uma pergunta-ouro contra o dado real (a H01), numa rodada
+    paga. Não existe teste de graça que faça isso: a verdade está na Gold, e chegar nela custa uma
+    consulta. O que dá para exigir sem gastar é que a constante diga QUANDO foi conferida, para a
+    data velha ser visível a quem ler.
     """
     sys.path.insert(0, str(RAIZ / "airflow"))
     from include.llm import config
@@ -179,6 +188,13 @@ def test_o_recorte_do_dado_na_tela_e_o_mesmo_do_conjunto_ouro():
         f"o Anexo A não declara o recorte {de} a {ate} que o config.py afirma"
     )
     assert f"({config.MESES_DE_DADO} meses)" in anexo
+
+    # A data da conferência é o único antídoto barato contra a podridão silenciosa: ela não prova
+    # que o número está certo, mas mostra de quando é a afirmação.
+    assert config.RECORTE_CONFERIDO_EM, "o recorte tem de dizer quando foi conferido"
+    assert config.RECORTE_CONFERIDO_EM in anexo, (
+        f"o Anexo A não registra a conferência de {config.RECORTE_CONFERIDO_EM}"
+    )
 
 
 @precisa_do_repo

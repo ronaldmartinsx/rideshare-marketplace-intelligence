@@ -62,13 +62,23 @@ TABELAS_NUCLEO = (
 # diria 2026-12 e estaria errado. E um `max(source_month)` numa tabela de FATO é consulta sem filtro
 # de partição, que a regra R4 do validador barra, com razão.
 #
-# POR QUE ENVELHECER AQUI É SEGURO: o `test_app_tema.py` compara estes valores com o que o
-# `docs/perguntas-ouro-abertas.md` declara no Anexo A. Se um mês novo entrar na Gold e só um dos
-# dois lugares for atualizado, o teste reprova. Número velho em comentário envelhece calado, e esta
-# fase já perdeu um dia com isso (o teto de sessão justificado com a medição errada, 05/12/2026).
-# Conferido em 06/12/2026.
-RECORTE_DOS_DADOS = ("2024-01", "2026-09")
-MESES_DE_DADO = 33
+# O QUE O TESTE PEGA E O QUE ELE NÃO PEGA, e isto foi aprendido doendo em 10/12/2026.
+# O `test_app_tema.py` compara estes valores com o que o `docs/perguntas-ouro-abertas.md` declara
+# no Anexo A, então ele pega UM dos dois lugares sendo atualizado sem o outro. Ele NÃO pega os dois
+# estando igualmente errados, que foi exatamente o que aconteceu: o pipeline construiu 2026-10
+# sozinho (é o que a spec 3.5 promete), os dois lugares continuaram dizendo 2026-09, e o teste
+# passou verde enquanto o app público afirmava um recorte que o dado desmentia.
+#
+# Teste que compara duas cópias da mesma frase garante COERÊNCIA, nunca VERDADE. A verdade mora na
+# Gold, e só uma rodada contra o dado a revela: foi a pergunta-ouro H01 que derrubou isto, não o
+# teste.
+#
+# CONFERIDO EM 10/12/2026 contra as três fatos (todas 2024-01 a 2026-10, 34 meses,
+# 694.857.500 corridas, iguais entre si). Quando chegar mês novo, isto aqui envelhece de novo:
+# é número escrito à mão sobre dado que cresce, e a defesa é reconferir, não confiar.
+RECORTE_DOS_DADOS = ("2024-01", "2026-10")
+MESES_DE_DADO = 34
+RECORTE_CONFERIDO_EM = "10/12/2026"
 
 
 # ---------------------------------------------------------------------------
