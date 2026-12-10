@@ -99,8 +99,16 @@ def test_o_config_versionado_sobe_em_servidor_sem_teclado():
     )
 
     subir = (RAIZ / "scripts" / "subir_app.sh").read_text(encoding="utf-8")
-    assert subir.count("--server.headless=false") == 2, (
-        "o subir_app.sh deixou de abrir o navegador nos dois modos (vivo e demonstração)"
+    # Só as linhas que EXECUTAM: a contagem no arquivo inteiro casava também com o comentário que
+    # explica a opção, e o teste reprovava um script correto. Mesmo erro das duas guardas que
+    # casavam com a própria docstring.
+    executam = [
+        linha for linha in subir.splitlines()
+        if "streamlit run" in linha and not linha.strip().startswith("#")
+    ]
+    assert len(executam) == 2, f"o subir_app.sh tem {len(executam)} linhas que sobem o app"
+    assert all("--server.headless=false" in linha for linha in executam), (
+        "o subir_app.sh deixou de abrir o navegador em um dos modos (vivo e demonstração)"
     )
 
 
