@@ -89,6 +89,38 @@ def test_o_app_nao_importa_o_comum_no_topo():
 
 
 @precisa_do_repo
+def test_o_app_poe_o_airflow_no_caminho_antes_de_importar_o_demo():
+    """Regressão do defeito de 09/12/2026: `ModuleNotFoundError: No module named 'include'`.
+
+    Até o modo demonstração existir, `airflow/` entrava no `sys.path` como EFEITO COLATERAL do
+    `import _comum`, que fazia a inserção lá dentro. Tirar o `_comum` do topo (ele é a porta da AWS
+    e da API, e não pode ser carregado na versão pública) quebrou o `import demo`, que precisa de
+    `include.llm`. O defeito aparece longe da causa: o rastro acusa `app/demo.py`, e o erro está na
+    ordem dos imports de outro arquivo.
+
+    Quem depende de um caminho declara o caminho. O teste cobra as duas coisas: que a inserção do
+    `airflow/` exista, e que ela venha ANTES do import que depende dela.
+    """
+    arvore = _arvore(CAMINHO_APP)
+
+    insercoes = [
+        no.lineno for no in ast.walk(arvore)
+        if isinstance(no, ast.Call) and "sys.path.insert" in ast.unparse(no.func)
+        and "airflow" in ast.unparse(no)
+    ]
+    assert insercoes, "o app não põe `airflow/` no sys.path: ele depende de alguém fazer isso"
+
+    importa_demo = [
+        no.lineno for no in arvore.body
+        if isinstance(no, ast.Import) and any(a.name == "demo" for a in no.names)
+    ]
+    assert importa_demo, "o app deixou de importar o módulo das respostas gravadas"
+    assert min(insercoes) < min(importa_demo), (
+        "o `sys.path.insert` do airflow/ vem DEPOIS do `import demo`, que precisa de include.llm"
+    )
+
+
+@precisa_do_repo
 def test_a_tela_de_demonstracao_nao_alcanca_a_nuvem():
     """A função da versão pública não pode CHAMAR `_comum`, `preparar` nem cliente nenhum.
 

@@ -45,8 +45,19 @@ import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "scripts" / "fase-6"))  # _comum (que já põe airflow/ no path)
-sys.path.insert(0, str(RAIZ / "app"))
+
+# OS TRÊS CAMINHOS SÃO DECLARADOS AQUI, e o primeiro já foi um defeito (09/12/2026).
+#
+# Até o modo demonstração existir, `airflow/` entrava no caminho como EFEITO COLATERAL do
+# `import _comum`, que fazia isso lá dentro. Ao tirar o `_comum` do topo (ele é a porta da AWS e
+# da API, e não pode ser carregado na versão pública), o `import demo` passou a acontecer sem
+# `airflow/` no caminho, e o app quebrou com `ModuleNotFoundError: No module named 'include'`.
+#
+# A lição é a de sempre: quem depende de um caminho declara o caminho. Efeito colateral de import
+# funciona até alguém reordenar os imports, e aí falha longe de onde foi causado.
+sys.path.insert(0, str(RAIZ / "airflow"))             # include.llm (agente, athena, config)
+sys.path.insert(0, str(RAIZ / "scripts" / "fase-6"))  # _comum, só no modo vivo
+sys.path.insert(0, str(RAIZ / "app"))                 # componentes, demo, tema
 
 import streamlit as st
 

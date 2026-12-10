@@ -1101,7 +1101,31 @@ validador de SQL, que lê a árvore e não procura palavras (Seção 1.3).
 
 Suíte do Mac: 265 → **274**.
 
-### 14.5 O que falta, e é dele
+### 14.5 O defeito que a mudança trouxe, e que o meu teste tinha mascarado
+
+Ao tirar o `_comum` dos imports do topo, o app quebrou na primeira subida dele:
+`ModuleNotFoundError: No module named 'include'`, com o rastro apontando para `app/demo.py`.
+
+A causa está em outro arquivo e em outra linha: `airflow/` entrava no `sys.path` como **efeito
+colateral** do `import _comum`, que fazia a inserção lá dentro. Sem esse import, `import demo`
+acontecia sem o caminho, e o erro aparecia longe de onde foi causado.
+
+Pior que o defeito: **o meu teste de fumaça não pegou.** O script que monta a página sem navegador
+inseria `app/` e `airflow/` no `sys.path` antes de rodar, para conseguir construir as respostas
+falsas do teste. Com isso ele preparava um ambiente que o app de verdade não tem, e passava verde.
+Arnês de teste que arruma o ambiente para o programa é arnês que testa o arnês.
+
+Dois consertos: o app declara os três caminhos de que depende, com o motivo escrito ao lado, e o
+teste de fumaça foi separado em dois passos, um que escreve o arquivo falso e outro que sobe a
+página **sem tocar no `sys.path`**. Rodando assim, a demonstração subiu com **apenas**
+`streamlit==1.50.0` e `sqlglot==30.23.0` instalados, que são exatamente as duas linhas do
+`requirements.txt` do deploy: prova, de quebra, que a lista de dependências da página pública está
+completa e mínima.
+
+Guarda nova (a décima): o app tem de inserir `airflow/` no caminho, e a inserção tem de vir **antes**
+do `import demo`.
+
+### 14.6 O que falta, e é dele
 
 A gravação (`perguntar.py --gravar`, ~$0,06, com confirmação no terminal) e a publicação no
 Streamlit Community Cloud, que é a conta dele. Até a gravação existir, o modo demonstração sobe e
