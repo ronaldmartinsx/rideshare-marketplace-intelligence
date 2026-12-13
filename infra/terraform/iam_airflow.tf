@@ -65,6 +65,24 @@ resource "aws_iam_policy" "airflow" {
         Resource = ["${aws_s3_bucket.datalake.arn}/ml/*"]
       },
 
+      {
+        # Fase 6: o resumo mensal em Markdown (llm/resumos/resumo-<AAAA-MM>.md), gravado pela
+        # task `publicar` da DAG llm_monthly_summary. O prefixo é o config.PREFIXO_RESUMOS.
+        #
+        # ESTE BLOCO NASCEU DE UMA FALHA, em 13/12/2026: a DAG foi construída em 08/12 já apontando
+        # para este caminho, rodou de verdade pela primeira vez cinco dias depois e morreu no
+        # PutObject com AccessDenied. A camada 1 do guardrail fez exatamente o que foi desenhada
+        # para fazer: a identidade só executa o que está escrito aqui, e `llm/` não estava.
+        #
+        # SEM DeleteObject, pela mesma razão da Bronze e dos modelos: resumo publicado é REGISTRO.
+        # Rodar o mesmo mês de novo sobrescreve com PutObject, que não precisa de Delete; apagar o
+        # resumo de um mês passado não é operação que esta DAG deva poder fazer.
+        Sid      = "ResumosLerEGravarSemApagar"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"]
+        Resource = ["${aws_s3_bucket.datalake.arn}/llm/*"]
+      },
+
       # ---------- Bucket de resultados do Athena ----------
       {
         Sid      = "ResultadosAthenaListarBucket"

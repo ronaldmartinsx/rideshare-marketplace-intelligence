@@ -32,9 +32,18 @@ pagas não rodarem ao mesmo tempo e para o resumo sair depois que o mês inteiro
 preço dessa escolha está registrado: se a `ml_forecast` falhar, o resumo não sai, mesmo tendo todo o
 dado de que precisa.
 
-O QUE ESTA DAG CUSTA: duas consultas ao Athena no recorte de três meses, e uma chamada ao modelo
-(duas se a conferência reprovar a primeira). Estimado em menos de $0,02 por rodada, contado por
-CHAMADA e não por rodada, que foi o erro de estimativa de 06/12/2026.
+O QUE ESTA DAG CUSTA, MEDIDO EM 13/12/2026 (antes era estimativa, e ela estava baixa):
+duas consultas ao Athena no recorte de três meses, e uma chamada ao modelo (duas se a conferência
+reprovar a primeira). A primeira execução de verdade custou **$0,03437** na chamada, com 1.352
+tokens de saída.
+
+A estimativa anterior dizia "menos de $0,02 por rodada" e errou pela MESMA razão da estimativa de
+06/12/2026: contar a entrada e subestimar a saída. Aqui a saída não é só a narrativa de 130 palavras;
+ela inclui a deliberação do modelo, e deliberação é `output_tokens`, a ponta cara. O número acima é
+medição, não conta de guardanapo: ele saiu do XCom da task `narrar`.
+
+A varredura do Athena desta DAG continua NÃO MEDIDA: ela não registra bytes varridos, e o que se
+sabe é o teto do desenho (três partições de uma tabela de fato).
 """
 
 from __future__ import annotations

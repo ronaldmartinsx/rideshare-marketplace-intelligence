@@ -455,7 +455,7 @@ As DAGs são encadeadas por **dependência de dados** (Datasets/Assets), e não 
 | `dbt_mes_prod` / `dbt_mes_dev` | Disparada pela `dbt_build` | Um mês (`source_month`), via **Cosmos**: uma task por model, com os testes logo depois (sem retry); o **gate de qualidade** (Seção 8) antes da Gold; reconciliações Silver × Gold. Se tudo ficar verde, a última task grava o mês no registro de construção. Se o gate falhar, a Gold não é atualizada e o mês continua pendente |
 | `manutencao_iceberg` | Semanal (domingo, 6h UTC) | `VACUUM` em todas as tabelas Iceberg (Silver e Gold de prod e dev, retenção de 5 dias) e `OPTIMIZE` + `VACUUM` no banco `controle` (retenção de 90 dias). Descobre as tabelas no Glue |
 | `ml_forecast` | Asset `gold_demanda` | Treino, backtest, previsão e gravação em `ml_*` |
-| `llm_monthly_summary` | Asset `gold_previsao` (publicado pela task `conferir` da `ml_forecast`) | Calcula os deltas do mês em SQL, o modelo só redige, e a conferência de números é pré-requisito da publicação (ver 9.3). ✅ Construída em 08/12/2026; **ainda não rodou de verdade** |
+| `llm_monthly_summary` | Asset `gold_previsao` (publicado pela task `conferir` da `ml_forecast`) | Calcula os deltas do mês em SQL, o modelo só redige, e a conferência de números é pré-requisito da publicação (ver 9.3). ✅ Construída em 08/12/2026; **rodou e publicou em 13/12/2026** (`llm/resumos/resumo-2026-10.md`, $0,03437, 24 números conferidos) |
 
 **Requisitos de toda DAG:**
 

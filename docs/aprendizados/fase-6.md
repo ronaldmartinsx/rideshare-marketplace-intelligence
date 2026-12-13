@@ -8,8 +8,8 @@
   lacrada deu 9/9 pontuáveis** (06/12/2026). O app está **no ar em modo demonstração**
   (https://agente-rideshare.streamlit.app, ADR 0026). O ADR 0025 foi aplicado e a rodada de
   confirmação das 24 abertas fechou em **24/24** (conferência das 5 pendentes em 13/12/2026, Seção 16
-  do relatório de validação). Falta, para fechar: **rodar o resumo mensal** de verdade no Athena,
-  `./scripts/testar.sh` com o Docker ligado, o **gate de domínio** e o PR.
+  do relatório de validação). O **resumo mensal** rodou e publicou em 13/12/2026 (Seção 18). Falta, para
+  fechar: `./scripts/testar.sh` com o Docker ligado, o **gate de domínio** e o PR.
 
 > Este arquivo é o registro de **aprendizado**: o que cada tecnologia é, o que deu errado e quem
 > escreveu o quê. A medição, com números e evidência, fica em
@@ -35,6 +35,7 @@
 | UX do app (09/12) | Tema do design system Bancada, conversa, painéis de contexto e rodapé do portfólio | `app/tema.py`, `app/componentes.py`, `.streamlit/config.toml` |
 | Modo demonstração (09/12) | Quatro respostas gravadas de uma execução real, para o app ir ao ar sem credencial nenhuma | `app/demo.py`, [ADR 0026](../adr/0026-app-publico-em-modo-demonstracao.md) |
 | Segunda revisão da tela (13/12) | Linha de metadados no lugar dos chips, cartões com etiqueta derivada da resposta, uma resposta por vez, abas no fim e nenhum elemento desativado | `app/componentes.py`, `app/tema.py`, Seção 17 do relatório |
+| Resumo mensal publicado (13/12) | A DAG rodou de verdade pela primeira vez e gravou `resumo-2026-10.md` no S3, com os CSV e o SQL dentro do documento | `infra/terraform/iam_airflow.tf`, Seção 18 do relatório |
 
 ---
 
@@ -190,6 +191,28 @@ a recalcular. Virou emenda no ADR, não correção silenciosa, porque a previsã
 a decisão certa: eu previ reúso onde a separação de identidades proibia reúso, e foi a própria trava
 que me parou.
 
+**Nada falha enquanto não roda, e a trava certa é que avisa (13/12/2026).** A DAG do resumo foi
+escrita em 08/12 apontando para `llm/resumos/` no S3. A política do Airflow dava escrita em
+`bronze/*`, nos prefixos do dbt, nos de controle e em `ml/*`, e em nada mais. Durante cinco dias o
+projeto teve uma peça pronta, com 30 testes verdes, que não tinha permissão de fazer a única coisa
+que ela existe para fazer. Nenhum teste pegaria: teste não pede permissão à AWS, e a permissão é o
+que faltava.
+
+Duas lições, e a segunda eu não esperava. A primeira: **peça que grava fora do caminho já conhecido
+precisa da política junto, no mesmo commit.** A segunda: foi a trava que avisou. A camada 1 do
+guardrail (identidade que só faz o que está escrito) transformou um caminho não autorizado num erro
+alto e claro, em vez de uma gravação silenciosa em lugar nenhum. É a segunda vez na fase que uma
+separação de identidades para uma peça nova, e as duas vezes o aprendizado foi o mesmo: a trava que
+incomoda é a que funciona.
+
+**`dags test` responde a pergunta "este código roda?", não "esta DAG rodaria?" (13/12/2026).** Com a
+permissão concedida, a task `publicar` foi limpa para rodar sozinha e ficou presa em `queued`. A DAG
+estava pausada, e nunca tinha deixado de estar: o `dags test` executa no próprio processo da CLI e
+ignora a pausa, enquanto o scheduler não olha DAG pausada. Os três degraus da medição rodaram por
+causa disso, e eu li aquilo como "a DAG roda". Rodava o código; a DAG, não. Despausar, deixar o
+scheduler trabalhar e pausar de novo resolveu, e a ponte com o Power BI é direta: executar a consulta
+no Power Query não é o mesmo que a atualização agendada estar ligada.
+
 **Afirmação sobre o fim da série envelhece calada (10 e 13/12/2026).** O pipeline construiu
 2026-10 sozinho, como a spec 3.5 promete, e três lugares continuaram dizendo "2024-01 a 2026-09":
 o Anexo A das perguntas-ouro, o `RECORTE_DOS_DADOS` do `include/llm/config.py` e, por causa dele, o
@@ -279,7 +302,7 @@ dicionário) está **escrita e proposta**, a 4 (DAG do resumo) está **construí
 | # | pendência | de quem | por quê |
 |---|---|---|---|
 | 1 | ~~Passo 5: as 10 lacradas entram no repositório~~ **FEITO em 10/12/2026**, commit `8b6c5be` | foi dele, como tinha de ser | o ciclo das perguntas-ouro fechou; o 9/9 agora é auditável por qualquer pessoa |
-| 2 | **Rodar o resumo mensal de verdade**, e registrar os números e o custo | **Ronald**, no terminal dele | gasta (Athena e uma chamada ao modelo) e precisa da sessão da AWS. O SQL nunca rodou: ver Seção 11.7 do relatório |
+| 2 | ~~Rodar o resumo mensal de verdade~~ **FEITO em 13/12/2026**: rodou nos três degraus e publicou `resumo-2026-10.md` no S3 ($0,03437, 24 números conferidos). Achou duas coisas: a permissão de escrita que nunca existiu e a pausa que o `dags test` ignora | ele autorizou cada degrau e rodou o `terraform apply` | Seção 18 do relatório de validação |
 | 3 | ~~Aplicar o ADR 0025 e confirmar com as 24 abertas~~ **FEITO**: as `description` em 10/12/2026 (+627 caracteres, ~157 tokens), a rodada no mesmo dia ($0,35368) e a conferência das 5 pendentes em **13/12/2026**, fechando **24/24** | rodada dele, conferência dos dois | o que se sabe do agente agora foi medido com o dicionário corrigido. A **lacrada**, não: o 9/9 segue medido com o dicionário incompleto (Seção 16.5) |
 | 4 | **Abrir o app no navegador** (`./scripts/subir_app.sh`) | **Ronald** | depende da sessão SSO dele |
 | 5 | ~~UX do app~~ **FEITA em 09/12/2026**, em duas rodadas de revisão dele | Ronald listou, Claude fez | Seção 13 do relatório de validação |

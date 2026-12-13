@@ -1420,3 +1420,100 @@ Suíte: **290 testes passando no Mac** (284 distintos), com sete guardas novas:
    destaque e a barra some; nada deixa de funcionar, porque a escolha mora no `session_state` e o
    número está no texto. A mesma fragilidade já estava assumida na conversa, e está escrita na
    folha.
+
+---
+
+## 18. O resumo mensal rodou e foi publicado (13/12/2026)
+
+Construído em 08/12, medido e publicado em 13/12. Entre uma coisa e outra ele passou cinco dias como
+"construído e não medido", e o que apareceu quando ele finalmente rodou vale mais que o arquivo que
+ele gravou.
+
+### 18.1 Os três degraus, e por que eles existiram nessa ordem
+
+| degrau | o que é | custo |
+|---|---|---|
+| 1. `mostrar_sql_do_resumo.py 2026-10` | ler as duas consultas antes de qualquer gasto | zero, não toca na AWS |
+| 2. DAG com `gastar = False` | mede de verdade no Athena e mostra os CSV, sem chamar o modelo e sem publicar | só a varredura |
+| 3. DAG com `gastar = True` | a narrativa, a conferência e a gravação no S3 | $0,03437 |
+
+O degrau 2 é o que fez a autorização do 3 ser informada: os números já estavam na tela antes de
+qualquer chamada paga.
+
+### 18.2 Os números de outubro de 2026, que nunca tinham existido
+
+| métrica | 2026-10 | 2026-09 | variação | 2025-10 | variação |
+|---|---|---|---|---|---|
+| corridas | 22.708.797 | 20.984.872 | +8,22% | 21.306.417 | +6,58% |
+| take rate | 22,83% | 22,36% | +0,46 **pp** | 20,75% | +2,07 **pp** |
+| receita por milha | $5,82 | $5,70 | +2,11% | $5,38 | +8,14% |
+
+**Uma conferência que caiu de graça:** as corridas de outubro deram exatamente os **22.708.797** que
+o agente respondeu na H01 em 10/12, por outro caminho (o SQL que o modelo escreveu sozinho, sobre
+outra tabela). Dois caminhos independentes, o mesmo dígito.
+
+**Uma pergunta que a Fase 5 deixou em aberto, agora respondível:** a previsão de produção para
+2026-10 era 22.156.449, e o realizado foi 22.708.797, ou seja, a previsão ficou ~2,4% abaixo. Fica
+como **não verificado** porque o backtest usa `qtd_corridas_real` e estes números usam
+`qtd_corridas`, e as duas colunas já divergiram em cerca de mil corridas em outros meses. A
+conferência honesta é uma consulta, e não foi feita.
+
+### 18.3 A falha: uma permissão que nunca existiu
+
+O `publicar` morreu com `AccessDenied` no `PutObject` em
+`llm/resumos/resumo-2026-10.md`. O `iam_airflow.tf` dava escrita em `bronze/*`, nos prefixos do dbt,
+nos de controle e em `ml/*`. Nada em `llm/*`. A DAG foi escrita em 08/12 já apontando para esse
+caminho, e cinco dias se passaram sem ninguém notar, porque **nada falha enquanto não roda**.
+
+A camada 1 do guardrail fez o que foi desenhada para fazer: a identidade só executa o que está
+escrito na política. É a segunda vez nesta fase que uma trava de identidade para uma peça nova (a
+primeira foi o `athena.executar`, com o workgroup do agente, na emenda do ADR 0024).
+
+Conserto: bloco `ResumosLerEGravarSemApagar` no `iam_airflow.tf`, com `GetObject`, `PutObject` e
+`AbortMultipartUpload` em `llm/*`, **sem** `DeleteObject`, pela mesma razão da Bronze e dos modelos
+(resumo publicado é registro; rodar o mesmo mês de novo sobrescreve com `PutObject`). Plan de 0 a
+adicionar, 1 a mudar, 0 a destruir, aplicado por ele.
+
+### 18.4 A segunda descoberta: `dags test` não olha pausa
+
+Com a permissão concedida, a task `publicar` foi limpa para rodar sozinha e reaproveitar a narrativa
+já paga. Ela ficou `queued` e não saiu do lugar.
+
+A causa: a DAG está **pausada**, e nunca deixou de estar. O `airflow dags test` executa o DAG no
+próprio processo da CLI e **ignora a pausa**, que é justamente por isso que os degraus 1 a 3 rodaram.
+O scheduler, ao contrário, não olha DAG pausada: a execução enfileirada ficou esperando alguém que
+nunca ia chegar.
+
+A lição é a mesma da fase inteira, outra vez: **a ferramenta responde a pergunta que ela entende.**
+`dags test` responde "este código roda?"; ele não responde "esta DAG rodaria em produção?". As duas
+perguntas são diferentes e só a segunda depende da pausa, do scheduler e do Asset.
+
+Solução aplicada: despausar, deixar o scheduler rodar a task, **pausar de novo** (conferido:
+`is_paused = t`). Não havia risco de disparo automático nesse intervalo, porque o gatilho é o Asset
+`gold_previsao` e quem o publica é a `ml_forecast`, que também está pausada.
+
+### 18.5 O que foi publicado
+
+```
+s3://rmartins-rideshare-lake/llm/resumos/resumo-2026-10.md
+9.139 bytes · {"publicado": true, "numeros_citados": 24, "dolares": 0.03437}
+```
+
+O documento não é só a narrativa. Na ordem: o cabeçalho dizendo que os números não foram escritos
+pelo modelo, os dois parágrafos, os dois CSV byte a byte como o modelo os recebeu, e as duas
+consultas. **Quem audita compara a frase com o CSV e o CSV com o SQL, sem acesso nenhum ao Airflow**,
+que é o que torna o arquivo uma evidência em vez de um texto bonito.
+
+A narrativa respeitou as três regras que mais importam: `pp` no take rate (regra 4), nenhuma
+explicação de causa (regra 6) e "as cinco" por extenso em vez de "as 5" (regra 3). Os 24 números
+citados foram conferidos um a um contra os CSV antes da gravação.
+
+### 18.6 A estimativa de custo errou de novo, na mesma direção
+
+Estimado "menos de $0,02 por rodada", custou **$0,03437**. A causa está medida: **1.352 tokens de
+saída**, porque a saída inclui a deliberação do modelo, não só as 130 palavras da narrativa. É o
+mesmo erro de 06/12/2026 (estimei $0,22 a $0,27 para a rodada das 24 e ela custou $0,37809), e pela
+mesma razão: contar a entrada, que é fácil de ver, e subestimar a saída, que é a ponta cara.
+
+O docstring da DAG foi corrigido para dizer o número **medido** e para registrar que a varredura do
+Athena continua não medida (a DAG não registra bytes varridos).

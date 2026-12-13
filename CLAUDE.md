@@ -10,8 +10,8 @@ Fase 5 fechada em 22/11/2026 (gate no Windows): modelo venceu o baseline em 6 de
 commit e065e6f. Sem pendências: a conferência do realizado (126.277.028) fechou em 23/11/2026.
 Fase 6 em 13/12/2026: agente medido (9/9 pontuáveis nas lacradas, com o dicionário ainda incompleto), passo 5 feito,
 app no ar em modo demonstração (ADR 0026), ADR 0025 aplicado e rodada das 24 abertas fechada em 24/24.
-Pendências e quem as resolve: docs/aprendizados/fase-6.md, Seção 7. Falta rodar o resumo mensal no Athena,
-./scripts/testar.sh com Docker ligado, o gate de domínio e o PR.
+O resumo mensal rodou e publicou no S3 em 13/12/2026. Pendências e quem as resolve:
+docs/aprendizados/fase-6.md, Seção 7. Falta ./scripts/testar.sh com Docker ligado, o gate de domínio e o PR.
 
 ## Objetivo duplo (inegociável)
 1. Construir o sistema com qualidade de mercado.
