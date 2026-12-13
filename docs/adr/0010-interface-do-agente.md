@@ -169,3 +169,55 @@ O app continua **não publicado** (o risco de credencial de vida longa é o mesm
 `@st.cache_resource` continua sendo parede estrutural, e a tela em si continua sem teste de
 renderização: o que tem teste são as guardas, agora em dois arquivos
 (`test_app_guardas.py` e `test_app_tema.py`, 9 guardas novas).
+
+---
+
+## Emenda de 13/12/2026: a primeira tela é a ação, e a versão pública mostra uma resposta por vez
+
+A lista de ajustes foi dele, com critérios de aceite escritos; o Claude achou as colisões com o que
+já estava decidido, propôs cada saída e implementou. O registro completo, com o antes e o depois de
+cada bloco, está na **Seção 17** de `docs/validacao/fase-6.md`.
+
+### 1. O contexto saiu da frente da ação
+
+Três painéis recolhidos e três chips vinham antes das perguntas, e o resultado era uma primeira tela
+feita de coisas para abrir. Agora o contexto do dado cabe em **duas linhas** no topo (uma de
+metadados, uma de confiança), e os três painéis viraram abas sob "Sobre o projeto", **depois** da
+resposta. O texto deles é o mesmo, palavra por palavra: só o lugar mudou.
+
+O que **não** saiu do topo no modo vivo: o chip do gasto da sessão e a frase da independência entre
+perguntas. O primeiro porque a emenda de 09/12 decidiu que o custo mora no chip e no campo; a
+segunda porque lá o histórico existe. No modo demonstração a frase não faz falta, porque cada clique
+substitui a resposta anterior e não há conversa para sugerir continuidade.
+
+### 2. Uma resposta por vez, e nenhum elemento desativado
+
+Na versão pública, clicar num cartão **substitui** a resposta anterior. Empilhar respostas gravadas
+fazia a página crescer para baixo e, clicando duas vezes no mesmo cartão, mostrava a mesma resposta
+duas vezes, como se o agente tivesse sido perguntado de novo. Ele não foi: nada é consultado ali.
+
+O `st.chat_input(disabled=True)` saiu. Campo desativado promete uma ação que a página não tem, com o
+motivo escrito dentro do próprio campo, que é onde ninguém lê. No lugar ficou uma linha dizendo onde
+a pergunta livre existe de verdade. Tem guarda: nenhum `disabled=True` fixo na árvore do app.
+
+### 3. O que a tela afirma continua sendo auditável
+
+Duas travas novas, as duas sobre evidência e não sobre aparência:
+
+- a **etiqueta** de cada cartão (`CONTAGEM`, `RANKING`, `CONCEITO`, `RECUSA`) é derivada da resposta
+  gravada (`situacao` e número de linhas), nunca do texto da pergunta. Rótulo escrito à mão sobre
+  dado que muda não falha: passa a mentir;
+- o **SQL** aparece quebrado em linhas pelo `sqlglot` com `pretty=True`, que só mexe em espaço em
+  branco, e volta ao texto cru se o parse falhar. A tela diz "SQL executado no Athena", e tem de ser
+  esse.
+
+### O que esta emenda corrige do que a anterior afirmava
+
+Dois fatos da emenda de 09/12 envelheceram, e ficam corrigidos aqui:
+
+1. "O app continua **não publicado**" deixou de valer em 10/12/2026 ([ADR 0026](0026-app-publico-em-modo-demonstracao.md)): ele está no ar em modo
+   demonstração, em https://agente-rideshare.streamlit.app.
+2. "A tela em si continua **sem teste de renderização**" também deixou de valer: o `AppTest` do
+   Streamlit roda o script inteiro sem navegador e devolve a árvore de elementos, e é com ele que a
+   revisão de 13/12 foi conferida (Seção 17.3 do relatório). O que ele **não** mede é geometria:
+   "cabe sem rolar em 1280×800" continua sendo conferência de pessoa.

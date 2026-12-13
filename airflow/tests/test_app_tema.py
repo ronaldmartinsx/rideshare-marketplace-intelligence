@@ -77,6 +77,73 @@ def constantes(caminho: Path) -> dict[str, object]:
     return valores
 
 
+def ambiente_isolado(caminho: Path, nomes: set[str]) -> dict[str, object]:
+    """Executa SÓ as funções pedidas e as constantes literais do arquivo, num espaço vazio.
+
+    POR QUE ISTO EXISTE. `app/componentes.py` importa streamlit, que não está no ambiente de teste
+    (36 dependências, e não roda no contêiner do Airflow). Mas várias funções dele são puras:
+    formatam data, número e etiqueta, sem tocar na tela. Elas merecem teste de COMPORTAMENTO, não
+    só de texto do código.
+
+    A saída: a árvore é filtrada, sobra o que não depende de nada, e isso é compilado e executado
+    sozinho. Se uma dessas funções um dia passar a chamar `st.`, este ajudante falha com
+    NameError, e a falha é informativa: a função deixou de ser pura.
+    """
+    arvore = ast.parse(_texto(caminho))
+    corpo: list[ast.stmt] = []
+    for no in arvore.body:
+        if isinstance(no, ast.ImportFrom) and no.module == "__future__":
+            corpo.append(no)
+        elif isinstance(no, ast.Assign):
+            try:
+                ast.literal_eval(no.value)
+            except ValueError:
+                continue
+            corpo.append(no)
+        elif isinstance(no, ast.FunctionDef) and no.name in nomes:
+            corpo.append(no)
+
+    espaco: dict[str, object] = {}
+    exec(compile(ast.Module(body=corpo, type_ignores=[]), str(caminho), "exec"), espaco)  # noqa: S102
+    faltando = nomes - set(espaco)
+    assert not faltando, f"não achei no {caminho.name}: {sorted(faltando)}"
+    return espaco
+
+
+def textos_de_codigo(caminho: Path) -> list[str]:
+    """Todo texto que o arquivo pode EXIBIR: literais de string, menos as docstrings.
+
+    A primeira versão desta guarda lia o arquivo inteiro e reprovava por causa do exemplo escrito
+    na docstring do `periodo_curto` (`"`2024-01`, `2026-10` vira..."`). Seria o terceiro teste
+    desta fase a casar com a própria explicação: já aconteceu com o guard do `session_state` e com
+    a contagem do `subir_app.sh`. Exemplo em docstring não vai parar na tela de ninguém; string de
+    código, sim. Comentário também não entra, porque a árvore nem o enxerga.
+    """
+    arvore = ast.parse(_texto(caminho))
+    docstrings = {
+        id(no.body[0].value)
+        for no in ast.walk(arvore)
+        if isinstance(no, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        and no.body
+        and isinstance(no.body[0], ast.Expr)
+        and isinstance(no.body[0].value, ast.Constant)
+        and isinstance(no.body[0].value.value, str)
+    }
+    return [
+        no.value for no in ast.walk(arvore)
+        if isinstance(no, ast.Constant) and isinstance(no.value, str)
+        and id(no) not in docstrings
+    ]
+
+
+def fonte_da_funcao(caminho: Path, nome: str) -> str:
+    (funcao,) = [
+        no for no in ast.walk(ast.parse(_texto(caminho)))
+        if isinstance(no, ast.FunctionDef) and no.name == nome
+    ]
+    return ast.unparse(funcao)
+
+
 # ---------------------------------------------------------------------------
 # 1. As duas cópias da mesma verdade
 # ---------------------------------------------------------------------------
@@ -242,3 +309,98 @@ def test_os_exemplos_clicaveis_continuam_existindo():
     exemplos = constantes(CAMINHO_COMPONENTES)["EXEMPLOS"]
     assert len(exemplos) >= 3
     assert all(e.strip().endswith("?") for e in exemplos), "exemplo é pergunta"
+
+# ---------------------------------------------------------------------------
+# 5. A revisão de tela de 13/12/2026
+# ---------------------------------------------------------------------------
+
+
+@precisa_do_repo
+def test_a_etiqueta_do_cartao_vem_da_situacao_e_nao_do_texto_da_pergunta():
+    """A etiqueta é consequência do que a execução produziu, não um rótulo escrito por cima.
+
+    Casar por pedaço do texto da pergunta ("JFK" é contagem, "5 zonas" é ranking) funcionaria hoje
+    e ficaria errado em silêncio no dia em que as quatro fossem regravadas com outras palavras. É o
+    formato de defeito que esta fase achou três vezes: nada falha, só passa a mentir.
+    """
+    etiqueta = ambiente_isolado(
+        CAMINHO_COMPONENTES, {"etiqueta_do_comportamento"}
+    )["etiqueta_do_comportamento"]
+
+    assert etiqueta("ok", 1) == "CONTAGEM"
+    assert etiqueta("ok", 5) == "RANKING"
+    assert etiqueta("conceito", None).startswith("CONCEITO")
+    assert etiqueta("nao_respondivel", None).startswith("RECUSA")
+    assert etiqueta("barrado", None)
+    assert etiqueta("erro_no_athena", None)
+
+    fonte = fonte_da_funcao(CAMINHO_COMPONENTES, "etiqueta_do_comportamento").lower()
+    for pedaco in ("jfk", "take rate", "zonas", "cancel"):
+        assert pedaco not in fonte, (
+            f"a etiqueta voltou a depender do texto da pergunta ({pedaco!r}): regravar as quatro "
+            "respostas deixaria o rótulo errado sem nada falhar."
+        )
+
+
+@precisa_do_repo
+def test_data_numero_e_periodo_saem_em_portugues():
+    """Formatação é trabalho de tela, e a tela toda fala português. Os dígitos são os mesmos."""
+    espaco = ambiente_isolado(
+        CAMINHO_COMPONENTES, {"data_br", "numero_br", "mes_curto", "periodo_curto"}
+    )
+
+    assert espaco["data_br"]("2026-12-09") == "09/12/2026"
+    assert espaco["numero_br"](16198) == "16.198"
+    assert espaco["numero_br"](374883) == "374.883"
+    assert espaco["mes_curto"]("2024-01") == "jan/2024"
+    assert espaco["periodo_curto"]("2024-01", "2026-10") == "jan/2024–out/2026"
+
+
+@precisa_do_repo
+def test_o_recorte_da_tela_nao_esta_escrito_a_mao_em_lugar_nenhum():
+    """A linha de metadados do topo é DERIVADA do config, e tem de continuar sendo.
+
+    Em 10/12/2026 a página pública anunciou um recorte que o dado desmentia, porque o mês estava
+    copiado em dois lugares e só um foi atualizado. Um mês escrito à mão dentro de `app/` é esse
+    defeito esperando para acontecer de novo, agora num texto que o visitante lê primeiro.
+    """
+    sys.path.insert(0, str(RAIZ / "airflow"))
+    from include.llm import config
+
+    de, ate = config.RECORTE_DOS_DADOS
+    proibidos = {de, ate, "jan/2024"}
+    for arquivo in sorted((RAIZ / "app").glob("*.py")):
+        for texto in textos_de_codigo(arquivo):
+            for proibido in proibidos:
+                assert proibido not in texto, (
+                    f"{arquivo.name} tem {proibido!r} escrito à mão em {texto[:60]!r}. O recorte "
+                    "vem do config.RECORTE_DOS_DADOS, que é o único lugar que diz quando foi "
+                    "conferido."
+                )
+
+
+@precisa_do_repo
+def test_a_assinatura_do_rodape_e_grande_o_bastante_para_ser_lida():
+    """A 16 px o sinal da marca parecia caractere quebrado, e assinatura ilegível é pior que nenhuma."""
+    sinal = constantes(CAMINHO_COMPONENTES)["_SINAL_MARCA"]
+    altura = re.search(r'height="(\d+)"', str(sinal))
+    assert altura, "o SVG da assinatura perdeu o atributo height"
+    assert int(altura.group(1)) >= 24, (
+        f"a assinatura do rodapé está com {altura.group(1)}px: a 16px ela lê como glifo quebrado."
+    )
+
+
+@precisa_do_repo
+def test_o_sql_mostrado_na_tela_continua_sendo_o_executado():
+    """`sql_para_ler` só pode mexer em espaço em branco, e tem de voltar ao texto cru se falhar.
+
+    A tela afirma "SQL executado no Athena". Mostrar ali uma consulta reescrita seria a mesma
+    categoria de defeito que esta fase consertou o tempo todo, com a agravante de estar numa página
+    pública: a evidência deixaria de ser evidência sem nada falhar.
+    """
+    fonte = fonte_da_funcao(CAMINHO_COMPONENTES, "sql_para_ler")
+    assert "pretty=True" in fonte, "a formatação do SQL saiu do sqlglot"
+    assert "return sql" in fonte, (
+        "sql_para_ler não volta mais ao texto cru quando o parse falha: uma consulta que o sqlglot "
+        "não entenda sumiria da tela em vez de aparecer como está."
+    )

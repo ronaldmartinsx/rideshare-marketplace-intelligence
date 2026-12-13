@@ -217,6 +217,157 @@ h1 {{
 }}
 .ag-aviso-custo b {{ color: var(--ag-tinta-2); font-weight: 500; }}
 
+/* ---------------------------------------------------------------------------
+   A FAIXA DE CONTEXTO DO TOPO (13/12/2026), que substituiu os três chips.
+   Duas linhas, as duas em mono, porque as duas são METADADO e não leitura: a de cima diz de que
+   dado se trata, a de baixo diz o que impede o agente de mentir. A diferença entre elas é só de
+   tinta, para a segunda não competir com o título.
+   --------------------------------------------------------------------------- */
+.ag-meta {{
+  font-family: var(--ag-mono); font-size: {tp['nota']}px; line-height: 1.6;
+  color: var(--ag-tinta-3); margin: {esp['sm']}px 0 {esp['xs']}px;
+}}
+.ag-meta a {{ color: var(--ag-tinta-2); text-decoration: none; border-bottom: 1px solid var(--ag-fio-controle); }}
+.ag-meta a:hover {{ border-bottom-color: var(--ag-marca); }}
+.ag-confianca {{
+  font-family: var(--ag-mono); font-size: {tp['nota']}px; line-height: 1.6;
+  color: var(--ag-tinta-2); margin: 0 0 {esp['lg']}px;
+}}
+/* O separador fica mais claro que o texto: ele organiza, não informa. */
+.ag-meta .ag-sep, .ag-confianca .ag-sep {{ color: var(--ag-fio-controle); margin: 0 {esp['xs']}px; }}
+
+/* O aviso de demonstração: UMA linha, com fio lateral de atenção em vez de caixa cheia. Caixa
+   grande de aviso no topo empurra a ação principal para fora da primeira tela, que é justamente o
+   que esta revisão veio resolver. O que ele afirma continua sendo o mesmo. */
+.ag-demo {{
+  border-left: 2px solid {t.atencao};
+  padding: 2px 0 2px {esp['md']}px;
+  margin: 0 0 {esp['lg']}px;
+  font-family: var(--ag-mono); font-size: {tp['nota']}px; line-height: 1.6;
+  color: var(--ag-tinta-2);
+}}
+.ag-demo strong {{ color: var(--ag-tinta); font-weight: 500; }}
+
+/* ---------------------------------------------------------------------------
+   OS CARTÕES DE PERGUNTA
+   A etiqueta diz o COMPORTAMENTO que aquele clique demonstra (contagem, ranking, conceito,
+   recusa), e é ela que faz a grade valer mais que quatro botões: quem chega de fora vê, sem
+   clicar, que recusar é uma das coisas que o agente faz.
+   --------------------------------------------------------------------------- */
+.ag-etiqueta {{
+  display: inline-block;
+  font-family: var(--ag-mono); font-size: 11px; font-weight: 500;
+  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--ag-tinta-3);
+}}
+
+/* O DESTAQUE DO CARTÃO ESCOLHIDO usa `:has()` sobre o contêiner com borda do Streamlit, que é
+   `data-testid` interno (mesma fragilidade já assumida na conversa, algumas regras abaixo). Se o
+   nome mudar de versão, o cartão perde o destaque e NADA deixa de funcionar: a escolha continua
+   no session_state e a resposta continua aparecendo. Fio e superfície, nunca fundo invertido. */
+[data-testid="stVerticalBlockBorderWrapper"]:has(.ag-cartao-marca) {{
+  border-color: var(--ag-fio-controle) !important;
+  background: var(--ag-elevada);
+}}
+.ag-cartao-marca {{ display: none; }}
+
+/* O botão do cartão não é bloco de marca: ele é texto que se pode clicar. Fundo da superfície,
+   texto alinhado à esquerda e quebra de linha liberada, porque pergunta truncada obriga a
+   adivinhar o que o clique vai perguntar. */
+[data-testid="stVerticalBlockBorderWrapper"]:has(.ag-cartao-marca) .stButton button,
+[data-testid="stVerticalBlockBorderWrapper"]:has(.ag-etiqueta) .stButton button {{
+  text-align: left; justify-content: flex-start;
+  white-space: normal; height: auto; min-height: 0;
+  padding: {esp['xs']}px 0; border: none; background: transparent;
+  color: var(--ag-tinta); font-weight: 500; line-height: 1.45;
+}}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.ag-etiqueta) .stButton button p {{
+  white-space: normal; line-height: 1.45;
+}}
+
+/* No celular a grade vira uma coluna. Escopo fechado na linha dos cartões, para não empilhar
+   nenhuma outra linha de colunas da página. */
+@media (max-width: 640px) {{
+  [data-testid="stHorizontalBlock"]:has(.ag-etiqueta) {{ flex-direction: column; }}
+}}
+
+/* ---------------------------------------------------------------------------
+   AS TRÊS CARAS DE UMA RESPOSTA
+   --------------------------------------------------------------------------- */
+/* RECUSA. Fio lateral âmbar e ícone, discreto de propósito: recusar é comportamento esperado, e
+   pintar isso como erro ensinaria a coisa errada a quem está vendo o app pela primeira vez. */
+.ag-recusa {{
+  display: flex; gap: {esp['md']}px; align-items: flex-start;
+  border-left: 3px solid {t.atencao};
+  background: {t.atencao_veu};
+  border-radius: 0 var(--ag-raio) var(--ag-raio) 0;
+  padding: {esp['md']}px {esp['lg']}px;
+  margin: {esp['sm']}px 0;
+  color: var(--ag-tinta-2); font-size: {tp['corpo']}px; line-height: 1.55;
+}}
+.ag-recusa__icone {{ flex: none; color: {t.atencao}; line-height: 1.55; }}
+.ag-recusa__titulo {{
+  display: block; font-family: var(--ag-mono); font-size: 11px; font-weight: 500;
+  letter-spacing: .12em; text-transform: uppercase; color: {t.atencao};
+  margin-bottom: {esp['xs']}px;
+}}
+
+/* A TABELA DO RESULTADO, com barra na coluna de valor. É a "tabela com barra" do Bancada, que
+   não tinha sido portada: fio e espaço, número tabular à direita, e a barra como VÉU da marca
+   atrás do número, nunca como bloco colorido ao lado dele. */
+.ag-tabela {{
+  width: 100%; border-collapse: collapse; margin: {esp['md']}px 0 {esp['sm']}px;
+  font-family: var(--ag-mono); font-size: {tp['nota']}px;
+  font-variant-numeric: tabular-nums;
+}}
+.ag-tabela th {{
+  text-align: left; font-weight: 500; color: var(--ag-tinta-3);
+  letter-spacing: .06em; text-transform: uppercase; font-size: 11px;
+  border-bottom: 1px solid var(--ag-fio-controle);
+  padding: {esp['xs']}px {esp['sm']}px {esp['xs']}px 0;
+}}
+.ag-tabela td {{
+  color: var(--ag-tinta-2); border-bottom: 1px solid var(--ag-fio);
+  padding: {esp['xs']}px {esp['sm']}px {esp['xs']}px 0; white-space: nowrap;
+}}
+.ag-tabela__num, .ag-tabela__valor {{ text-align: right; color: var(--ag-tinta); }}
+/* A célula com barra: a barra é posicionada atrás do número, encostada à direita. */
+.ag-tabela__valor {{ position: relative; }}
+.ag-tabela__barra {{
+  position: absolute; right: {esp['sm']}px; top: 50%; transform: translateY(-50%);
+  height: 10px; background: {t.marca_veu}; border-right: 2px solid var(--ag-marca);
+  z-index: 0;
+}}
+.ag-tabela__valor span:last-child {{ position: relative; z-index: 1; }}
+
+/* A LINHA DE MÉTRICAS, que substituiu seis `st.metric` (13/12/2026). Seis números grandes dentro
+   de um expander técnico davam a eles o mesmo peso da resposta. Três importam para quem audita
+   (custo, bytes, tentativas); o resto é detalhe de instrumentação e vai na linha de baixo. */
+.ag-metricas {{
+  font-family: var(--ag-mono); font-size: {tp['nota']}px; line-height: 1.6;
+  color: var(--ag-tinta); margin: {esp['sm']}px 0 0;
+}}
+.ag-metricas--detalhe {{
+  font-family: var(--ag-mono); font-size: 11px; line-height: 1.6;
+  color: var(--ag-tinta-3); margin: 0 0 {esp['sm']}px;
+}}
+
+/* O convite para rodar localmente, no lugar do campo de pergunta desativado do modo demonstração.
+   Campo desativado promete uma ação que não existe ali; uma linha com o caminho real não promete. */
+.ag-convite-local {{
+  font-family: var(--ag-mono); font-size: {tp['nota']}px; line-height: 1.6;
+  color: var(--ag-tinta-3); margin: {esp['lg']}px 0 0;
+}}
+
+/* Subtítulo discreto das abas do fim da página: ele separa o conteúdo secundário sem abrir outra
+   caixa, que é a regra de separar por espaço e fio. */
+.ag-secundario {{
+  font-family: var(--ag-mono); font-size: {tp['nota']}px; font-weight: 500;
+  letter-spacing: .14em; text-transform: uppercase; color: var(--ag-tinta-3);
+  border-top: 1px solid var(--ag-fio);
+  margin: {esp['xxl']}px 0 {esp['sm']}px; padding-top: {esp['lg']}px;
+}}
+
 /* Rodapé de assinatura. Separado do conteúdo por FIO, nunca por inversão de fundo: é a regra do
    Footer do Bancada. Acromático, porque a cor pertence ao dado. */
 .ag-rodape {{
@@ -241,7 +392,7 @@ h1 {{
 /* Glifo de plataforma: acompanha o nome, herda a tinta, não entra em círculo preenchido. São as
    três regras que o Bancada põe sobre marca de terceiro. */
 .ag-rodape__plataforma {{ display: inline-flex; align-items: center; gap: {esp['xs']}px; }}
-.ag-rodape__sinal {{ flex: none; color: var(--ag-tinta-2); margin-top: 2px; }}
+.ag-rodape__sinal {{ flex: none; color: var(--ag-tinta-2); margin-top: 2px; opacity: 1; }}
 </style>
 """,
         unsafe_allow_html=True,

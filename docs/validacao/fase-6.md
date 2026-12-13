@@ -1328,3 +1328,95 @@ Três limites, e eles valem mais que o número:
    gasta; não foi feito, e por isso fica marcado aqui como **não verificado**.
 3. **24/24 é sobre acerto, não sobre guardrail.** Quem prova que o agente obedece continua sendo a
    suíte de testes, e nenhuma pergunta-ouro tenta burlar as 6 regras do validador.
+
+---
+
+## 17. A segunda revisão da tela: hierarquia e primeira tela (13/12/2026)
+
+A lista foi dele, com nove blocos e critérios de aceite escritos. A implementação é do Claude. O
+objetivo declarado: **em poucos segundos, quem abre o app entende o que o agente faz**, porque o
+público principal da página pública é recrutador e gente de dados olhando portfólio.
+
+### 17.1 A ordem da página, antes e depois
+
+| antes (09 a 10/12) | depois (13/12) |
+|---|---|
+| eyebrow `AGENTE DA GOLD · NL2SQL` | eyebrow `AGENTE DE DADOS · TEXTO → SQL` |
+| três chips (recorte, tabelas, gasto) | uma linha de metadados em mono, mais uma linha de confiança |
+| `st.info` de quatro linhas no modo demonstração | uma linha com fio âmbar |
+| chip "respostas gravadas" + "nenhuma pergunta ainda" + "cada pergunta é independente" | nada disso no modo demonstração: o aviso aparece **uma vez** |
+| três expanders de contexto ANTES da conversa | `st.tabs` ("O que ele responde", "Por dentro", "Power BI") DEPOIS da resposta, sob "Sobre o projeto" |
+| quatro perguntas como `st.pills` | quatro cartões clicáveis em grade 2×2, com etiqueta de comportamento e texto inteiro |
+| respostas empilhadas como conversa | **uma resposta por vez**: o clique substitui a anterior |
+| `st.chat_input` desativado na versão pública | uma linha com o caminho para rodar localmente |
+| seis `st.metric` no painel técnico | uma linha com três números, e uma linha menor com o resto |
+| recusa com a cara de aviso azul | fio lateral âmbar e ícone, discreta |
+| ranking em parágrafo, com cinco números | parágrafo mais tabela com barra, na ordem da consulta |
+
+### 17.2 As cinco decisões que a lista obrigou a tomar, e por quê
+
+Cada uma é um lugar onde o pedido esbarrava numa garantia já registrada. As cinco foram levadas a
+ele antes de escrever código, e decididas por ele.
+
+| # | o pedido | o que colidia | decisão |
+|---|---|---|---|
+| 1 | trocar os três chips por uma linha de metadados | um dos chips é o **gasto da sessão**, e a emenda de 09/12 do ADR 0010 põe o custo no chip e no campo | a linha de metadados é só do dado; no modo vivo o gasto **continua** como chip |
+| 2 | remover "cada pergunta é independente" | no modo vivo o histórico existe, e sem a frase "e em agosto?" recebe resposta confiante sobre outra coisa | sai no demonstração (lá cada clique substitui a anterior), fica no vivo |
+| 3 | etiqueta por cartão (`CONTAGEM`, `RANKING`, `CONCEITO`, `RECUSA`) | casar por pedaço do texto da pergunta envelhece calado quando as quatro forem regravadas | a etiqueta é **derivada** da resposta gravada: `situacao` e número de linhas do resultado |
+| 4 | formatar o SQL em várias linhas | a tela afirma "SQL executado no Athena", e mostrar consulta reescrita seria evidência falsa | `sqlglot` com `pretty=True` (só espaço em branco), volta ao texto cru se o parse falhar, e a legenda diz isso |
+| 5 | os três painéis viram abas | `st.tabs` desenha as três abas de uma vez, então o `iframe` do Power BI passaria a carregar em toda abertura da página, para todo visitante | na aba fica o link, e o quadro só aparece depois de um clique |
+
+A nº 3 é a que mais interessa, porque é o defeito desta fase em outra roupa: um rótulo escrito à mão
+em cima de um dado que muda não falha, ele passa a mentir. A etiqueta agora é consequência do que a
+execução produziu, e tem teste de comportamento.
+
+### 17.3 Como a tela foi conferida sem navegador
+
+O `AppTest` do próprio Streamlit roda o script de cabo a rabo e devolve a árvore de elementos, sem
+servidor e sem browser. Em modo demonstração, com as respostas gravadas de verdade:
+
+```
+excecoes: []
+botoes  : ['Quantas corridas saíram do JFK...', 'Quais as 5 zonas...',
+           'O que significa take rate...', 'Quantas corridas foram canceladas...',
+           'Mostrar o relatório aqui']
+tabs    : ['O que ele responde', 'Por dentro', 'Power BI']
+chat_input: 0
+tem aviso de demo: 1
+```
+
+Clicando no cartão do ranking: nenhuma exceção, etiqueta `RANKING` na tela, tabela com barra
+desenhada, e a resposta aparece em **dois** elementos, que são a frase e a tabela, não duas cópias.
+Clicando **duas vezes** no mesmo cartão: continua em dois, ou seja, a duplicação acabou. Clicando
+depois na pergunta de cancelamento: a recusa aparece com o fio âmbar e **a resposta anterior some**,
+que é o "uma de cada vez" cobrado na lista. O painel técnico mostra
+`Custo $0,01435 · 0,8 MB varridos · 1 tentativa de SQL` e, na linha menor,
+`2 chamadas à API · 5 linhas no resultado · 16.198 tokens lidos do cache`, com o SQL em oito linhas.
+
+Suíte: **290 testes passando no Mac** (284 distintos), com sete guardas novas:
+
+| guarda | o que ela impede |
+|---|---|
+| a etiqueta vem da `situacao` | voltar a casar por texto da pergunta ("jfk", "take rate") |
+| data, número e período em português | `2026-12-09` e `16198` crus na tela |
+| o recorte não está escrito à mão em `app/` | repetir o app público anunciando mês velho (10/12) |
+| a assinatura tem 24 px ou mais | o sinal da marca lido como caractere quebrado |
+| `sql_para_ler` mantém `pretty` e a volta ao cru | consulta reescrita ocupando o lugar da executada |
+| nenhum `disabled=True` fixo na tela | widget que promete ação que a página não tem |
+| o aviso de demonstração aparece uma vez | dois avisos iguais, que fazem parar de ler os dois |
+| a demonstração desenha uma resposta, sem laço nem botão de limpar | voltar a empilhar resposta gravada como se fosse conversa |
+
+### 17.4 O que NÃO foi verificado
+
+1. **Os critérios de aceite em pixel.** "As 4 perguntas aparecem sem rolar em 1280×800" e "no
+   celular a primeira pergunta aparece em meia tela" não são mensuráveis pelo `AppTest`, que
+   devolve elementos e não geometria. Quem confere é ele, com a página aberta.
+2. **O modo vivo depois do `preparar()`.** Sem sessão SSO, o app para no caminho de erro que ele
+   mesmo tem (`Não consegui preparar o ambiente`), e isso foi conferido: nenhuma exceção vaza e o
+   topo desenha. O que está abaixo disso (chip do gasto, pills, campo de conversa, abas) só aparece
+   com credencial, e é a pendência 4.
+3. **O empilhamento de CSS no navegador.** Os seletores do cartão e da tabela usam `:has()` e
+   `data-testid`, que são internos do Streamlit. Se um deles mudar de versão, o cartão perde o
+   destaque e a barra some; nada deixa de funcionar, porque a escolha mora no `session_state` e o
+   número está no texto. A mesma fragilidade já estava assumida na conversa, e está escrita na
+   folha.

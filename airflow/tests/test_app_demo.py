@@ -314,3 +314,89 @@ def test_sem_arquivo_a_falha_diz_como_gravar(tmp_path: Path):
 
     with pytest.raises(FileNotFoundError, match="--gravar"):
         demo_mod.carregar(tmp_path / "nao-existe.json")
+
+# ---------------------------------------------------------------------------
+# 3. O que a tela pública promete depois da revisão de 13/12/2026
+# ---------------------------------------------------------------------------
+
+
+def _funcao(arvore: ast.Module, nome: str) -> ast.FunctionDef:
+    (funcao,) = [
+        no for no in ast.walk(arvore)
+        if isinstance(no, ast.FunctionDef) and no.name == nome
+    ]
+    return funcao
+
+
+def _chamadas(no: ast.AST) -> list[str]:
+    """Os nomes chamados dentro de um pedaço de árvore, como `componentes.rodape`."""
+    return [
+        ast.unparse(chamada.func)
+        for chamada in ast.walk(no)
+        if isinstance(chamada, ast.Call)
+    ]
+
+
+@precisa_do_repo
+def test_nenhum_elemento_desativado_na_tela():
+    """Widget desativado promete uma ação que a página não tem.
+
+    O modo demonstração tinha um `st.chat_input(disabled=True)` com o motivo escrito DENTRO do
+    campo, que é o lugar onde ninguém lê: a pessoa clica, nada acontece, e a explicação está no
+    texto cinza de dentro. No lugar dele ficou uma linha dizendo onde a pergunta livre existe de
+    verdade (rodar localmente).
+
+    O `disabled=estourou` do modo vivo CONTINUA valendo, e por isso o teste procura só a constante
+    `True`: lá o campo é desligado por um fato (o teto da sessão estourou), e a frase ao lado
+    explica. Aqui era desligado para sempre.
+    """
+    arvore = _arvore(CAMINHO_APP)
+    fixos = [
+        ast.unparse(chamada)
+        for chamada in ast.walk(arvore)
+        if isinstance(chamada, ast.Call)
+        for palavra in chamada.keywords
+        if palavra.arg == "disabled"
+        and isinstance(palavra.value, ast.Constant)
+        and palavra.value.value is True
+    ]
+    assert not fixos, (
+        f"voltou um elemento desativado para sempre na tela: {fixos}. Desativado é promessa que a "
+        "página não cumpre; uma linha com o caminho real não promete nada."
+    )
+
+
+@precisa_do_repo
+def test_o_aviso_de_demonstracao_aparece_uma_vez_so():
+    """Dois avisos dizendo a mesma coisa é o jeito mais rápido de alguém parar de ler os dois."""
+    arvore = _arvore(CAMINHO_APP)
+    avisos = [c for c in _chamadas(arvore) if c.endswith("aviso_de_demonstracao")]
+    assert len(avisos) == 1, f"o aviso de demonstração aparece {len(avisos)} vezes no app"
+
+
+@precisa_do_repo
+def test_a_demonstracao_mostra_uma_resposta_por_vez():
+    """Clicar num cartão SUBSTITUI a resposta anterior, em vez de empilhar como conversa.
+
+    POR QUE ISSO É GARANTIA E NÃO GOSTO. Empilhar respostas gravadas tem dois defeitos: a página
+    cresce para baixo até a ação principal sair da tela, e clicar duas vezes no mesmo cartão mostra
+    a mesma resposta duas vezes, como se o agente tivesse sido perguntado de novo. Ele não foi:
+    nada é consultado nesta página.
+
+    O teste cobra a FORMA de desenhar uma só (sem laço sobre histórico) e a ausência do botão de
+    limpar, que só faz sentido onde existe conversa para limpar.
+    """
+    tela = _funcao(_arvore(CAMINHO_APP), "_tela_de_demonstracao")
+
+    lacos = [no for no in ast.walk(tela) if isinstance(no, (ast.For, ast.While))]
+    assert not lacos, (
+        "a tela de demonstração voltou a desenhar um histórico em laço. Ali é uma resposta por "
+        "vez: a escolha mora em session_state['demo_escolhida'], e o clique troca o valor."
+    )
+
+    chamadas = _chamadas(tela)
+    assert not [c for c in chamadas if c.endswith("botao_limpar")], (
+        "o botão de limpar voltou ao modo demonstração, onde não há conversa para limpar"
+    )
+    assert any(c.endswith("cartoes_de_pergunta") for c in chamadas)
+    assert any(c.endswith("linha_para_rodar_local") for c in chamadas)

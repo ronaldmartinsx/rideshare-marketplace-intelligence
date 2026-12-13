@@ -39,7 +39,7 @@ RELATORIO_PBI = (
 
 # O sinal secundário da marca (direção A), igual ao rodapé do portfólio e do dashboard de frotas.
 _SINAL_MARCA = """\
-<svg viewBox="0 0 94 64" height="16" role="img" aria-label="Ronald Martins" style="display:block">
+<svg viewBox="0 0 94 64" height="24" role="img" aria-label="Ronald Martins" style="display:block">
   <rect fill="currentColor" x="11" y="20" width="4.8" height="32"/>
   <path d="M13.4 29A9.6 9.6 0 0 1 23.6 20.6" fill="none" stroke="currentColor" stroke-width="4.8"/>
   <rect x="38" y="20" width="4.6" height="32" fill="currentColor" opacity=".55"/>
@@ -119,29 +119,111 @@ def linha_chips(chips: Sequence[str]) -> None:
     st.markdown(f'<div class="ag-chips">{"".join(chips)}</div>', unsafe_allow_html=True)
 
 
-# ---------------------------------------------------------------------------
-# A faixa do modo demonstração
-# ---------------------------------------------------------------------------
-def faixa_de_demonstracao(gravado_em: str) -> None:
-    """Diz, antes de qualquer resposta, que elas são gravadas. E diz de quando.
+def numero_br(valor: int) -> str:
+    """`16198` vira `16.198`. Mesma fronteira do `dinheiro()`: formata, não calcula."""
+    return f"{valor:,}".replace(",", ".")
 
-    POR QUE ELA É FIXA E NÃO UM AVISO RECOLHIDO. Uma resposta gravada que apareça como se o agente
-    tivesse acabado de consultar o dado é registro fabricado, e nenhum rótulo escondido conserta
-    isso. A pessoa tem de saber ANTES de clicar, não depois de procurar.
 
-    O que a faixa afirma é verificável: o SQL, o custo e os MB varridos que ela mostra em cada
-    resposta são os daquela execução real, e o código que desenha a tela é o mesmo do app vivo.
+_MESES = ("jan", "fev", "mar", "abr", "mai", "jun",
+          "jul", "ago", "set", "out", "nov", "dez")
+
+
+def mes_curto(aaaa_mm: str) -> str:
+    """`2026-10` vira `out/2026`, para a linha de metadados caber numa linha só.
+
+    O ARGUMENTO VEM DO `config.RECORTE_DOS_DADOS`, nunca escrito aqui à mão. Esta tela já publicou
+    um recorte velho uma vez (10/12/2026): o mês estava copiado em dois lugares e só um foi
+    atualizado. Formato é trabalho de tela; qual é o mês é fato do dado.
     """
-    st.info(
-        f"**Modo demonstração.** As respostas abaixo foram **gravadas em {gravado_em}**, de uma "
-        "execução real do agente: o SQL, o custo e os megabytes varridos são os daquela execução. "
-        "Nada está sendo consultado agora, e por isso só as perguntas gravadas respondem.",
-        icon=":material/videocam:",
+    ano, _, mes = aaaa_mm.partition("-")
+    return f"{_MESES[int(mes) - 1]}/{ano}"
+
+
+def periodo_curto(de: str, ate: str) -> str:
+    """`2024-01`, `2026-10` vira `jan/2024–out/2026`."""
+    return f"{mes_curto(de)}–{mes_curto(ate)}"
+
+
+def _com_separador(itens: Sequence[str]) -> str:
+    return '<span class="ag-sep">·</span>'.join(itens)
+
+
+def linha_de_metadados(itens: Sequence[str], *, com_relatorio: bool = True) -> None:
+    """A linha cinza do topo: de que dado se trata, em uma linha, em mono.
+
+    SUBSTITUIU OS TRÊS CHIPS em 13/12/2026. Os chips eram três blocos com fio, alinhados, e
+    carregavam a mesma informação que cabe numa linha de texto: período, tabelas e ambiente. Três
+    caixas para dizer isso empurravam a ação principal (as perguntas) para fora da primeira tela.
+
+    O chip do GASTO não veio para cá, e isso é decisão: ele não é metadado do dado, é o estado da
+    sessão de quem está gastando. Ele continua como chip, no modo vivo, logo abaixo desta faixa.
+    """
+    partes = list(itens)
+    if com_relatorio:
+        partes.append(
+            f'<a href="{escape(RELATORIO_PBI)}" target="_blank" rel="noopener">Power BI</a>'
+        )
+    st.markdown(f'<div class="ag-meta">{_com_separador(partes)}</div>', unsafe_allow_html=True)
+
+
+def linha_de_confianca() -> None:
+    """O "como funciona por dentro" resumido numa linha, acima da dobra.
+
+    POR QUE ELA EXISTE. O painel com as três barreiras continua no fim da página, inteiro, mas ele
+    é recolhido: quem abre o app e vai embora em dez segundos nunca o vê. O que essa pessoa precisa
+    saber é que o número não foi escrito pelo modelo. Isso cabe em quatro afirmações curtas, e cada
+    uma delas é verificável no painel completo.
+    """
+    st.markdown(
+        '<div class="ag-confianca">'
+        + _com_separador(
+            (
+                "Só leitura",
+                "teto de 1 GiB por consulta",
+                "SQL validado antes de rodar",
+                "o número sempre vem do banco",
+            )
+        )
+        + "</div>",
+        unsafe_allow_html=True,
     )
 
 
 # ---------------------------------------------------------------------------
-# Painel 1: o que este agente responde
+# A faixa do modo demonstração
+# ---------------------------------------------------------------------------
+def data_br(iso: str) -> str:
+    """`2026-12-09` vira `09/12/2026`. A tela toda fala português, inclusive as datas."""
+    ano, mes, dia = iso.split("-")
+    return f"{dia}/{mes}/{ano}"
+
+
+def aviso_de_demonstracao(gravado_em: str) -> None:
+    """Diz, antes de qualquer resposta, que elas são gravadas, de quando, e onde roda ao vivo.
+
+    POR QUE ELE É FIXO E NÃO UM AVISO RECOLHIDO. Uma resposta gravada que apareça como se o agente
+    tivesse acabado de consultar o dado é registro fabricado, e nenhum rótulo escondido conserta
+    isso. A pessoa tem de saber ANTES de clicar, não depois de procurar.
+
+    DE CAIXA PARA LINHA, EM 13/12/2026, e o que ele afirma não mudou. O `st.info` ocupava quatro
+    linhas de texto no topo, com véu azul, e empurrava as quatro perguntas para fora da primeira
+    tela. O que ele precisa dizer cabe em duas frases: que é gravado, de quando, e que a pergunta
+    livre existe na versão local. O resto (o SQL, o custo e os bytes daquela execução) está em cada
+    resposta, que é onde se confere.
+
+    ELE APARECE UMA VEZ SÓ NA PÁGINA, e tem teste: dois avisos dizendo a mesma coisa é o jeito mais
+    rápido de quem lê parar de ler os dois.
+    """
+    st.markdown(
+        '<div class="ag-demo"><strong>Modo demonstração:</strong> respostas reais gravadas em '
+        f"{escape(data_br(gravado_em))}. A pergunta livre roda só na versão local."
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Aba 1: o que este agente responde
 # ---------------------------------------------------------------------------
 # PARA QUEM ESTE PAINEL EXISTE: para quem abre o app sem saber o que é. Sem ele, a primeira
 # pergunta de quem chega de fora tem boa chance de cair fora do escopo, receber um
@@ -170,31 +252,30 @@ EXEMPLOS = (
 )
 
 
-def painel_do_que_responde() -> None:
-    """O painel de contexto. Os exemplos saíram daqui em 09/12/2026, para o `convite()`.
+def aba_do_que_responde() -> None:
+    """O contexto do dado. Era um expander no topo até 13/12/2026, hoje é a primeira aba do fim.
 
-    Eles estavam recolhidos dentro deste painel, ou seja, invisíveis para quem não clicasse. São a
-    coisa mais útil da tela para quem chega sem saber o que perguntar, então passaram a ficar à
-    vista enquanto não há conversa nenhuma.
+    POR QUE DESCEU. Três painéis recolhidos antes da ação transformavam a primeira tela numa lista
+    de coisas para abrir. Quem chega quer ver o agente responder; quem quiser saber de onde vem o
+    dado desce a página e acha. O texto é o mesmo, palavra por palavra: só o lugar mudou.
     """
-    with st.expander("O que este agente responde", expanded=False, icon="🗺️"):
-        # O recorte de tempo e o número de tabelas NÃO se repetem aqui: eles estão nos chips, que
-        # ficam visíveis o tempo todo, e este painel vive recolhido. Dizer de novo gastaria a
-        # atenção de quem abriu o painel justamente para saber o que ainda não sabe.
-        st.markdown(
-            f"""
+    # O recorte de tempo e o número de tabelas NÃO se repetem aqui: eles estão na linha de
+    # metadados do topo, visível o tempo todo. Dizer de novo gastaria a atenção de quem veio
+    # atrás do que ainda não sabe.
+    st.markdown(
+        f"""
 O dado é de **corridas de aplicativo em Nova York** (Uber e Lyft), publicado pela **TLC**, a
 agência de táxi e limusine da cidade.
 
 **O número nunca é escrito pelo modelo.** Ele vem da consulta que roda no banco, e a consulta fica
 à mostra em cada resposta, em "Como esta resposta foi produzida". As barreiras que garantem isso
-estão em "Como funciona por dentro", no fim da página.
+estão na aba "Por dentro".
 
 **O que o dado não tem,** e por isso ele vai recusar: {", ".join(NAO_RESPONDE)}. A previsão de
 demanda existe no projeto, e fica **fora** do alcance do agente de propósito, para ele nunca somar
 realizado com previsto.
 """
-        )
+    )
 
 
 def exemplos(
@@ -272,42 +353,262 @@ def botao_limpar() -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Painel 2: o relatório do Power BI
+# Os cartões de pergunta (13/12/2026)
 # ---------------------------------------------------------------------------
-def painel_do_relatorio(*, altura: int = 560) -> None:
-    """O relatório publicado, recolhido, com o link antes do quadro.
+# A ETIQUETA DE CADA CARTÃO É DERIVADA DA RESPOSTA GRAVADA, NUNCA DO TEXTO DA PERGUNTA.
+#
+# A tentação era casar por pedaço do texto ("JFK" é contagem, "5 zonas" é ranking). No dia em que
+# as quatro perguntas forem regravadas com outras palavras, essa tabela fica errada em silêncio,
+# que é o defeito que esta fase passou inteira achando: nada falha, só passa a mentir. A situação e
+# o número de linhas do resultado são o que a execução de verdade produziu, então a etiqueta é
+# consequência do que aconteceu, e não um rótulo escrito à mão em cima.
+def etiqueta_do_comportamento(situacao: str, linhas: int | None) -> str:
+    """O que aquele clique demonstra, em duas palavras, para quem ainda não clicou."""
+    if situacao == "ok":
+        return "RANKING" if (linhas or 0) > 1 else "CONTAGEM"
+    if situacao == "conceito":
+        return "CONCEITO · sem consulta"
+    if situacao == "nao_respondivel":
+        return "RECUSA · dado que não existe"
+    if situacao == "barrado":
+        return "SQL BARRADO PELO VALIDADOR"
+    if situacao == "erro_no_athena":
+        return "ERRO NO ATHENA"
+    return "RESPOSTA"
 
-    RECOLHIDO de propósito: um quadro de 560 px no meio de uma conversa rouba a tela do assunto.
-    O link vem ANTES do `iframe` porque ele funciona em qualquer lugar, inclusive onde o quadro é
-    bloqueado, e porque o relatório lido em tela cheia é melhor que o mesmo relatório dentro de um
-    quadro de um terço do tamanho.
+
+_MARCA_DO_CARTAO = '<span class="ag-cartao-marca"></span>'
+
+
+def cartoes_de_pergunta(
+    cartoes: Sequence[tuple[str, str]], *, selecionada: str | None = None
+) -> str | None:
+    """A grade 2x2 de perguntas clicáveis. Devolve a pergunta clicada NESTA execução, ou `None`.
+
+    POR QUE BOTÃO E NÃO `st.pills`. O pill guarda a seleção e sobrevive à reexecução, e foi por isso
+    que o código dos exemplos precisou de uma chave de controle (`exemplo_ja_feito`) para não refazer
+    a mesma pergunta, PAGA, a cada tecla digitada. O botão não guarda nada: ele devolve `True` só na
+    execução em que foi clicado. Aqui, onde cada clique troca a resposta que está na tela, isso é
+    exatamente o que se quer, e acaba com a duplicação de clicar duas vezes na mesma pergunta.
+
+    O TEXTO NÃO É TRUNCADO, e isso é CSS, não sorte: pergunta cortada obriga a adivinhar o que o
+    clique vai perguntar. O destaque do cartão escolhido também é CSS, e se ele falhar (o seletor
+    usa `data-testid`, que é interno do Streamlit) a escolha continua valendo: ela mora no
+    `session_state`, não no desenho.
     """
-    with st.expander("O relatório do Power BI deste projeto", expanded=False, icon="📊"):
-        st.markdown(
-            f"O mesmo dado, no formato em que ele se lê todo dia. "
-            f"[Abrir em tela cheia]({RELATORIO_PBI}) (público, sem login).\n\n"
-            "O agente é para a pergunta que ninguém previu ao desenhar o relatório. "
-            "Para o que o relatório já responde, ele é melhor: mais rápido, de graça e igual "
-            "toda vez."
-        )
+    clicada: str | None = None
+    for inicio in range(0, len(cartoes), 2):
+        colunas = st.columns(2, gap="small")
+        for passo, (etiqueta, pergunta) in enumerate(cartoes[inicio:inicio + 2]):
+            indice = inicio + passo
+            with colunas[passo], st.container(border=True):
+                marca = _MARCA_DO_CARTAO if pergunta == selecionada else ""
+                st.markdown(
+                    f'<span class="ag-etiqueta">{escape(etiqueta)}</span>{marca}',
+                    unsafe_allow_html=True,
+                )
+                if st.button(pergunta, key=f"cartao_{indice}", use_container_width=True):
+                    clicada = pergunta
+    return clicada
+
+
+def linha_para_rodar_local() -> None:
+    """O que ficou no lugar do campo de pergunta desativado, no modo demonstração.
+
+    Campo desativado é um elemento que promete uma ação que não existe naquela página: a pessoa
+    clica, nada acontece, e o motivo está escrito dentro do campo, que é o lugar onde ninguém lê.
+    Uma linha com o caminho de verdade (rodar localmente) não promete nada que ela não cumpra.
+    """
+    st.markdown(
+        '<div class="ag-convite-local">Quer fazer sua própria pergunta? Rode localmente → '
+        f'<a href="{escape(REPOSITORIO)}#readme" target="_blank" rel="noopener">'
+        "instruções no GitHub</a></div>",
+        unsafe_allow_html=True,
+    )
+
+
+# ---------------------------------------------------------------------------
+# A área de resposta
+# ---------------------------------------------------------------------------
+def resposta_recusada(texto: str) -> None:
+    """A recusa, com fio âmbar e ícone. Discreta de propósito.
+
+    RECUSAR É COMPORTAMENTO ESPERADO, não falha. Pintar isso de vermelho, ou com a mesma cara de
+    um erro do Athena, ensinaria a coisa errada a quem abre o app pela primeira vez: o agente que
+    diz "este dado não existe" está fazendo exatamente o que se quer dele, e foi medido por isso
+    (a família N do conjunto-ouro).
+    """
+    st.markdown(
+        '<div class="ag-recusa">'
+        '<span class="ag-recusa__icone">&#9888;</span>'
+        '<span><span class="ag-recusa__titulo">Fora do que o dado responde</span>'
+        f"{escape(texto)}</span>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def nota_de_conceito() -> None:
+    """A etiqueta pequena da resposta de conceito: ela não tocou no dado, e isso precisa aparecer."""
+    st.markdown(
+        '<span class="ag-etiqueta">Do dicionário de dados · nenhuma consulta foi executada</span>',
+        unsafe_allow_html=True,
+    )
+
+
+def _inteiro(celula: object) -> int | None:
+    texto = str(celula).strip()
+    return int(texto) if texto.isdigit() else None
+
+
+def tabela_do_resultado(
+    colunas: Sequence[str], linhas: Sequence[Sequence[object]], *, maximo: int = 10
+) -> None:
+    """O resultado em tabela, com barra na coluna de valor. Só vale a pena com mais de uma linha.
+
+    POR QUE EXISTE: cinco nomes e cinco números dentro de um parágrafo obrigam a pessoa a comparar
+    de cabeça. A tabela é o mesmo dado, na ordem em que a consulta devolveu, e a barra transforma a
+    comparação em coisa que se vê. O texto da resposta continua acima, inteiro: a tabela acrescenta,
+    não substitui.
+
+    POR QUE DESENHADA À MÃO e não `st.dataframe`: a ordem do ranking tem de ser a da consulta (o
+    gráfico de barras do Streamlit reordena por categoria), o número tem de sair com separador de
+    milhar em português, e a barra tem de ser o fio do design system, não o azul padrão.
+    """
+    if not linhas:
+        return
+
+    # A coluna de valor é a ÚLTIMA cujas células são todas inteiras. É ela que ganha a barra; se
+    # não houver nenhuma (resultado só de texto), a tabela sai sem barra, e está certo assim.
+    indice_valor = None
+    for indice in reversed(range(len(colunas))):
+        if all(_inteiro(linha[indice]) is not None for linha in linhas):
+            indice_valor = indice
+            break
+    maior = (
+        max(_inteiro(linha[indice_valor]) or 0 for linha in linhas)
+        if indice_valor is not None
+        else 0
+    )
+
+    cabecalho_html = "".join(f"<th>{escape(str(c))}</th>" for c in colunas)
+    corpo = []
+    for linha in linhas[:maximo]:
+        celulas = []
+        for indice, celula in enumerate(linha):
+            valor = _inteiro(celula)
+            if indice == indice_valor and valor is not None:
+                largura = (valor / maior * 100) if maior else 0
+                celulas.append(
+                    '<td class="ag-tabela__valor">'
+                    f'<span class="ag-tabela__barra" style="width:{largura:.1f}%"></span>'
+                    f"<span>{numero_br(valor)}</span></td>"
+                )
+            elif valor is not None:
+                celulas.append(f'<td class="ag-tabela__num">{numero_br(valor)}</td>')
+            else:
+                celulas.append(f"<td>{escape(str(celula))}</td>")
+        corpo.append(f"<tr>{''.join(celulas)}</tr>")
+
+    st.markdown(
+        f'<table class="ag-tabela"><thead><tr>{cabecalho_html}</tr></thead>'
+        f"<tbody>{''.join(corpo)}</tbody></table>",
+        unsafe_allow_html=True,
+    )
+
+
+def sql_para_ler(sql: str) -> str:
+    """O MESMO SQL, quebrado em linhas para caber na tela sem rolagem horizontal.
+
+    O QUE ESTA FUNÇÃO NÃO PODE FAZER: mudar a consulta. Ela só mexe em espaço em branco, pelo
+    próprio `sqlglot` que o validador usa para ler a árvore, e se o parse falhar ela devolve o texto
+    cru. A tela diz "SQL executado no Athena": mostrar ali algo diferente do que foi executado
+    seria a mesma categoria de defeito que esta fase passou o tempo todo consertando, com a
+    agravante de estar numa página pública.
+    """
+    try:
+        import sqlglot
+
+        pronto = sqlglot.transpile(sql, read="athena", write="athena", pretty=True)
+    except Exception:  # noqa: BLE001  (parse falhou: o texto cru é a verdade, e ele serve)
+        return sql
+    return pronto[0] if pronto else sql
+
+
+def linha_de_metricas(
+    *, dolares: float, megabytes: float | None, tentativas: int,
+    chamadas: int, linhas_no_resultado: int | None, leitura_cache: int,
+) -> None:
+    """Uma linha com as três que importam, e uma linha menor com o resto.
+
+    ERAM SEIS `st.metric` ATÉ 13/12/2026, em dois blocos de três. Métrica grande é o visual de
+    destaque do Power BI, e dar esse peso a "chamadas à API" dentro de um painel técnico competia
+    com a resposta, que é o que a pessoa veio ler. As três de cima são as que alguém usaria para
+    auditar a execução: quanto custou, quanto varreu, e quantas vezes o SQL precisou ser reescrito.
+    """
+    varrido = f"{megabytes:.1f} MB varridos".replace(".", ",") if megabytes is not None else "sem consulta no Athena"
+    st.markdown(
+        '<div class="ag-metricas">'
+        + _com_separador((f"Custo {dinheiro(dolares)}", varrido,
+                          f"{tentativas} tentativa{'s' if tentativas != 1 else ''} de SQL"))
+        + "</div>",
+        unsafe_allow_html=True,
+    )
+    detalhe = [f"{chamadas} chamada{'s' if chamadas != 1 else ''} à API"]
+    if linhas_no_resultado is not None:
+        detalhe.append(f"{numero_br(linhas_no_resultado)} linha"
+                       f"{'s' if linhas_no_resultado != 1 else ''} no resultado")
+    detalhe.append(f"{numero_br(leitura_cache)} tokens lidos do cache")
+    st.markdown(
+        f'<div class="ag-metricas--detalhe">{_com_separador(detalhe)}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Aba 3: o relatório do Power BI
+# ---------------------------------------------------------------------------
+def aba_do_relatorio(*, altura: int = 560) -> None:
+    """O relatório publicado: o link sempre, o quadro só depois do clique.
+
+    POR QUE O IFRAME NÃO NASCE NA TELA, e isto mudou com a chegada das abas (13/12/2026). O
+    `st.expander` desenha o conteúdo recolhido, mas o `st.tabs` desenha as TRÊS abas de uma vez,
+    então um `iframe` solto aqui passaria a carregar o relatório inteiro, de um terceiro, em toda
+    abertura da página, para todo visitante, inclusive no celular. O link funciona em qualquer
+    lugar, inclusive onde o quadro é bloqueado, e o relatório lido em tela cheia é melhor que o
+    mesmo relatório num quadro de um terço do tamanho.
+    """
+    st.markdown(
+        f"O mesmo dado, no formato em que ele se lê todo dia. "
+        f"[Abrir em tela cheia]({RELATORIO_PBI}) (público, sem login).\n\n"
+        "O agente é para a pergunta que ninguém previu ao desenhar o relatório. "
+        "Para o que o relatório já responde, ele é melhor: mais rápido, de graça e igual "
+        "toda vez."
+    )
+    if st.button("Mostrar o relatório aqui", key="mostrar_pbi", icon=":material/monitoring:"):
+        st.session_state["relatorio_visivel"] = True
+    if st.session_state.get("relatorio_visivel"):
         iframe(RELATORIO_PBI, height=altura, scrolling=False)
 
 
 # ---------------------------------------------------------------------------
-# Painel 3: como funciona por dentro
+# Aba 2: como funciona por dentro
 # ---------------------------------------------------------------------------
-def painel_por_dentro(
+def aba_por_dentro(
     *, identidade: str, banco: str, workgroup: str, modelo: str, esforco: str,
     prefixo: int | None,
     autorizado_por: str | None, gravado: bool = False,
 ) -> None:
     """O que estava na barra lateral até 08/12/2026: papel, banco, workgroup e prefixo cacheado.
 
-    POR QUE RECOLHIDO EM VEZ DE APAGADO. O Ronald está certo que papel do IAM e tamanho de prefixo
+    POR QUE SECUNDÁRIO EM VEZ DE APAGADO. O Ronald está certo que papel do IAM e tamanho de prefixo
     não são informação de quem veio perguntar quantas corridas saíram do JFK. Mas são exatamente a
     prova do que esta fase construiu: identidade separada só de leitura, workgroup com teto de
     bytes e prefixo cacheado estável. Num projeto de portfólio, apagar a prova custa mais que
-    esconder: recolhido, ninguém tropeça nela e quem quer auditar acha em um clique.
+    guardar: no fim da página, ninguém tropeça nela e quem quer auditar acha em um clique.
+
+    O RESUMO DELE SUBIU para a linha de confiança do topo (`linha_de_confianca`), em quatro
+    afirmações curtas. Aqui fica o detalhe de cada uma, que é o que sustenta as quatro.
     """
     # A frase do prefixo é uma MEDIÇÃO, e só existe quando o contexto foi montado agora. No modo
     # demonstração não há o que medir, e inventar o número seria o oposto do que a faixa promete.
@@ -317,16 +618,15 @@ def painel_por_dentro(
         if prefixo is not None
         else ""
     )
-    with st.expander("Como funciona por dentro", expanded=False, icon="🔒"):
-        if gravado:
-            # No modo demonstração as barreiras não estão agindo AGORA: elas agiram quando as
-            # respostas foram gravadas. A diferença é pequena na frase e grande no que se afirma.
-            st.caption(
-                "Foram estas as barreiras que produziram as respostas gravadas. "
-                "Nesta página elas não estão agindo, porque nada está sendo consultado."
-            )
-        st.markdown(
-            f"""
+    if gravado:
+        # No modo demonstração as barreiras não estão agindo AGORA: elas agiram quando as
+        # respostas foram gravadas. A diferença é pequena na frase e grande no que se afirma.
+        st.caption(
+            "Foram estas as barreiras que produziram as respostas gravadas. "
+            "Nesta página elas não estão agindo, porque nada está sendo consultado."
+        )
+    st.markdown(
+        f"""
 Três barreiras, nenhuma delas um pedido no prompt:
 
 1. **Identidade** `{identidade}`: só leitura, só o banco `{banco}`, sessão de uma hora. Nem com o
@@ -338,9 +638,33 @@ Três barreiras, nenhuma delas um pedido no prompt:
 
 **Modelo:** `{modelo}`, esforço {esforco}.{cacheado}
 """
+    )
+    if autorizado_por:
+        st.caption(f"Gasto desta sessão autorizado por: {autorizado_por}")
+
+
+def secao_sobre_o_projeto(
+    *, identidade: str, banco: str, workgroup: str, modelo: str, esforco: str,
+    prefixo: int | None, autorizado_por: str | None, gravado: bool = False,
+) -> None:
+    """O conteúdo secundário, abaixo da resposta, em três abas (13/12/2026).
+
+    POR QUE ABAS E NÃO TRÊS EXPANDERS NO TOPO. Três painéis fechados antes da ação são três
+    convites a clicar antes de entender para que serve a página, e empurram as perguntas para fora
+    da primeira tela. Depois da resposta, o mesmo conteúdo responde a quem já viu o agente
+    funcionar e quer saber como. Sem emoji nos rótulos: o rótulo é o nome da coisa.
+    """
+    st.markdown('<div class="ag-secundario">Sobre o projeto</div>', unsafe_allow_html=True)
+    o_que, dentro, relatorio = st.tabs(["O que ele responde", "Por dentro", "Power BI"])
+    with o_que:
+        aba_do_que_responde()
+    with dentro:
+        aba_por_dentro(
+            identidade=identidade, banco=banco, workgroup=workgroup, modelo=modelo,
+            esforco=esforco, prefixo=prefixo, autorizado_por=autorizado_por, gravado=gravado,
         )
-        if autorizado_por:
-            st.caption(f"Gasto desta sessão autorizado por: {autorizado_por}")
+    with relatorio:
+        aba_do_relatorio()
 
 
 # ---------------------------------------------------------------------------

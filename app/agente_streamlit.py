@@ -31,8 +31,10 @@ O histórico vive no `st.session_state` e serve para a pessoa comparar respostas
 para o modelo: `agente.perguntar()` recebe uma pergunta solta, sempre. São duas razões, e as duas
 são da fase: mandar o histórico mudaria o prefixo cacheado em toda chamada, e as perguntas-ouro
 foram medidas com perguntas independentes, então um agente com memória seria outro sistema, medido
-por nenhum número. A tela diz isso em voz alta, abaixo dos chips: sem esse aviso, "e em agosto?"
-recebe uma resposta confiante sobre outra coisa.
+por nenhum número. No modo vivo a tela diz isso em voz alta, abaixo do chip do gasto: sem esse
+aviso, "e em agosto?" recebe uma resposta confiante sobre outra coisa. No modo demonstração a
+frase não existe, porque lá cada clique substitui a resposta anterior e não há conversa nenhuma
+para sugerir continuidade.
 
 COMO SUBIR
     ./scripts/subir_app.sh
@@ -132,11 +134,7 @@ def main() -> None:
         initial_sidebar_state="collapsed",
     )
     tema.estilos()
-    componentes.cabecalho(
-        "Agente da Gold · NL2SQL",
-        "Pergunte em português sobre as corridas de Nova York",
-        emoji="🤖",
-    )
+    _topo()
 
     if DEMONSTRACAO:
         return _tela_de_demonstracao()
@@ -182,44 +180,24 @@ def main() -> None:
     primeira = st.session_state["perguntas"] == 0
     previsto = config.CUSTO_DA_PRIMEIRA_PERGUNTA if primeira else config.CUSTO_POR_PERGUNTA_MORNA
 
-    de, ate = config.RECORTE_DOS_DADOS
-    # TRÊS CHIPS, E O TEXTO DE CADA UM É CURTO DE PROPÓSITO: eles têm de caber numa linha só.
-    # Eram quatro e quebravam em duas, o que transforma uma faixa de contexto em bloco de leitura.
-    # O quarto ("N pergunta(s) nesta sessão") saiu por ser a informação mais fácil de obter
-    # olhando a própria tela: as perguntas estão ali, uma embaixo da outra.
-    # A largura máxima prevista é a de agora: o gasto cresce em dígitos já reservados
-    # ($0,00000 tem o mesmo tamanho de $0,12345).
+    # O CHIP DO GASTO É O ÚNICO QUE SOBROU, e ele existe só no modo vivo. Os outros dois (recorte e
+    # número de tabelas) viraram a linha de metadados do topo em 13/12/2026, porque eram metadado
+    # do DADO. Este aqui é outra coisa: é o estado da sessão de quem está gastando, e a emenda do
+    # ADR 0010 de 09/12/2026 decidiu que o custo mora no chip e no campo de conversa.
+    # A largura máxima já está reservada: $0,00000 tem o mesmo tamanho de $0,12345.
     componentes.linha_chips(
         [
-            componentes.chip(f"{de} a {ate} · {config.MESES_DE_DADO} meses"),
-            componentes.chip(f"{len(config.TABELAS_NUCLEO)} tabelas da Gold"),
             componentes.chip(
                 f"gasto: {componentes.dinheiro(gasto)} de {componentes.dinheiro(teto, 2)}",
                 forte=True,
-            ),
+            )
         ]
     )
+    # Esta frase FICA no modo vivo, onde o histórico de conversa continua existindo: sem ela,
+    # "e em agosto?" recebe resposta confiante sobre outra coisa. No modo demonstração ela saiu,
+    # porque lá cada clique SUBSTITUI a resposta anterior e não há conversa nenhuma para sugerir
+    # continuidade. Ver `_tela_de_demonstracao`.
     componentes.aviso_de_independencia()
-
-    # O painel que EXPLICA vem antes do que mostra o relatório, de propósito: quem abre o app sem
-    # saber o que é precisa primeiro do assunto, e só depois do artefato.
-    # OS TRÊS PAINÉIS FICAM JUNTOS, e a conversa vem depois deles. Até 09/12/2026 o
-    # "Como funciona por dentro" aparecia DEPOIS do campo de conversa, e aí a página tinha dois
-    # blocos de contexto separados pela caixa de pergunta no meio. Contexto é o que se lê antes de
-    # perguntar: ele todo vem antes.
-    componentes.painel_do_que_responde()
-    componentes.painel_do_relatorio()
-    import _comum
-
-    componentes.painel_por_dentro(
-        identidade=identidade,
-        banco=config.BANCO[AMBIENTE],
-        workgroup=config.WORKGROUP,
-        modelo=config.MODELO,
-        esforco=config.ESFORCO,
-        prefixo=len(estado["prefixo"]),
-        autorizado_por=_comum.quem_autorizou(),
-    )
 
     # Os exemplos ficam SEMPRE; o convite em volta deles, só enquanto não há conversa.
     exemplo = componentes.exemplos(com_convite=not st.session_state["conversa"])
@@ -249,11 +227,13 @@ def main() -> None:
     # sempre à mão. Numa sessão de poucas perguntas, que é o uso deste app, a ordem de leitura
     # vale mais.
     with st.container():
-        # O texto de dentro do campo NÃO repete o título. Ele dizia "Pergunte algo sobre as
-        # corridas de Nova York", que é o título da página palavra por palavra, três centímetros
-        # acima. O que só existe aqui é o preço do Enter.
+        # O TEXTO DO CAMPO É O QUE ELE PEDIU EM 13/12/2026, e o preço continua nele. A versão de
+        # 09/12 evitava repetir o título ("Sua pergunta (gasta ~$0,0059)"); a de agora diz o que se
+        # pode perguntar, que é o que ajuda quem nunca usou. O que não pode sair daqui é o custo do
+        # Enter: a emenda do ADR 0010 põe o custo em dois lugares, e este é o único que responde
+        # "quanto custa a PRÓXIMA pergunta", antes de ela ser feita.
         digitada = st.chat_input(
-            f"Sua pergunta   (gasta ~{componentes.dinheiro(previsto, 4)})",
+            f"Pergunte algo sobre as corridas (gasta ~{componentes.dinheiro(previsto, 4)})",
             disabled=estourou,
         )
 
@@ -263,7 +243,44 @@ def main() -> None:
     if pergunta and not estourou:
         _responder(pergunta, estado, teto)
 
+    # O CONTEÚDO SECUNDÁRIO VEM DEPOIS DA RESPOSTA desde 13/12/2026. Até aqui eram três expanders
+    # antes da conversa, e isso fazia a primeira tela ser uma lista de coisas para abrir.
+    import _comum
+
+    componentes.secao_sobre_o_projeto(
+        identidade=identidade,
+        banco=config.BANCO[AMBIENTE],
+        workgroup=config.WORKGROUP,
+        modelo=config.MODELO,
+        esforco=config.ESFORCO,
+        prefixo=len(estado["prefixo"]),
+        autorizado_por=_comum.quem_autorizou(),
+    )
     componentes.rodape()
+
+
+def _topo() -> None:
+    """Eyebrow, título, uma linha de metadados e uma linha de confiança. Igual nos dois modos.
+
+    A LINHA DE METADADOS É DERIVADA DO `config`, nunca escrita à mão: o recorte sai do
+    `RECORTE_DOS_DADOS` e o número de tabelas sai do `TABELAS_NUCLEO`. Esta tela já publicou um
+    recorte velho uma vez, em 10/12/2026, porque o mesmo mês estava copiado em dois lugares.
+    """
+    componentes.cabecalho(
+        "Agente de dados · texto → SQL",
+        "Pergunte em português sobre as corridas de Nova York",
+        emoji="🤖",
+    )
+    de, ate = config.RECORTE_DOS_DADOS
+    componentes.linha_de_metadados(
+        [
+            "Corridas de app em NYC (TLC)",
+            componentes.periodo_curto(de, ate),
+            f"{len(config.TABELAS_NUCLEO)} tabelas",
+            "Athena + Claude",
+        ]
+    )
+    componentes.linha_de_confianca()
 
 
 def _tela_de_demonstracao() -> None:
@@ -282,23 +299,50 @@ def _tela_de_demonstracao() -> None:
         st.error(f"Modo demonstração sem respostas para mostrar: {erro}")
         return
 
-    componentes.faixa_de_demonstracao(gravado_em)
+    # O AVISO APARECE UMA VEZ SÓ NA PÁGINA, e é a primeira coisa depois do topo: quem clica tem de
+    # saber que a resposta é gravada ANTES de clicar. Era um `st.info` de quatro linhas até
+    # 13/12/2026, e ele sozinho empurrava as quatro perguntas para fora da primeira tela.
+    componentes.aviso_de_demonstracao(gravado_em)
 
-    de, ate = config.RECORTE_DOS_DADOS
-    componentes.linha_chips(
-        [
-            componentes.chip(f"{de} a {ate} · {config.MESES_DE_DADO} meses"),
-            componentes.chip(f"{len(config.TABELAS_NUCLEO)} tabelas da Gold"),
-            componentes.chip("respostas gravadas", forte=True),
-        ]
-    )
-    componentes.aviso_de_independencia()
+    # A ETIQUETA DE CADA CARTÃO SAI DA RESPOSTA GRAVADA (situação e número de linhas do resultado),
+    # nunca do texto da pergunta: regravar as quatro com outras palavras não pode deixar a etiqueta
+    # errada em silêncio. Ver `componentes.etiqueta_do_comportamento`.
+    cartoes = [
+        (
+            componentes.etiqueta_do_comportamento(
+                r.situacao, None if r.resultado is None else len(r.resultado)
+            ),
+            pergunta,
+        )
+        for pergunta, r in gravadas.items()
+    ]
 
-    componentes.painel_do_que_responde()
-    componentes.painel_do_relatorio()
-    componentes.painel_por_dentro(
+    escolhida = st.session_state.get("demo_escolhida")
+    clicada = componentes.cartoes_de_pergunta(cartoes, selecionada=escolhida)
+    if clicada and clicada != escolhida:
+        # UMA RESPOSTA POR VEZ: o clique SUBSTITUI a anterior, em vez de empilhar como conversa.
+        # Aqui não há conversa de verdade (o agente nunca lê a pergunta anterior), e empilhar
+        # respostas gravadas fazia a página crescer para baixo e duplicar a mesma resposta quando
+        # alguém clicava duas vezes no mesmo cartão.
+        #
+        # O `rerun` existe para o DESTAQUE do cartão: o botão só devolve `True` na execução em que
+        # foi clicado, e os cartões já tinham sido desenhados com a escolha anterior. Sem ele, o
+        # cartão certo só acenderia na interação seguinte. No modo demonstração reexecutar não
+        # custa nada: não existe chamada paga em caminho nenhum desta tela.
+        st.session_state["demo_escolhida"] = clicada
+        st.rerun()
+
+    if escolhida:
+        _desenhar_turno(escolhida, gravadas[escolhida])
+
+    # NENHUM ELEMENTO DESATIVADO NA TELA. Aqui havia um `st.chat_input(disabled=True)` com o motivo
+    # escrito dentro dele, que é o lugar onde ninguém lê: campo desativado promete uma ação que a
+    # página não tem. A linha abaixo diz onde a pergunta livre existe de verdade.
+    componentes.linha_para_rodar_local()
+
+    componentes.secao_sobre_o_projeto(
         # O papel e o workgroup são fatos do repositório (infra/terraform), não leitura ao vivo.
-        # O tamanho do prefixo é medição, e por isso não aparece aqui: ver `painel_por_dentro`.
+        # O tamanho do prefixo é medição, e por isso não aparece aqui: ver `aba_por_dentro`.
         identidade="RideshareAgenteGold",
         banco=config.BANCO[AMBIENTE],
         workgroup=config.WORKGROUP,
@@ -308,34 +352,6 @@ def _tela_de_demonstracao() -> None:
         autorizado_por=None,
         gravado=True,
     )
-
-    st.session_state.setdefault("conversa", [])
-    escolhido = componentes.exemplos(
-        com_convite=not st.session_state["conversa"],
-        opcoes=tuple(gravadas),
-        convite_corpo="Clique numa das quatro perguntas gravadas:",
-    )
-    if escolhido:
-        st.session_state["conversa"].append(
-            {"pergunta": escolhido, "resposta": gravadas[escolhido]}
-        )
-        st.rerun()
-
-    for turno in st.session_state["conversa"]:
-        _desenhar_turno(turno["pergunta"], turno["resposta"])
-
-    if st.session_state["conversa"] and componentes.botao_limpar():
-        st.session_state["conversa"] = []
-        st.rerun()
-
-    with st.container():
-        # Desabilitado COM O MOTIVO ESCRITO, em vez de escondido: sumir com o campo faria a página
-        # parecer outra coisa, e a pessoa não entenderia por que só aquelas quatro respondem.
-        st.chat_input(
-            "Pergunta livre só na versão que roda com credencial. Aqui, as quatro acima.",
-            disabled=True,
-        )
-
     componentes.rodape()
 
 
@@ -400,14 +416,23 @@ def _mostrar(resposta: agente.Resposta) -> None:
     um sistema que fala com número. Esconder o barrado ou o erro do Athena faria o app parecer mais
     inteligente e ser menos confiável.
     """
+    resultado = resposta.resultado
+
     if resposta.situacao == "ok":
         st.markdown(resposta.texto)
+        # A TABELA SÓ APARECE COM MAIS DE UMA LINHA. Com uma linha, a frase já é a resposta inteira
+        # e a tabela seria a mesma coisa duas vezes. Com cinco, o parágrafo obriga quem lê a
+        # comparar cinco números de cabeça, que é o trabalho que a tabela faz melhor.
+        if resultado is not None and len(resultado) > 1:
+            componentes.tabela_do_resultado(resultado.colunas, resultado.linhas)
     elif resposta.situacao == "conceito":
         # TAREFA 3: respondeu pelo dicionário, sem tocar no dado. É resposta, não falha.
         st.markdown(resposta.texto)
-        st.caption("Explicação vinda do dicionário de dados. Nenhuma consulta foi executada.")
+        componentes.nota_de_conceito()
     elif resposta.situacao == "nao_respondivel":
-        st.info(f"Não dá para responder com as 10 tabelas da Gold: {resposta.texto}")
+        # Recusa tem cara própria, discreta: é comportamento esperado, não erro. Ver
+        # `componentes.resposta_recusada`.
+        componentes.resposta_recusada(resposta.texto)
     elif resposta.situacao == "barrado":
         st.error(f"O SQL foi reprovado pelo validador duas vezes: {resposta.motivo}")
     elif resposta.situacao == "erro_no_athena":
@@ -415,27 +440,25 @@ def _mostrar(resposta: agente.Resposta) -> None:
 
     with st.expander("Como esta resposta foi produzida", expanded=False):
         if resposta.sql:
-            st.caption("SQL executado (o normalizado — o mesmo texto que foi para a AWS):")
-            st.code(resposta.sql, language="sql")
+            st.caption(
+                "SQL executado no Athena (o mesmo texto que foi para a AWS, só quebrado em linhas "
+                "para caber na tela):"
+            )
+            st.code(componentes.sql_para_ler(resposta.sql), language="sql")
         else:
             st.caption("Nenhum SQL: a pergunta não virou consulta.")
 
         g = resposta.gasto
-        esquerda, direita = st.columns(2)
-        with esquerda:
-            st.metric("Custo desta pergunta", componentes.dinheiro(g.dolares))
-            st.metric("Chamadas à API", g.chamadas)
-            st.metric("Tentativas de SQL", resposta.tentativas_de_sql)
-        with direita:
-            if resposta.resultado is not None:
-                st.metric("Linhas no resultado", len(resposta.resultado))
-                st.metric(
-                "Varrido no Athena",
-                f"{resposta.resultado.megabytes_varridos:.1f} MB".replace(".", ","),
-            )
-            st.metric("Lido do cache (tokens)", g.leitura_cache)
+        componentes.linha_de_metricas(
+            dolares=g.dolares,
+            megabytes=None if resultado is None else resultado.megabytes_varridos,
+            tentativas=resposta.tentativas_de_sql,
+            chamadas=g.chamadas,
+            linhas_no_resultado=None if resultado is None else len(resultado),
+            leitura_cache=g.leitura_cache,
+        )
 
-        if resposta.resultado is not None and resposta.resultado.truncado:
+        if resultado is not None and resultado.truncado:
             st.warning(
                 f"O resultado foi cortado em {config.TETO_LINHAS} linhas e existem mais. "
                 "A resposta acima fala de uma amostra."

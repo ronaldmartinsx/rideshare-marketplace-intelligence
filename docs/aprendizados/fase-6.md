@@ -34,6 +34,7 @@
 | Terceiro desfecho (08/12) | `SEM_DADO_NO_RECORTE` no avaliador: o recorte vazio deixa de virar 0,0 | `scripts/fase-6/avaliar.py` |
 | UX do app (09/12) | Tema do design system Bancada, conversa, painéis de contexto e rodapé do portfólio | `app/tema.py`, `app/componentes.py`, `.streamlit/config.toml` |
 | Modo demonstração (09/12) | Quatro respostas gravadas de uma execução real, para o app ir ao ar sem credencial nenhuma | `app/demo.py`, [ADR 0026](../adr/0026-app-publico-em-modo-demonstracao.md) |
+| Segunda revisão da tela (13/12) | Linha de metadados no lugar dos chips, cartões com etiqueta derivada da resposta, uma resposta por vez, abas no fim e nenhum elemento desativado | `app/componentes.py`, `app/tema.py`, Seção 17 do relatório |
 
 ---
 
@@ -234,6 +235,7 @@ pergunta.
 | Tema, componentes e conversa do app, com 9 guardas | **Claude**, portando o design system e o app de frotas que ele já tinha | 09/12/2026 |
 | A ideia do modo demonstração, que destravou a publicação | **Ronald**. O Claude tinha fechado a porta ("precisa de credencial de vida longa") e não tinha visto a saída | 09/12/2026 |
 | Código do modo demonstração, 9 guardas e o ADR 0026 | **Claude** | 09/12/2026 |
+| A segunda revisão da tela (9 blocos, com critérios de aceite escritos) e a decisão dos 5 pontos de colisão | **Ronald** escreveu a lista e decidiu os 5; o Claude achou as colisões, propôs cada saída e implementou | 13/12/2026 |
 
 Sobre a família C ser do Claude: pergunta **aberta** pode ser, porque o conjunto aberto existe para
 ajustar a instrução, e quem ajusta a instrução é o Claude. O que não pode é o Claude conhecer as
@@ -253,6 +255,7 @@ da medição.
 | [0025](../adr/0025-dicionario-de-dados-incompleto.md), decisão de 13/12/2026 | A H01 continua perguntando pelo fim da série, com gabarito datado que **vence de propósito**: é o único alarme do projeto contra recorte velho. A comparabilidade entre rodadas é da H02 |
 | [0010](../adr/0010-interface-do-agente.md), emenda de 09/12/2026 | A tela virou conversa com o design system Bancada; o custo saiu do rótulo do botão e passou ao chip e ao campo, com a mesma porta de autorização |
 | [0026](../adr/0026-app-publico-em-modo-demonstracao.md) | O app vai ao ar em modo demonstração, com respostas gravadas de execução real e sem caminho até a nuvem |
+| [0010](../adr/0010-interface-do-agente.md), emenda de 13/12/2026 | A primeira tela é a ação: contexto vira duas linhas no topo, os três painéis descem para abas depois da resposta, e a versão pública mostra **uma** resposta por vez, sem nenhum elemento desativado |
 
 Princípio adotado em 30/11/2026, e que já custou trabalho para ser respeitado: **nada deve aparecer
 pela primeira vez na rodada lacrada.** Foi por ele que a família C precisou existir em aberto antes
