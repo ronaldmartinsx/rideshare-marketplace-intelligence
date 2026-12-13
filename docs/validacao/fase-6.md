@@ -937,7 +937,26 @@ O `test_llm_resumo.py` entrou na lista dos arquivos conferidos nas duas pontas, 
 
 **Integridade das DAGs**, rodada separada (`astro dev pytest .astro/test_dag_integrity_default.py`):
 7 passaram, incluindo a `llm_monthly_summary`, que é a única prova de que a DAG nova monta com o
-Airflow de verdade (no Mac não há Airflow instalado). A única falha é a `dags/dbt_mes.py`, com
+Airflow de verdade (no Mac não há Airflow instalado).
+
+### Refeita em 13/12/2026, depois da tela nova e do resumo publicado
+
+```
+284 testes distintos | contêiner: 270 | Mac: 284
+284 passaram em ao menos um lugar
+70 pularam no contêiner e foram cobertos pelo Mac (testes de contrato)
+CONFERÊNCIA COMPLETA: todo teste foi respondido em ao menos um lugar.
+```
+
+A suíte foi de 262 para **284 testes distintos**, com as guardas novas da revisão de tela (Seção
+17.3). Os testes de contrato que pulam no contêiner subiram de 42 para 70, pela mesma razão de
+sempre: eles precisam de `app/`, `.streamlit/` e `docs/`, e o `astro dev pytest` copia só `airflow/`.
+Os 70 foram conferidos no Mac, e é o cruzamento por identificador que prova isso, não a soma.
+
+**Integridade das DAGs**, rodada separada no mesmo dia: **7 passaram, 1 falhou**, e a falha é a
+`dags/dbt_mes.py` com `CosmosValueError: Could not find dbt_project.yml at
+/usr/local/airflow/dbt/dbt_project.yml`. É a **mesma limitação conhecida** do ambiente de teste
+registrada acima, não defeito do código. A única falha é a `dags/dbt_mes.py`, com
 `CosmosValueError: Could not find dbt_project.yml at /usr/local/airflow/dbt/dbt_project.yml`:
 **limitação conhecida do ambiente de teste**, não defeito do código. O `astro dev pytest` copia só
 `airflow/`, e a pasta `dbt/` é montada por volume apenas no `scheduler` e no `dag-processor`

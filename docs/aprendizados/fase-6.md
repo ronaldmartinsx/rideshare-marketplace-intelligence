@@ -8,8 +8,9 @@
   lacrada deu 9/9 pontuáveis** (06/12/2026). O app está **no ar em modo demonstração**
   (https://agente-rideshare.streamlit.app, ADR 0026). O ADR 0025 foi aplicado e a rodada de
   confirmação das 24 abertas fechou em **24/24** (conferência das 5 pendentes em 13/12/2026, Seção 16
-  do relatório de validação). O **resumo mensal** rodou e publicou em 13/12/2026 (Seção 18). Falta, para
-  fechar: `./scripts/testar.sh` com o Docker ligado, o **gate de domínio** e o PR.
+  do relatório de validação). O **resumo mensal** rodou e publicou em 13/12/2026 (Seção 18), e o
+  `./scripts/testar.sh` completo passou no mesmo dia (284 testes distintos, conferência completa).
+  Falta, para fechar: o **gate de domínio** e o PR.
 
 > Este arquivo é o registro de **aprendizado**: o que cada tecnologia é, o que deu errado e quem
 > escreveu o quê. A medição, com números e evidência, fica em
