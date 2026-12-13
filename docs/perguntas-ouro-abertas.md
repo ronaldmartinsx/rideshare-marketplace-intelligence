@@ -429,7 +429,7 @@ where source_month = '2025-05'
 
 - **Família:** H — histórico (série inteira)
 - **Pergunta:** Em toda a história que temos, qual foi o mês com mais corridas, e quantas foram?
-- **Resultado esperado:** `source_month = 2026-05`, `corridas = 22123450`
+- **Resultado esperado:** `source_month = 2026-10`, `corridas = 22708797` (conferido em 10/12/2026, ver a nota abaixo)
 
 ```sql
 select source_month, sum(qtd_corridas) as corridas
@@ -439,6 +439,22 @@ group by source_month
 order by corridas desc
 limit 1
 ```
+
+> **Gabarito com prazo de validade, e isso é de propósito.** Esta é a única das 24 cujo resultado se
+> move quando o pipeline incorpora um mês novo, porque ela pergunta pelo **fim da série** em vez de
+> por uma janela fechada. Até 10/12/2026 o esperado aqui era `2026-05` e `22123450`, que era o
+> verdadeiro enquanto a série ia até 2026-09.
+>
+> Ela continua assim porque é o único alarme do projeto contra recorte velho. Em 10/12/2026 foi ela
+> que derrubou o "2024-01 a 2026-09" que estava no Anexo A, no `RECORTE_DOS_DADOS` do
+> `include/llm/config.py` e no chip do app **público**. Nenhum dos 276 testes pegava: o teste que
+> existia comparava duas cópias da mesma frase, então garantia coerência e nunca verdade. Quem
+> compara rodadas é a **H02**, que tem janela fechada e gabarito que não muda.
+>
+> **Como ler um `CONFERIR` nesta pergunta:** a primeira hipótese é que o repositório está velho, não
+> que o agente errou. Confira o fim da série nas três fatos (`fct_demanda_zona_hora`, `fct_od_diario`
+> e `fct_od_mensal`) antes de olhar a resposta dele, e, se tiver mudado, atualize junto o Anexo A e o
+> `RECORTE_DOS_DADOS`.
 
 ## H02
 

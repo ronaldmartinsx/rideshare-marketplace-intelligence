@@ -1,14 +1,15 @@
 # Fase 6: Agente NL2SQL e resumo mensal (registro de aprendizado)
 
-- **Período:** aberta em 23/11/2026, **em andamento** (este registro é parcial, de 08/12/2026).
+- **Período:** aberta em 23/11/2026, **em andamento** (este registro é parcial, de 13/12/2026).
 - **Objetivo:** um agente que responde pergunta em português sobre a Gold, com guardrail provado, e
   o resumo mensal automático (spec 9.3).
-- **Estado:** o agente responde, as três camadas do guardrail estão provadas, o app Streamlit existe,
-  o conjunto-ouro está escrito, a rodada aberta das 24 passou com 22/22, a instrução foi congelada e
-  a **rodada lacrada deu 9/9 pontuáveis** (06/12/2026). Em 08/12/2026 entraram o terceiro desfecho do
-  avaliador, a **DAG do resumo mensal** e o ADR 0025. Falta, para fechar: o **passo 5** (as lacradas
-  entrarem no repositório, só do Ronald), **rodar o resumo** de verdade no Athena, aplicar o ADR 0025
-  e o **gate de domínio**.
+- **Estado:** o agente responde, as três camadas do guardrail estão provadas, o conjunto-ouro está
+  escrito e **inteiro no repositório** (passo 5, 10/12/2026), a instrução foi congelada e a **rodada
+  lacrada deu 9/9 pontuáveis** (06/12/2026). O app está **no ar em modo demonstração**
+  (https://agente-rideshare.streamlit.app, ADR 0026). O ADR 0025 foi aplicado e a rodada de
+  confirmação das 24 abertas fechou em **24/24** (conferência das 5 pendentes em 13/12/2026, Seção 16
+  do relatório de validação). Falta, para fechar: **rodar o resumo mensal** de verdade no Athena,
+  `./scripts/testar.sh` com o Docker ligado, o **gate de domínio** e o PR.
 
 > Este arquivo é o registro de **aprendizado**: o que cada tecnologia é, o que deu errado e quem
 > escreveu o quê. A medição, com números e evidência, fica em
@@ -188,6 +189,21 @@ a recalcular. Virou emenda no ADR, não correção silenciosa, porque a previsã
 a decisão certa: eu previ reúso onde a separação de identidades proibia reúso, e foi a própria trava
 que me parou.
 
+**Afirmação sobre o fim da série envelhece calada (10 e 13/12/2026).** O pipeline construiu
+2026-10 sozinho, como a spec 3.5 promete, e três lugares continuaram dizendo "2024-01 a 2026-09":
+o Anexo A das perguntas-ouro, o `RECORTE_DOS_DADOS` do `include/llm/config.py` e, por causa dele, o
+chip do app **público**. Quem derrubou foi a pergunta-ouro H01 numa rodada paga, não os 276 testes:
+o teste que existia comparava a constante do app com o anexo, e os dois estavam igualmente velhos.
+**Teste que compara duas cópias da mesma frase garante coerência, nunca verdade.**
+
+A decisão de 13/12 é a parte que eu não teria tomado sozinho: em vez de ancorar a H01 numa janela
+fechada e nunca mais mexer nela, ela **continua perguntando pelo fim da série**, com o gabarito
+carregando a data em que foi conferido. O gabarito vence de propósito. O raciocínio: a comparabilidade
+entre rodadas já é da H02, que tem janela fechada, e a H01 é o único alarme barato contra recorte
+velho. Uma pergunta que custa $0,0116 e acha uma afirmação errada no ar vale mais que um gabarito
+cômodo. A régua geral que fica: **quando um artefato afirma algo que o mundo pode mudar sozinho, ou
+ele carrega a data da última conferência, ou ele mente em silêncio.**
+
 **Estimativa de custo dada baixa (06/12/2026).** Estimei $0,22 a $0,27 para a rodada das 24 e ela
 custou $0,37809 (o script reportou $0,32124, subcontado pelo defeito acima). Faltou contar a segunda chamada, a da redação da TAREFA 2, em todas as perguntas com
 SQL. O erro não teve consequência, porque o teto de desenho ($0,12 por pergunta) nunca esteve perto
@@ -233,7 +249,8 @@ da medição.
 | [0024](../adr/0024-agente-sem-dependencia-do-airflow.md) | O agente não depende do Airflow e recebe todo I/O de fora |
 | [0010](../adr/0010-interface-do-agente.md) | A interface é um app Streamlit local, com SQL e custo à mostra. Emenda de 05/12/2026: o teto de sessão caiu para $0,15 e a justificativa foi refeita |
 | [0024](../adr/0024-agente-sem-dependencia-do-airflow.md), emenda de 08/12/2026 | A DAG do resumo **não** reusa o `athena.executar` (workgroup do agente, sem permissão para o Airflow) nem o `prompt` (dicionário que convidaria a recalcular) |
-| [0025](../adr/0025-dicionario-de-dados-incompleto.md) | **Proposto.** Coluna com armadilha ganha `description` no `_gold.yml`. Só se aplica depois do passo 5 |
+| [0025](../adr/0025-dicionario-de-dados-incompleto.md) | **Aceito e aplicado em 10/12/2026.** Coluna com armadilha ganha `description` no `_gold.yml`. Confirmado pela rodada das 24, fechada em 24/24 (Seção 16 do relatório) |
+| [0025](../adr/0025-dicionario-de-dados-incompleto.md), decisão de 13/12/2026 | A H01 continua perguntando pelo fim da série, com gabarito datado que **vence de propósito**: é o único alarme do projeto contra recorte velho. A comparabilidade entre rodadas é da H02 |
 | [0010](../adr/0010-interface-do-agente.md), emenda de 09/12/2026 | A tela virou conversa com o design system Bancada; o custo saiu do rótulo do botão e passou ao chip e ao campo, com a mesma porta de autorização |
 | [0026](../adr/0026-app-publico-em-modo-demonstracao.md) | O app vai ao ar em modo demonstração, com respostas gravadas de execução real e sem caminho até a nuvem |
 
@@ -260,7 +277,7 @@ dicionário) está **escrita e proposta**, a 4 (DAG do resumo) está **construí
 |---|---|---|---|
 | 1 | ~~Passo 5: as 10 lacradas entram no repositório~~ **FEITO em 10/12/2026**, commit `8b6c5be` | foi dele, como tinha de ser | o ciclo das perguntas-ouro fechou; o 9/9 agora é auditável por qualquer pessoa |
 | 2 | **Rodar o resumo mensal de verdade**, e registrar os números e o custo | **Ronald**, no terminal dele | gasta (Athena e uma chamada ao modelo) e precisa da sessão da AWS. O SQL nunca rodou: ver Seção 11.7 do relatório |
-| 3 | ~~Aplicar o ADR 0025~~ **FEITO em 10/12/2026**: as duas `description` estão no `_gold.yml`, e o delta foi medido em +627 caracteres (~157 tokens). Falta a **rodada de confirmação das 24 abertas** | a rodada é dele, e gasta ~$0,21 | o contexto mudou: o que se sabe do agente ainda é o que foi medido com o dicionário incompleto |
+| 3 | ~~Aplicar o ADR 0025 e confirmar com as 24 abertas~~ **FEITO**: as `description` em 10/12/2026 (+627 caracteres, ~157 tokens), a rodada no mesmo dia ($0,35368) e a conferência das 5 pendentes em **13/12/2026**, fechando **24/24** | rodada dele, conferência dos dois | o que se sabe do agente agora foi medido com o dicionário corrigido. A **lacrada**, não: o 9/9 segue medido com o dicionário incompleto (Seção 16.5) |
 | 4 | **Abrir o app no navegador** (`./scripts/subir_app.sh`) | **Ronald** | depende da sessão SSO dele |
 | 5 | ~~UX do app~~ **FEITA em 09/12/2026**, em duas rodadas de revisão dele | Ronald listou, Claude fez | Seção 13 do relatório de validação |
 | 6 | **Gate de domínio** (Apêndice C da spec) | os dois | a fase não fecha sem ele, e ele depende das respostas dele |

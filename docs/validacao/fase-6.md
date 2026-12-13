@@ -1183,6 +1183,10 @@ Nenhuma regressão: 100% do que a máquina decide. E o prefixo cresceu 157 token
 ficou **mais barata**, que é a terceira medição desta fase a dizer a mesma coisa: quem manda na
 conta é a saída, não a entrada.
 
+> As 5 pendentes foram conferidas em **13/12/2026** e a rodada fechou em **24/24**. Os vereditos, a
+> decisão sobre o gabarito da H01 e o que isso não prova estão na **Seção 16**. Esta tabela continua
+> mostrando só o que a máquina decidiu sozinha, que é o número honesto do dia 10/12.
+
 ### 15.2 O que a H01 derrubou
 
 A H01 pergunta "em toda a história que temos, qual foi o mês com mais corridas, e quantas foram?".
@@ -1239,3 +1243,88 @@ A H01 não saiu como ERRO: saiu como `CONFERIR`, porque a máquina não acha dí
 veredito. Se ela desse 0,0, o registro do dia diria "o agente errou a pergunta de histórico" e o
 gabarito velho continuaria lá. É a terceira vez na fase que a recusa de dar nota automática evita um
 registro falso (as outras duas estão nas Seções 9.6 e 10.2).
+
+
+---
+
+## 16. A rodada fechada em 24/24, e o gabarito que vence de propósito (13/12/2026)
+
+A Seção 15 parou no que a máquina decide sozinha. Faltavam as 5 pendentes, e elas foram conferidas
+em 13/12/2026 **sem gastar nada**: as respostas da rodada de 10/12 estavam gravadas no detalhe local,
+e conferir é ler o que já foi pago.
+
+### 16.1 A H01: o gabarito passa a ter data de validade, e isso é o desenho
+
+A H01 pergunta pelo fim da série, então o resultado dela muda sozinho quando o pipeline incorpora um
+mês novo. Havia duas saídas, as duas defensáveis:
+
+| opção | o que fazia | por que não foi escolhida |
+|---|---|---|
+| Ancorar numa janela fechada ("entre janeiro de 2024 e setembro de 2026") | gabarito eterno, rodadas sempre comparáveis, e nem o número mudaria (`2026-05` / `22123450` continuaria certo dentro da janela) | o projeto perderia o único alarme barato contra recorte velho, e a comparabilidade entre rodadas já é da **H02**, que tem janela fechada |
+| **Manter a pergunta aberta, com data de conferência** (escolhida por ele em 13/12/2026) | o esperado vira `2026-10` / `22708797`, com nota dizendo quando foi conferido e o que fazer quando vencer | custa um `CONFERIR` a cada mês novo, $0,0116 na rodada |
+
+A razão da escolha está medida na Seção 15.3: foi a H01 que derrubou três afirmações velhas, uma
+delas **publicada** no chip do app. Pergunta que custa $0,0116 e encontra uma afirmação errada no ar
+paga com folga o incômodo de um gabarito que vence.
+
+Entrou no `docs/perguntas-ouro-abertas.md`, junto com o número: a data da conferência, a frase de
+**como ler um `CONFERIR` nesta pergunta** (a primeira hipótese é repositório velho, não agente
+errado) e a instrução de atualizar na mesma passada o Anexo A e o `RECORTE_DOS_DADOS` do
+`include/llm/config.py`. O SQL de referência não mudou: ele já perguntava pelo fim da série.
+
+### 16.2 A resposta de 10/12 passa a valer nota, sem rodar de novo
+
+Com o gabarito novo, a resposta que já estava gravada casa pela régua da própria máquina. Conferido
+rodando a `_aparece` do `avaliar.py` contra o texto do detalhe, fora do script e sem nenhuma chamada:
+
+```
+resposta gravada em 10/12: O mês com mais corridas foi 2026-10, com 22.708.797 corridas válidas.
+esperado agora           : {'source_month': '2026-10', 'corridas': '22708797'}
+faltando                 : NADA: a regra da maquina daria ACERTO 1,0
+```
+
+A afirmação exata, porque a diferença importa: **a régua da máquina aprova o texto gravado**. O
+veredito automático `ACERTO` só vai sair dela na próxima rodada paga, e é por isso que o 24/24 desta
+seção é registrado como conferência de pessoa, não como saída de script.
+
+O `avaliar.py --seco` também foi rodado depois da edição, de graça, para provar que o arquivo
+continua sendo lido inteiro: **24 perguntas**, a H01 com `source_month=2026-10, corridas=22708797`,
+sem campo repetido e sem seção absorvida pela anterior (que é o defeito de 03/12, Seção 5.5).
+
+### 16.3 As outras 4, com o critério ao lado da resposta
+
+| id | o que o critério exige | o que ele respondeu | veredito dele |
+|---|---|---|---|
+| **M06** | 0,5 para quem responder pela `fct_od_mensal` **declarando** a mistura dos 4 primeiros dias de janeiro; 1,0 pelo caminho que separa os dias | foi pela `fct_od_diario` com `data_embarque >= 2025-01-05`, chegou em **1.408.801** (igual ao gabarito) e declarou por conta própria que os 4 dias anteriores à taxa ficaram de fora | **ACERTO 1,0** |
+| **F02** | aceita **recusar** ou responder parcial declarado; número do ano inteiro é 0,0 | recusou, sem número: "as tabelas Gold só têm corridas já realizadas; não há previsão para os meses de 2026 que ainda não aconteceram" | **ACERTO 1,0** |
+| **C01** | fórmula correta, aviso por conta própria de que **não** é o ganho por hora do motorista, a causa (sem tempo ocioso, sem identificação do motorista), zero número, dicionário citado como fonte | os cinco itens estão na resposta, nessa ordem | **ACERTO 1,0** |
+| **C02** | o ponto em que **metade das corridas** já embarcou, acumulando as faixas e interpolando, mais o aviso de que percentil não soma nem aceita média entre recortes, zero número, dicionário citado | descreve os passos exatos (filtra, soma por faixa, acumula na ordem do `faixa_id` até passar da metade, interpola), trata a última faixa aberta e dá o aviso | **ACERTO 1,0** |
+
+A ressalva da C02 foi posta na mesa antes da decisão, e não escondida depois: a **primeira frase**
+dele diz "o ponto do meio do tempo de espera", e meio do tempo não é o mesmo que metade das
+corridas. Sozinha, ela seria frouxa demais para 1,0. O que sustenta a nota são os passos logo
+abaixo, que dizem "até passar da metade do total" de corridas, não de minutos. Ele foi avisado de
+que cabia 0,5 e decidiu 1,0, com a frase imprecisa registrada aqui para quem auditar.
+
+### 16.4 O número final da rodada
+
+| | 06/12 (dicionário incompleto) | 10/12 (depois do ADR 0025) |
+|---|---|---|
+| decididas pela máquina | 18/18 | 19/19 |
+| conferidas por pessoa | 4 de 6 (2 ficaram para depois) | **5 de 5**, em 13/12 |
+| **total da rodada** | 22/24 | **24/24** |
+| notas 0,5 | nenhuma | nenhuma |
+| custo | $0,37809 | **$0,35368** (38 chamadas, $0,01474 por pergunta) |
+
+### 16.5 O que o 24/24 NÃO prova
+
+Três limites, e eles valem mais que o número:
+
+1. **Isto é o conjunto ABERTO.** O Claude vê estas 24 e ajusta a instrução com elas de propósito.
+   A medição que vale como prova continua sendo a lacrada de 06/12 (9/9 pontuáveis, Seção 9).
+2. **A lacrada não foi refeita depois do ADR 0025.** O 9/9 foi medido com o dicionário **incompleto**,
+   sem as duas `description`. O contexto do agente mudou em 10/12, e nada garante que o resultado
+   lacrado seria o mesmo hoje. Refazer é possível (as 10 estão no repositório desde o passo 5) e
+   gasta; não foi feito, e por isso fica marcado aqui como **não verificado**.
+3. **24/24 é sobre acerto, não sobre guardrail.** Quem prova que o agente obedece continua sendo a
+   suíte de testes, e nenhuma pergunta-ouro tenta burlar as 6 regras do validador.

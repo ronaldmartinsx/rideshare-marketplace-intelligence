@@ -1,7 +1,8 @@
 # ADR 0025: Coluna que a tabela tem e o dicionário não documenta
 
 - **Status:** **Aceito e aplicado em 10/12/2026.** As duas `description` estão no `_gold.yml`.
-  Falta a rodada de confirmação das 24 abertas, que é dele e gasta (~$0,21)
+  Confirmado: a rodada das 24 abertas rodou em 10/12/2026 ($0,35368) e fechou em **24/24** com a
+  conferência das 5 pendentes em 13/12/2026, sem nenhuma regressão (relatório de validação, Seção 16)
 - **Data:** 08/12/2026
 - **Fase:** 6
 - **Relacionado:** spec 2.5 (o `_gold.yml` é a fonte única das métricas), ADR 0010, ADR 0024,
