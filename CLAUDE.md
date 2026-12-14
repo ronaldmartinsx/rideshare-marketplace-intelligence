@@ -3,15 +3,18 @@
 ## Contexto
 Projeto de portfólio de engenharia de dados (AWS S3 + Glue + Athena/Iceberg, dbt, Airflow, Power BI, IA).
 Especificação completa: docs/PROJECT_SPEC.md. Antes de cada fase, leia a Seção 1 e a fase atual na Seção 12.
-Fase atual: 6  ← atualizar ao avançar
+Fase atual: 7  ← atualizar ao avançar
 Fase 4 fechada em 08/11/2026, sem pendências. O Power BI lê a Gold pelo papel RideshareLeituraGold.
-Fase 5 fechada em 22/11/2026 (gate no Windows): modelo venceu o baseline em 6 de 6; raia 5 e textos dinâmicos
-(ADR 0023) no relatório. Registro: docs/aprendizados/fase-5.md. PR #6 (fase-5-ml) mergeado na main em 22/11/2026,
-commit e065e6f. Sem pendências: a conferência do realizado (126.277.028) fechou em 23/11/2026.
-Fase 6 em 13/12/2026: agente medido (9/9 pontuáveis nas lacradas, com o dicionário ainda incompleto), passo 5 feito,
-app no ar em modo demonstração (ADR 0026), ADR 0025 aplicado e rodada das 24 abertas fechada em 24/24.
-O resumo mensal rodou e publicou no S3 em 13/12/2026. Pendências e quem as resolve:
-docs/aprendizados/fase-6.md, Seção 7. O testar.sh completo passou em 13/12/2026 (284 distintos, conferência completa). Falta o gate de domínio e o PR.
+Fase 5 fechada em 22/11/2026: modelo venceu o baseline em 6 de 6; raia 5 e textos dinâmicos (ADR 0023) no
+relatório. PR #6 mergeado, commit e065e6f. Sem pendências desde 23/11/2026.
+Fase 6 FECHADA em 13/12/2026: gate 18/20, PR #7 mergeado (merge 364ca80). Agente medido (9/9 pontuáveis nas
+lacradas), rodada aberta 24/24, app público em modo demonstração (ADR 0026), resumo mensal publicado em
+s3://.../llm/resumos/resumo-2026-10.md, suíte com 284 testes distintos. Registro: docs/aprendizados/fase-6.md.
+UMA pendência não bloqueante: a rodada LACRADA não foi refeita depois do ADR 0025, então o 9/9 segue medido com
+o dicionário incompleto (Seção 16.5 do relatório de validação). Refazer gasta e é decisão dele.
+O app público é publicado da branch fase-6-llm: todo push com mudança em app/ muda o app no ar, e módulo
+alterado exige Reboot no painel do Streamlit Cloud.
+Fase 7 (acabamento de portfólio): CI/CD, slim CI do dbt, lint, ADRs revisados e o README. O README é ✍️ dele.
 
 ## Objetivo duplo (inegociável)
 1. Construir o sistema com qualidade de mercado.
