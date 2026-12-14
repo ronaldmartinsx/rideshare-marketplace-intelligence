@@ -1,77 +1,208 @@
-# Gate de domínio — Fase 6 (preparado, não respondido)
+# Gate de domínio — Fase 6 (múltipla escolha)
 
-- **Para quê:** o Apêndice C da spec. A fase não fecha sem este gate, e ele só vale respondido por
-  você, de viva voz, sem olhar o repositório.
-- **Estado:** as perguntas estão escritas (08/12/2026). **O gabarito não está aqui de propósito**: ele
-  entra depois que você responder, como o Apêndice C manda, junto com a avaliação.
-- **Como rodar:** abra o Claude Code e diga "vamos rodar o gate da Fase 6". Ele pergunta um item por
-  vez, você responde falando, e no fim este arquivo recebe a avaliação e o resultado.
-- **Tempo:** as fases anteriores levaram de 40 a 60 minutos.
+- **Para quê:** o Apêndice C da spec. A fase não fecha sem este gate.
+- **Formato:** 20 questões de múltipla escolha, uma alternativa certa em cada
+  ([ADR 0027](../adr/0027-gate-de-dominio-em-multipla-escolha.md)).
+- **Como responder:** pela página clicável (`gate-fase-6.html`, publicada como artifact) ou numa
+  linha só no chat: `1C 2A 3D ...`. Sem olhar o repositório.
+- **Gabarito:** fora do repositório até a resposta acontecer.
+- **As alternativas erradas são os erros reais da fase**, tirados do registro de aprendizado: quem não
+  entendeu o assunto não elimina por eliminação.
 
----
+> Gerado por `scripts/gate/gerar_gate.py`. Não edite este arquivo à mão: edite a fonte e gere de novo,
+> senão a página e o `.md` passam a dizer coisas diferentes.
 
-## 1. Explicação com as próprias palavras
-
-Para cada item: o que é, para que serve, e por que foi usado **aqui** em vez de outra coisa.
-
-| # | item | de onde veio |
-|---|---|---|
-| 1 | Chamada de LLM por API: mensagens, tokens de entrada e de saída, e por que a saída é a ponta caríssima | spec 12, Fase 6 |
-| 2 | Cache de prompt: o que ele cobra, o que ele exige do texto, e por que a instrução ficou mais longa de propósito | aula do passo 4 |
-| 3 | Contexto estruturado: o que o `_gold.yml` acrescenta ao que a Glue já entrega | spec 2.5 |
-| 4 | NL2SQL e por que ele erra: o que é um SQL válido-mas-errado e por que nenhuma camada do guardrail pega | spec 12 |
-| 5 | Defesa em camadas: as três camadas, o que cada uma barra, e o que nenhuma delas barra | validação, Seção 1 |
-| 6 | Validador de SQL com parser: por que árvore e não expressão regular | aula do `sqlglot` |
-| 7 | Conjunto de avaliação (perguntas-ouro): por que ele existe se há 254 testes automáticos, e por que metade fica lacrada | perguntas-ouro, Seção 1 |
-| 8 | Os três desfechos de uma pergunta-ouro, e por que o terceiro precisou existir | validação, Seções 9.6 e 10 |
-| 9 | Alucinação numérica e a regra "o LLM nunca calcula": onde o número é calculado no resumo mensal, e como se prova que o texto não inventou nenhum | spec 9.3 "b" |
-| 10 | Fronteira formatar × calcular: onde exatamente ela passa | glossário |
-| 11 | A trava que é pré-requisito, não passo: três exemplos no código da fase | aprendizados, Seção 3 |
-| 12 | Streamlit: por que o script roda inteiro a cada interação, e o que isso obriga a fazer com a chamada paga | aula do app |
 
 ---
 
-## 2. Avaliação (Claude Code)
+## Como a chamada ao modelo funciona e o que ela custa
 
-> A preencher no gate: correto / impreciso (com a correção) / faltou.
 
----
+**1.** Numa chamada à API do modelo, qual ponta costuma dominar a conta deste projeto, e por quê?
 
-## 3. Autoavaliação: cinco perguntas
+- **A)** A entrada, porque o dicionário de dados tem quase 17 mil caracteres.
+- **B)** As duas igualmente, porque a API cobra o mesmo preço por token nos dois sentidos.
+- **C)** A entrada, porque ela é reenviada inteira a cada pergunta da sessão.
+- **D)** A saída, porque ela inclui a deliberação do modelo e é cobrada mais caro por token.
 
-**1 (conceitual).** O cache de prompt exige que a instrução e o dicionário fiquem no `system`, antes
-do breakpoint, e que a pergunta vá na mensagem do usuário. Por quê? E o que acontece com o custo se
-alguém puser a data de hoje na primeira linha da instrução?
 
-**2 (conceitual).** Qual é a diferença entre `NAO_RESPONDIVEL` e `SEM_DADO_NO_RECORTE`? Dê um exemplo
-de pergunta para cada um, e diga por que a resposta certa do agente é diferente nos dois casos.
+**2.** Em 05/12/2026 a instrução do agente ficou MAIS LONGA e a pergunta morna ficou 2,07x mais barata. Qual é a explicação?
 
-**3 (aplicada).** O que acontece se uma refatoração futura tirar a chamada paga de dentro do
-`if clicou:` do app Streamlit? Quanto isso pode custar antes de alguém notar, e qual trava limita o
-dano?
+- **A)** A instrução nova disse exatamente como formatar o número, e a saída caiu de 442 para 112 tokens.
+- **B)** O texto mais longo comprime melhor, e a API cobra por byte comprimido.
+- **C)** A instrução mais longa aumentou o desconto do cache, que é proporcional ao tamanho do prefixo.
+- **D)** O modelo passou a recusar mais perguntas, e recusa não é cobrada.
 
-**4 (aplicada).** O SQL do resumo mensal devolve todo número como texto (`cast(... as varchar)`).
-O que acontece se alguém tirar esse `cast` e deixar o número sair como número? Diga onde o problema
-aparece e, principalmente, onde ele **não** aparece.
 
-**5 (diagnóstico).** Um resumo mensal foi publicado dizendo "o take rate subiu 0,57% contra agosto".
-O CSV de entrada tem, na linha do `take_rate_pct`, `variacao_mes_anterior = 0.57` e
-`unidade_da_variacao = pp`. A conferência automática de números **aprovou** o texto. O resumo está
-certo? Se não estiver, por que a conferência não pegou, e o que de fato deveria ter pegado?
+**3.** O cache de prompt só desconta se o texto cacheado for:
 
----
+- **A)** menor que 20 mil caracteres e estiver no fim da mensagem.
+- **B)** parecido com o da chamada anterior, com até 5% de diferença.
+- **C)** idêntico byte a byte e estiver no começo, antes do breakpoint.
+- **D)** repetido dentro da mesma pergunta, pelo menos duas vezes.
 
-## 4. Pergunta estilo entrevista
 
-> "Vocês têm um agente que responde perguntas em português sobre o data lake. Como você garante que
-> o número que ele devolve é confiável, e como você sabe que ele é confiável?"
+**4.** Alguém põe a data de hoje na primeira linha da instrução. O que acontece com o custo?
 
-Treine em até um minuto de fala. Duas coisas diferentes estão sendo perguntadas, e a resposta
-precisa separá-las: o que **impede** o erro e o que **mede** o acerto.
+- **A)** Nada: a data ocupa poucos tokens.
+- **B)** Sobe muito: o prefixo muda, o cache deixa de acertar, e cada chamada paga escrita em vez de leitura.
+- **C)** Cai, porque o modelo passa a entender melhor o recorte do dado.
+- **D)** Sobe só no primeiro dia, e depois o cache se ajusta sozinho.
+
 
 ---
 
-## 5. Resultado
+## O guardrail e o SQL
+
+
+**5.** O contexto estruturado junta duas fontes. O que o _gold.yml acrescenta ao que a Glue já entrega?
+
+- **A)** Os nomes e os tipos das colunas, que a Glue não tem.
+- **B)** A lista de partições disponíveis em cada tabela.
+- **C)** As permissões de leitura de cada tabela.
+- **D)** Grão, descrição, fórmula, chave de junção e o campo cuidado, que a Glue não tem.
+
+
+**6.** O que é um "SQL válido-mas-errado", e qual camada do guardrail o barra?
+
+- **A)** SQL com erro de sintaxe; o validador barra.
+- **B)** SQL impecável sobre a tabela ou o filtro errado; NENHUMA camada barra, e é por isso que existem as perguntas-ouro.
+- **C)** SQL que varre demais; o teto do workgroup barra.
+- **D)** SQL que tenta escrever na Gold; a identidade barra.
+
+
+**7.** Por que o validador lê a árvore da consulta com sqlglot em vez de usar expressão regular?
+
+- **A)** Porque a regex responde "achei a palavra?" e o parser responde "esta tabela de fato está sem filtro de partição?"; '2026--09' tem dois hifens dentro de uma string e não é comentário.
+- **B)** Porque expressão regular não roda dentro do Airflow.
+- **C)** Porque o parser é mais rápido em consultas grandes.
+- **D)** Porque o sqlglot também corrige o SQL quando ele está errado.
+
+
+**8.** As três camadas do guardrail são:
+
+- **A)** validador de SQL, revisão humana e teto de gasto por sessão.
+- **B)** prompt pedindo cuidado, validador de SQL e conferência de números.
+- **C)** identidade só de leitura, teto de bytes por consulta no workgroup, e validador de SQL com seis regras.
+- **D)** firewall da VPC, política do bucket e papel do IAM.
+
+
+**9.** Rodar o app com o papel rideshare-admin em vez do RideshareAgenteGold:
+
+- **A)** é indiferente: o validador continua barrando o que importa.
+- **B)** funciona e é PIOR que não rodar, porque desliga a camada 1 sem nada falhar.
+- **C)** quebra na hora, porque o workgroup recusa a identidade.
+- **D)** só muda o custo da consulta.
+
+
+---
+
+## Medição, e por que ela não é teste
+
+
+**10.** O projeto tem centenas de testes automáticos. Por que as perguntas-ouro precisam existir?
+
+- **A)** Porque os testes não cobrem o código do agente.
+- **B)** Porque a API exige um conjunto de avaliação para liberar o cache.
+- **C)** Porque elas substituem os testes quando o modelo muda de versão.
+- **D)** Porque teste prova que o código OBEDECE; só a medição contra o dado prova que o sistema ACERTA.
+
+
+**11.** Por que dez perguntas-ouro ficaram FORA do Git até a medição terminar?
+
+- **A)** Porque o Claude ajusta a instrução olhando as abertas; se ele visse as lacradas, a régua mediria o ajuste, não o agente.
+- **B)** Para o arquivo não pesar no repositório.
+- **C)** Porque elas contêm dado sensível da TLC.
+- **D)** Porque o GitHub bloqueia arquivos com gabarito.
+
+
+**12.** Qual é a diferença entre os desfechos NAO_RESPONDIVEL e SEM_DADO_NO_RECORTE?
+
+- **A)** Nenhuma: são dois nomes para a mesma coisa.
+- **B)** O primeiro é erro do agente; o segundo é erro do Athena.
+- **C)** O primeiro é quando o dado NÃO EXISTE no projeto (cancelamento, por exemplo); o segundo é quando a coluna existe mas o recorte pedido vem vazio.
+- **D)** O primeiro vale 0,0 e o segundo vale 1,0 automaticamente.
+
+
+**13.** Na rodada lacrada de 06/12/2026, duas perguntas da família N deram zero. Investigando, o que se descobriu?
+
+- **A)** O agente alucinou dois números.
+- **B)** O Athena recusou as duas consultas por falta de filtro de partição.
+- **C)** O modelo tinha mudado de versão no meio da rodada.
+- **D)** O defeito era da PROVA: as perguntas afirmavam que o dado não tinha gorjeta nem clima, e ele tem os dois.
+
+
+**14.** Por que corrigir aquele gabarito depois de ver o resultado NÃO contaminou a medição?
+
+- **A)** Porque o Ronald autorizou a correção por escrito.
+- **B)** Porque a evidência não depende da resposta do agente: gorjetas_total está no SQL versionado e continuaria lá se ele tivesse recusado.
+- **C)** Porque as duas perguntas foram descartadas da conta.
+- **D)** Porque a rodada foi refeita inteira depois da correção.
+
+
+---
+
+## O resumo mensal e a fronteira do número
+
+
+**15.** No resumo mensal, onde o número é calculado?
+
+- **A)** Em SQL, inclusive o arredondamento e a conversão para texto; o modelo só redige.
+- **B)** No modelo, que recebe os dados brutos e faz as contas.
+- **C)** Em pandas, dentro da task narrar.
+- **D)** Metade em SQL e metade no modelo, conforme a métrica.
+
+
+**16.** Todas as colunas numéricas do resumo saem do SQL com cast(... as varchar). Se alguém tirar esse cast, o que acontece?
+
+- **A)** A consulta falha no Athena.
+- **B)** O Airflow recusa o XCom.
+- **C)** Nada falha: o pandas devolve 20491199.0, o modelo escreve "20.491.199", a conferência compara com "204911990" e PARA DE CONFERIR sem avisar.
+- **D)** O modelo passa a arredondar sozinho, e a conferência reprova o texto.
+
+
+**17.** A conferência de números liberava os PEDAÇOS de cada célula, para a narrativa poder escrever "setembro de 2026" a partir de 2026-09. Qual era o buraco?
+
+- **A)** Ela deixava o modelo citar número de outro mês.
+- **B)** Ela rejeitava datas escritas por extenso.
+- **C)** Ela não conferia a coluna de zonas.
+- **D)** A mesma regra liberava o 27 de 27.44, então o modelo podia escrever "27%" e passar na conferência.
+
+
+**18.** Um resumo publicado diz "o take rate subiu 0,57% contra agosto". O CSV traz variacao_mes_anterior = 0.57 e unidade_da_variacao = pp. A conferência de números aprovou. O texto está:
+
+- **A)** certo, porque o dígito 0,57 está no CSV.
+- **B)** errado: 0,57 pp não é 0,57%, e a conferência não pega isso porque ela confere dígito, não unidade.
+- **C)** errado, e a conferência deveria ter pego, porque ela compara unidades.
+- **D)** impossível de avaliar sem ver o SQL.
+
+
+---
+
+## As travas, e o Streamlit
+
+
+**19.** "Trava que é um passo, um dia é esquecida; trava que é pré-requisito, não." Qual exemplo da Fase 6 é um pré-requisito?
+
+- **A)** O comentário no topo do perguntar.py avisando que o script gasta.
+- **B)** A lista de verificação antes de rodar a rodada lacrada.
+- **C)** O cliente_da_api() se recusar a existir sem autorização registrada.
+- **D)** O aviso na tela do app dizendo quanto a próxima pergunta custa.
+
+
+**20.** O Streamlit roda o script inteiro a cada interação, e o st.session_state sobrevive a essas reexecuções. Qual consequência é verdadeira?
+
+- **A)** A chamada paga tem de ficar DENTRO do if clicou:, e um guard de "já apliquei" no session_state deixa a página sem CSS da segunda execução em diante.
+- **B)** A chamada paga precisa ficar fora do if clicou:, para não se perder na reexecução.
+- **C)** A folha de estilo pode ser emitida uma vez só, guardando um "já apliquei" no session_state.
+- **D)** Nada precisa de cache, porque o script é rápido.
+
+
+---
+
+## Resultado
 
 - [ ] Passou: a fase pode fechar.
 - [ ] Revisar: listar os tópicos e repetir a aula com outra analogia.
+
+> A avaliação, o gabarito e a nota entram aqui depois de você responder.

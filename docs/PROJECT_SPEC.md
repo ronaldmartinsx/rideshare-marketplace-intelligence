@@ -81,13 +81,17 @@ O projeto tem **dois objetivos de mesmo peso**:
    - o Ronald escreve a primeira versão;
    - o Claude Code revisa, aponta os erros e explica o porquê;
    - o Claude Code não reescreve tudo de cara. Primeiro dá pistas, depois a correção.
-5. **Gate de domínio** (Apêndice C), no fim da fase:
-   - o Ronald explica com as próprias palavras;
-   - o Claude Code avalia o que está certo, o que está impreciso e o que faltou;
-   - **5 perguntas de autoavaliação**, com gabarito no fim;
-   - **1 pergunta estilo entrevista**.
+5. **Gate de domínio** (Apêndice C), no fim da fase, **de múltipla escolha desde 13/12/2026**
+   ([ADR 0027](adr/0027-gate-de-dominio-em-multipla-escolha.md)):
+   - ~20 questões, uma alternativa certa em cada, cobrindo cada tecnologia da fase e os casos
+     aplicados ("o que acontece se...");
+   - as **alternativas erradas são os erros reais da fase**, não distrator de enfeite, e a letra certa
+     é distribuída (a primeira versão do gate da Fase 6 tinha 12 respostas na B, o que se chuta);
+   - o gabarito fica **fora do repositório** até a resposta acontecer;
+   - o Claude Code corrige e comenta o que a alternativa errada escolhida revela.
 
-   A fase só fecha quando o gate passa.
+   A fase só fecha quando o gate passa. O que esse formato NÃO prova está escrito no ADR 0027: ele
+   mede reconhecimento, não explicação com as próprias palavras.
 6. **Registro**, ao fim da fase:
    - `docs/aprendizados/fase-N.md`, com o que aprendeu, os erros cometidos e as decisões tomadas;
    - `docs/glossario.md` atualizado;
@@ -915,29 +919,35 @@ Código que ele não consegue explicar não conta como entregue.
 
 ## Apêndice C: template do gate de domínio (fim de cada fase)
 
+Formato de **múltipla escolha** desde 13/12/2026 ([ADR 0027](adr/0027-gate-de-dominio-em-multipla-escolha.md)).
+O modelo anterior (explicação falada, 5 perguntas abertas e 1 de entrevista) está no histórico do Git
+e no gate das Fases 0 a 5.
+
 ```markdown
-# Gate de domínio — Fase N
+# Gate de domínio — Fase N (múltipla escolha)
 
-## 1. Explicação com as próprias palavras (Ronald)
-Para cada tecnologia da fase: o que é, para que serve, por que foi usada AQUI e não outra coisa.
+- 20 questões, uma alternativa certa em cada. 15 a 20 minutos.
+- Responder pela página clicável (gate-fase-N.html) ou numa linha no chat: `1C 2A 3D ...`
+- O gabarito não está no repositório até a resposta acontecer.
 
-## 2. Avaliação (Claude Code)
-- Correto: ...
-- Impreciso (e a correção): ...
-- Faltou: ...
+## Parte 1..N (uma por bloco de assunto da fase)
+**1.** Enunciado
+- **A)** ...
+- **B)** ...
+- **C)** ...
+- **D)** ...
 
-## 3. Autoavaliação: 5 perguntas
-Misturar: 2 conceituais, 2 aplicadas ao projeto ("o que acontece se..."), 1 de diagnóstico de erro.
-(Gabarito só no final do documento, depois de o Ronald responder.)
-
-## 4. Pergunta estilo entrevista
-Ex.: "Como você garante que reprocessar um mês não duplica dados?"
-Resposta-modelo em até 1 minuto de fala, para treino.
-
-## 5. Resultado
+## Resultado
 [ ] Passou: a fase pode fechar.
 [ ] Revisar: listar os tópicos e repetir a aula com outra analogia.
-
-## Gabarito
-...
 ```
+
+**Como montar as questões, e isto é o que faz o gate valer alguma coisa:**
+
+1. Cobrir cada tecnologia nova da fase, mais os casos aplicados ("o que acontece se alguém tirar
+   isto?") e pelo menos um de diagnóstico ("o resumo diz X, a conferência aprovou, está certo?").
+2. **As alternativas erradas são os erros reais da fase**, tirados de `docs/aprendizados/fase-N.md`.
+   Distrator inventado se elimina no olho; o erro que de fato aconteceu, não.
+3. **Distribuir a letra certa** e conferir antes de entregar.
+4. O gate e a página saem do **mesmo arquivo-fonte**, para as duas cópias não divergirem.
+5. O gabarito sai para fora do Git, e volta junto com a correção.
