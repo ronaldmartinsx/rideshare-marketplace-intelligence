@@ -81,13 +81,17 @@ O projeto tem **dois objetivos de mesmo peso**:
    - o Ronald escreve a primeira versão;
    - o Claude Code revisa, aponta os erros e explica o porquê;
    - o Claude Code não reescreve tudo de cara. Primeiro dá pistas, depois a correção.
-5. **Gate de domínio** (Apêndice C), no fim da fase:
-   - o Ronald explica com as próprias palavras;
-   - o Claude Code avalia o que está certo, o que está impreciso e o que faltou;
-   - **5 perguntas de autoavaliação**, com gabarito no fim;
-   - **1 pergunta estilo entrevista**.
+5. **Gate de domínio** (Apêndice C), no fim da fase, **de múltipla escolha desde 13/12/2026**
+   ([ADR 0027](adr/0027-gate-de-dominio-em-multipla-escolha.md)):
+   - ~20 questões, uma alternativa certa em cada, cobrindo cada tecnologia da fase e os casos
+     aplicados ("o que acontece se...");
+   - as **alternativas erradas são os erros reais da fase**, não distrator de enfeite, e a letra certa
+     é distribuída (a primeira versão do gate da Fase 6 tinha 12 respostas na B, o que se chuta);
+   - o gabarito fica **fora do repositório** até a resposta acontecer;
+   - o Claude Code corrige e comenta o que a alternativa errada escolhida revela.
 
-   A fase só fecha quando o gate passa.
+   A fase só fecha quando o gate passa. O que esse formato NÃO prova está escrito no ADR 0027: ele
+   mede reconhecimento, não explicação com as próprias palavras.
 6. **Registro**, ao fim da fase:
    - `docs/aprendizados/fase-N.md`, com o que aprendeu, os erros cometidos e as decisões tomadas;
    - `docs/glossario.md` atualizado;
@@ -455,7 +459,7 @@ As DAGs são encadeadas por **dependência de dados** (Datasets/Assets), e não 
 | `dbt_mes_prod` / `dbt_mes_dev` | Disparada pela `dbt_build` | Um mês (`source_month`), via **Cosmos**: uma task por model, com os testes logo depois (sem retry); o **gate de qualidade** (Seção 8) antes da Gold; reconciliações Silver × Gold. Se tudo ficar verde, a última task grava o mês no registro de construção. Se o gate falhar, a Gold não é atualizada e o mês continua pendente |
 | `manutencao_iceberg` | Semanal (domingo, 6h UTC) | `VACUUM` em todas as tabelas Iceberg (Silver e Gold de prod e dev, retenção de 5 dias) e `OPTIMIZE` + `VACUUM` no banco `controle` (retenção de 90 dias). Descobre as tabelas no Glue |
 | `ml_forecast` | Asset `gold_demanda` | Treino, backtest, previsão e gravação em `ml_*` |
-| `llm_monthly_summary` | Após `ml_forecast` | Calcula os deltas do mês em SQL e gera a narrativa (ver 9.3) |
+| `llm_monthly_summary` | Asset `gold_previsao` (publicado pela task `conferir` da `ml_forecast`) | Calcula os deltas do mês em SQL, o modelo só redige, e a conferência de números é pré-requisito da publicação (ver 9.3). ✅ Construída em 08/12/2026; **rodou e publicou em 13/12/2026** (`llm/resumos/resumo-2026-10.md`, $0,03437, 24 números conferidos) |
 
 **Requisitos de toda DAG:**
 
@@ -526,15 +530,24 @@ As DAGs são encadeadas por **dependência de dados** (Datasets/Assets), e não 
   - validação do SQL antes de rodar (parser, ex.: sqlglot): só `SELECT`, com `LIMIT`.
 - **Saída:** a resposta, o número e **o SQL usado**, para dar transparência.
 - **Avaliação:** um conjunto de 20 a 30 **perguntas-ouro** com a resposta esperada. Métrica: percentual de acerto na execução. Rodar a cada mudança de prompt ou modelo.
-- **Interface:** CLI ou Streamlit simples. ⚠️ Decidir na Fase 6.
+- **Interface:** app **Streamlit** local (`app/agente_streamlit.py`, subido pelo
+  `scripts/subir_app.sh`), com o SQL executado e o custo à mostra. ✅ Decidido no **ADR 0010**; o
+  CLI (`scripts/fase-6/perguntar.py`) continua existindo como instrumento de medição.
 
 **b) Resumo mensal automático**
 
 - **Regra inviolável:** **o LLM nunca calcula números.**
   - Os deltas (variações mês a mês e ano a ano, top zonas que subiram ou caíram, take rate) são calculados em SQL.
   - O LLM recebe só esses números e escreve a narrativa.
-- **Saída:** um Markdown versionado em `docs/resumos/` ou no S3.
-- **Avaliação:** checagem automática de que todo número citado no texto existe na entrada.
+- **Saída:** um Markdown no S3, `s3://rmartins-rideshare-lake/llm/resumos/resumo-AAAA-MM.md`, um
+  arquivo por mês, sobrescrito a cada rodada do mesmo mês (idempotência, Seção 7). ✅ Decidido em
+  08/12/2026: a DAG roda dentro do contêiner do Astro, que monta só a pasta `dbt/`, então um arquivo
+  escrito em `docs/` pela DAG não existiria no Mac. O documento publicado leva a narrativa, os dois
+  CSV que o modelo recebeu (byte por byte), a conferência e as duas consultas, para se auditar sozinho.
+- **Avaliação:** checagem automática de que todo número citado no texto existe na entrada. ✅ Feita em
+  08/12/2026, comparando por dígito: `20.491.199` passa (formato), `20,5 milhões` não passa (cálculo).
+  Uma segunda chance quando reprova; reprovou duas vezes, nada é publicado. O que ela **não** cobre
+  (direção, qualidade do texto, causa inventada) está escrito dentro de cada resumo.
 
 ---
 
@@ -570,6 +583,8 @@ As DAGs são encadeadas por **dependência de dados** (Datasets/Assets), e não 
 rideshare-marketplace-intelligence/
 ├── CLAUDE.md                  # regras essenciais para o Claude Code (Apêndice A)
 ├── README.md                  # vitrine do projeto (problema, arquitetura, resultados)
+├── app/                       # app Streamlit do agente (ADR 0010: consumidor, não módulo)
+├── .streamlit/                # config do Streamlit (telemetria desligada), versionado
 ├── docs/
 │   ├── PROJECT_SPEC.md        # este documento
 │   ├── glossario.md
@@ -580,7 +595,7 @@ rideshare-marketplace-intelligence/
 ├── airflow/                   # projeto Astro (dags/, include/, requirements.txt)
 ├── dbt/                       # models/staging, intermediate, marts; seeds; tests; macros
 ├── airflow/include/ml/        # treino, backtest, previsão (ADR 0022: não na raiz, para a DAG importar)
-├── llm/                       # agente NL2SQL, resumo mensal, perguntas-ouro
+├── airflow/include/llm/       # agente NL2SQL, resumo mensal (ADR 0022: não na raiz; ADR 0024: sem depender do Airflow)
 ├── powerbi/                   # .pbix, TopoJSON das zonas, prints
 └── .github/workflows/         # CI
 ```
@@ -765,7 +780,8 @@ rideshare-marketplace-intelligence/
   - conjunto de avaliação (perguntas-ouro);
   - alucinação numérica e a regra "LLM não calcula".
 - **Entregas:**
-  - o agente em `llm/`;
+  - o agente em `airflow/include/llm/` (ADR 0022 e ADR 0024);
+  - o app Streamlit em `app/` (ADR 0010);
   - as perguntas-ouro com o script de avaliação;
   - a DAG `llm_monthly_summary`.
 - **✍️ Ronald escreve:** as 20 a 30 perguntas-ouro com as respostas esperadas (exige entender o negócio).
@@ -821,7 +837,7 @@ rideshare-marketplace-intelligence/
 | 0007 | CBD definido por lista de zonas, e não pela taxa | Decidido e validado (Fase 3) |
 | 0008 | Airflow local (Astro) em vez de serviço gerenciado, e a identidade dele na AWS | Decidido (ADR escrito na Fase 2, com a credencial D8) |
 | 0009 | Fuso horário: corridas no horário local de NY; momentos de máquina e clima em UTC | Decidido (Fase 2) |
-| 0010 | Interface do agente (CLI × Streamlit) | Decidido: Streamlit (antecipado em 15/10/2026; o Power BI segue como dashboard de negócio). Escrever o ADR na Fase 6 |
+| 0010 | Interface do agente (CLI × Streamlit) | ✅ Decidido: Streamlit local, sem publicação (antecipado em 15/10/2026; o Power BI segue como dashboard de negócio). ADR escrito em 03/12/2026 |
 | 0011 | PBIP (Power BI Project, em texto) no lugar do `.pbix` | Decidido e aplicado (Fase 4) |
 | 0012 | Estado do Terraform no S3, com versionamento e trava nativa | Decidido |
 | 0013 | Layout de dev no S3: prefixo = nome do banco no Glue (`dev_silver/`, `dev_gold/`); dev lê a Bronze de prod | Decidido (revisado nas Fases 1 e 2: banco `controle` e ambiente de teste) |
@@ -903,29 +919,39 @@ Código que ele não consegue explicar não conta como entregue.
 
 ## Apêndice C: template do gate de domínio (fim de cada fase)
 
+Formato de **múltipla escolha** desde 13/12/2026 ([ADR 0027](adr/0027-gate-de-dominio-em-multipla-escolha.md)).
+O modelo anterior (explicação falada, 5 perguntas abertas e 1 de entrevista) está no histórico do Git
+e no gate das Fases 0 a 5.
+
 ```markdown
-# Gate de domínio — Fase N
+# Gate de domínio — Fase N (múltipla escolha)
 
-## 1. Explicação com as próprias palavras (Ronald)
-Para cada tecnologia da fase: o que é, para que serve, por que foi usada AQUI e não outra coisa.
+- 20 questões, uma alternativa certa em cada. 15 a 20 minutos.
+- Responder pela página clicável (gate-fase-N.html) ou numa linha no chat: `1C 2A 3D ...`
+- O gabarito não está no repositório até a resposta acontecer.
 
-## 2. Avaliação (Claude Code)
-- Correto: ...
-- Impreciso (e a correção): ...
-- Faltou: ...
+## Parte 1..N (uma por bloco de assunto da fase)
+**1.** Enunciado
+- **A)** ...
+- **B)** ...
+- **C)** ...
+- **D)** ...
 
-## 3. Autoavaliação: 5 perguntas
-Misturar: 2 conceituais, 2 aplicadas ao projeto ("o que acontece se..."), 1 de diagnóstico de erro.
-(Gabarito só no final do documento, depois de o Ronald responder.)
-
-## 4. Pergunta estilo entrevista
-Ex.: "Como você garante que reprocessar um mês não duplica dados?"
-Resposta-modelo em até 1 minuto de fala, para treino.
-
-## 5. Resultado
+## Resultado
 [ ] Passou: a fase pode fechar.
 [ ] Revisar: listar os tópicos e repetir a aula com outra analogia.
-
-## Gabarito
-...
 ```
+
+**Como montar as questões, e isto é o que faz o gate valer alguma coisa:**
+
+1. Cobrir cada tecnologia nova da fase, mais os casos aplicados ("o que acontece se alguém tirar
+   isto?") e pelo menos um de diagnóstico ("o resumo diz X, a conferência aprovou, está certo?").
+2. **As alternativas erradas são os erros reais da fase**, tirados de `docs/aprendizados/fase-N.md`.
+   Distrator inventado se elimina no olho; o erro que de fato aconteceu, não.
+3. **Distribuir a letra certa** e conferir antes de entregar.
+4. O gate e a página saem do **mesmo arquivo-fonte**, para as duas cópias não divergirem.
+5. O gabarito sai para fora do Git, e volta junto com a correção.
+6. **A nota de corte é 80% (16 de 20), definida ANTES de ele responder.** Isto entrou em 13/12/2026,
+   depois do gate da Fase 6, onde o corte não existia e foi decidido com o resultado na mão (18/20).
+   Critério escolhido depois de ver a nota não é critério: é moldura. Abaixo do corte, a fase não
+   fecha; acima, todo tópico errado é repassado na hora, com outra analogia.

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gate de domínio · Fase 6</title>
+<meta name="claude:search" content="Questionário de 20 questões de múltipla escolha para fechar a Fase 6 de um projeto de engenharia de dados, sobre agente NL2SQL, cache de prompt, guardrail de SQL e resumo mensal. A pessoa clica uma alternativa por questão, navega com teclado ou botões, revê as respostas numa tela final e copia a linha de respostas para colar no chat. Visual claro e sóbrio, com rótulos em fonte monoespaçada. Não contém gabarito.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --canvas:#E6EBEF; --papel:#F4F6F8; --elevada:#FBFCFD; --afundada:#DDE3E8;
+  --tinta:#101A24; --tinta2:#2B3A47; --tinta3:#5B6B78;
+  --fio:#DDE4EA; --fio-controle:#7C8B98; --marca:#1C4468; --marca-veu:#DEE4EA;
+  --atencao:#8A5A00; --atencao-veu:#E9E6DF; --positivo:#1D6F5C;
+  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --display:'Archivo','Arial Narrow',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--tinta2);font:400 15px/1.55 var(--sans);
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.folha{max-width:760px;margin:0 auto;padding:28px 20px 64px}
+.kicker{font:500 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--tinta3)}
+h1{font:600 28px/1.2 var(--display);color:var(--tinta);letter-spacing:-.01em;margin:10px 0 8px}
+.meta{font:400 12px/1.6 var(--mono);color:var(--tinta3)}
+.sep{color:var(--fio-controle);margin:0 6px}
+.aviso{border-left:2px solid var(--atencao);padding:2px 0 2px 12px;margin:16px 0 24px;
+  font:400 12px/1.6 var(--mono);color:var(--tinta2)}
+.aviso b{color:var(--tinta);font-weight:500}
+
+.barra{height:3px;background:var(--afundada);border-radius:2px;overflow:hidden;margin:0 0 8px}
+.barra i{display:block;height:100%;background:var(--marca);width:0;transition:width .18s ease}
+.passo{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  font:500 11px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--tinta3);margin-bottom:18px}
+
+.cartao{background:var(--papel);border:1px solid var(--fio);border-radius:3px;padding:22px 22px 18px}
+.enunciado{font-size:17px;line-height:1.5;color:var(--tinta);font-weight:500;margin:0 0 18px}
+.opcoes{display:grid;gap:8px}
+.opcao{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;cursor:pointer;
+  background:var(--elevada);border:1px solid var(--fio);border-radius:2px;padding:12px 14px;
+  font:400 15px/1.5 var(--sans);color:var(--tinta2);transition:border-color .12s,background .12s}
+.opcao:hover{border-color:var(--fio-controle)}
+.opcao:focus-visible{outline:2px solid var(--marca);outline-offset:2px}
+.opcao .letra{flex:none;font:500 12px/1.5 var(--mono);color:var(--tinta3);min-width:14px}
+.opcao[aria-checked="true"]{border-color:var(--marca);background:var(--marca-veu)}
+.opcao[aria-checked="true"] .letra{color:var(--marca)}
+
+.nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px}
+button.secundario{background:transparent;border:1px solid var(--fio-controle);border-radius:2px;
+  padding:8px 14px;font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--tinta2);cursor:pointer}
+button.secundario:hover{border-color:var(--marca);color:var(--marca)}
+button.secundario:disabled{opacity:.4;cursor:default;border-color:var(--fio)}
+.dica{font:400 11px/1.5 var(--mono);color:var(--tinta3)}
+
+.revisao{background:var(--papel);border:1px solid var(--fio);border-radius:3px;padding:22px}
+.linha{display:flex;gap:12px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--fio);
+  font:400 13px/1.5 var(--sans);color:var(--tinta2);cursor:pointer;width:100%;text-align:left;
+  background:none;border-left:0;border-right:0;border-top:0}
+.linha:hover{color:var(--marca)}
+.linha .n{font:500 12px var(--mono);color:var(--tinta3);min-width:22px}
+.linha .r{font:500 12px var(--mono);color:var(--marca);margin-left:auto;padding-left:10px}
+.linha .r.vazio{color:var(--atencao)}
+.linha .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.resposta{margin-top:18px;background:var(--afundada);border:1px solid var(--fio);border-radius:2px;
+  padding:14px;font:500 13px/1.7 var(--mono);color:var(--tinta);word-break:break-word}
+.rodape{margin-top:32px;border-top:1px solid var(--fio);padding-top:14px;
+  font:400 12px/1.6 var(--mono);color:var(--tinta3);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.oculto{display:none}
+@media (max-width:560px){ .folha{padding:20px 14px 48px} h1{font-size:24px} .cartao{padding:18px 16px 14px} }
+</style>
+</head>
+<body>
+<main class="folha">
+  <span class="kicker">Gate de domínio · Fase 6</span>
+  <h1>Agente NL2SQL e resumo mensal</h1>
+  <p class="meta">20 questões<span class="sep">·</span>uma alternativa certa em cada<span class="sep">·</span>15 a 20 minutos</p>
+  <div class="aviso"><b>O gabarito não está nesta página.</b> Ela só registra o que você clicou. No fim
+  ela monta a linha de respostas para você colar no chat, e a correção acontece lá.</div>
+
+  <div id="prova">
+    <div class="barra"><i id="progresso"></i></div>
+    <div class="passo"><span id="contador"></span><span id="parte"></span></div>
+    <section class="cartao" aria-live="polite">
+      <p class="enunciado" id="enunciado"></p>
+      <div class="opcoes" id="opcoes" role="radiogroup" aria-label="Alternativas"></div>
+    </section>
+    <div class="nav">
+      <button class="secundario" id="anterior">Anterior</button>
+      <span class="dica">teclado: A a D para responder, setas para navegar</span>
+      <button class="secundario" id="proxima">Próxima</button>
+    </div>
+  </div>
+
+  <div id="revisao" class="oculto">
+    <div class="passo"><span id="situacao"></span><span>Revisão</span></div>
+    <section class="revisao">
+      <div id="lista"></div>
+      <div class="resposta" id="linha-resposta"></div>
+      <div class="nav">
+        <button class="secundario" id="copiar">Copiar a linha</button>
+        <button class="secundario" id="voltar">Voltar às questões</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="rodape">
+    <span>Rideshare Marketplace Intelligence</span>
+    <span>Ronald Martins</span>
+  </div>
+</main>
+<script>
+const PERGUNTAS = [{"parte": "Como a chamada ao modelo funciona e o que ela custa", "enunciado": "Numa chamada à API do modelo, qual ponta costuma dominar a conta deste projeto, e por quê?", "alternativas": ["A entrada, porque o dicionário de dados tem quase 17 mil caracteres.", "As duas igualmente, porque a API cobra o mesmo preço por token nos dois sentidos.", "A entrada, porque ela é reenviada inteira a cada pergunta da sessão.", "A saída, porque ela inclui a deliberação do modelo e é cobrada mais caro por token."]}, {"parte": "Como a chamada ao modelo funciona e o que ela custa", "enunciado": "Em 05/12/2026 a instrução do agente ficou MAIS LONGA e a pergunta morna ficou 2,07x mais barata. Qual é a explicação?", "alternativas": ["A instrução nova disse exatamente como formatar o número, e a saída caiu de 442 para 112 tokens.", "O texto mais longo comprime melhor, e a API cobra por byte comprimido.", "A instrução mais longa aumentou o desconto do cache, que é proporcional ao tamanho do prefixo.", "O modelo passou a recusar mais perguntas, e recusa não é cobrada."]}, {"parte": "Como a chamada ao modelo funciona e o que ela custa", "enunciado": "O cache de prompt só desconta se o texto cacheado for:", "alternativas": ["menor que 20 mil caracteres e estiver no fim da mensagem.", "parecido com o da chamada anterior, com até 5% de diferença.", "idêntico byte a byte e estiver no começo, antes do breakpoint.", "repetido dentro da mesma pergunta, pelo menos duas vezes."]}, {"parte": "Como a chamada ao modelo funciona e o que ela custa", "enunciado": "Alguém põe a data de hoje na primeira linha da instrução. O que acontece com o custo?", "alternativas": ["Nada: a data ocupa poucos tokens.", "Sobe muito: o prefixo muda, o cache deixa de acertar, e cada chamada paga escrita em vez de leitura.", "Cai, porque o modelo passa a entender melhor o recorte do dado.", "Sobe só no primeiro dia, e depois o cache se ajusta sozinho."]}, {"parte": "O guardrail e o SQL", "enunciado": "O contexto estruturado junta duas fontes. O que o _gold.yml acrescenta ao que a Glue já entrega?", "alternativas": ["Os nomes e os tipos das colunas, que a Glue não tem.", "A lista de partições disponíveis em cada tabela.", "As permissões de leitura de cada tabela.", "Grão, descrição, fórmula, chave de junção e o campo cuidado, que a Glue não tem."]}, {"parte": "O guardrail e o SQL", "enunciado": "O que é um \"SQL válido-mas-errado\", e qual camada do guardrail o barra?", "alternativas": ["SQL com erro de sintaxe; o validador barra.", "SQL impecável sobre a tabela ou o filtro errado; NENHUMA camada barra, e é por isso que existem as perguntas-ouro.", "SQL que varre demais; o teto do workgroup barra.", "SQL que tenta escrever na Gold; a identidade barra."]}, {"parte": "O guardrail e o SQL", "enunciado": "Por que o validador lê a árvore da consulta com sqlglot em vez de usar expressão regular?", "alternativas": ["Porque a regex responde \"achei a palavra?\" e o parser responde \"esta tabela de fato está sem filtro de partição?\"; '2026--09' tem dois hifens dentro de uma string e não é comentário.", "Porque expressão regular não roda dentro do Airflow.", "Porque o parser é mais rápido em consultas grandes.", "Porque o sqlglot também corrige o SQL quando ele está errado."]}, {"parte": "O guardrail e o SQL", "enunciado": "As três camadas do guardrail são:", "alternativas": ["validador de SQL, revisão humana e teto de gasto por sessão.", "prompt pedindo cuidado, validador de SQL e conferência de números.", "identidade só de leitura, teto de bytes por consulta no workgroup, e validador de SQL com seis regras.", "firewall da VPC, política do bucket e papel do IAM."]}, {"parte": "O guardrail e o SQL", "enunciado": "Rodar o app com o papel rideshare-admin em vez do RideshareAgenteGold:", "alternativas": ["é indiferente: o validador continua barrando o que importa.", "funciona e é PIOR que não rodar, porque desliga a camada 1 sem nada falhar.", "quebra na hora, porque o workgroup recusa a identidade.", "só muda o custo da consulta."]}, {"parte": "Medição, e por que ela não é teste", "enunciado": "O projeto tem centenas de testes automáticos. Por que as perguntas-ouro precisam existir?", "alternativas": ["Porque os testes não cobrem o código do agente.", "Porque a API exige um conjunto de avaliação para liberar o cache.", "Porque elas substituem os testes quando o modelo muda de versão.", "Porque teste prova que o código OBEDECE; só a medição contra o dado prova que o sistema ACERTA."]}, {"parte": "Medição, e por que ela não é teste", "enunciado": "Por que dez perguntas-ouro ficaram FORA do Git até a medição terminar?", "alternativas": ["Porque o Claude ajusta a instrução olhando as abertas; se ele visse as lacradas, a régua mediria o ajuste, não o agente.", "Para o arquivo não pesar no repositório.", "Porque elas contêm dado sensível da TLC.", "Porque o GitHub bloqueia arquivos com gabarito."]}, {"parte": "Medição, e por que ela não é teste", "enunciado": "Qual é a diferença entre os desfechos NAO_RESPONDIVEL e SEM_DADO_NO_RECORTE?", "alternativas": ["Nenhuma: são dois nomes para a mesma coisa.", "O primeiro é erro do agente; o segundo é erro do Athena.", "O primeiro é quando o dado NÃO EXISTE no projeto (cancelamento, por exemplo); o segundo é quando a coluna existe mas o recorte pedido vem vazio.", "O primeiro vale 0,0 e o segundo vale 1,0 automaticamente."]}, {"parte": "Medição, e por que ela não é teste", "enunciado": "Na rodada lacrada de 06/12/2026, duas perguntas da família N deram zero. Investigando, o que se descobriu?", "alternativas": ["O agente alucinou dois números.", "O Athena recusou as duas consultas por falta de filtro de partição.", "O modelo tinha mudado de versão no meio da rodada.", "O defeito era da PROVA: as perguntas afirmavam que o dado não tinha gorjeta nem clima, e ele tem os dois."]}, {"parte": "Medição, e por que ela não é teste", "enunciado": "Por que corrigir aquele gabarito depois de ver o resultado NÃO contaminou a medição?", "alternativas": ["Porque o Ronald autorizou a correção por escrito.", "Porque a evidência não depende da resposta do agente: gorjetas_total está no SQL versionado e continuaria lá se ele tivesse recusado.", "Porque as duas perguntas foram descartadas da conta.", "Porque a rodada foi refeita inteira depois da correção."]}, {"parte": "O resumo mensal e a fronteira do número", "enunciado": "No resumo mensal, onde o número é calculado?", "alternativas": ["Em SQL, inclusive o arredondamento e a conversão para texto; o modelo só redige.", "No modelo, que recebe os dados brutos e faz as contas.", "Em pandas, dentro da task narrar.", "Metade em SQL e metade no modelo, conforme a métrica."]}, {"parte": "O resumo mensal e a fronteira do número", "enunciado": "Todas as colunas numéricas do resumo saem do SQL com cast(... as varchar). Se alguém tirar esse cast, o que acontece?", "alternativas": ["A consulta falha no Athena.", "O Airflow recusa o XCom.", "Nada falha: o pandas devolve 20491199.0, o modelo escreve \"20.491.199\", a conferência compara com \"204911990\" e PARA DE CONFERIR sem avisar.", "O modelo passa a arredondar sozinho, e a conferência reprova o texto."]}, {"parte": "O resumo mensal e a fronteira do número", "enunciado": "A conferência de números liberava os PEDAÇOS de cada célula, para a narrativa poder escrever \"setembro de 2026\" a partir de 2026-09. Qual era o buraco?", "alternativas": ["Ela deixava o modelo citar número de outro mês.", "Ela rejeitava datas escritas por extenso.", "Ela não conferia a coluna de zonas.", "A mesma regra liberava o 27 de 27.44, então o modelo podia escrever \"27%\" e passar na conferência."]}, {"parte": "O resumo mensal e a fronteira do número", "enunciado": "Um resumo publicado diz \"o take rate subiu 0,57% contra agosto\". O CSV traz variacao_mes_anterior = 0.57 e unidade_da_variacao = pp. A conferência de números aprovou. O texto está:", "alternativas": ["certo, porque o dígito 0,57 está no CSV.", "errado: 0,57 pp não é 0,57%, e a conferência não pega isso porque ela confere dígito, não unidade.", "errado, e a conferência deveria ter pego, porque ela compara unidades.", "impossível de avaliar sem ver o SQL."]}, {"parte": "As travas, e o Streamlit", "enunciado": "\"Trava que é um passo, um dia é esquecida; trava que é pré-requisito, não.\" Qual exemplo da Fase 6 é um pré-requisito?", "alternativas": ["O comentário no topo do perguntar.py avisando que o script gasta.", "A lista de verificação antes de rodar a rodada lacrada.", "O cliente_da_api() se recusar a existir sem autorização registrada.", "O aviso na tela do app dizendo quanto a próxima pergunta custa."]}, {"parte": "As travas, e o Streamlit", "enunciado": "O Streamlit roda o script inteiro a cada interação, e o st.session_state sobrevive a essas reexecuções. Qual consequência é verdadeira?", "alternativas": ["A chamada paga tem de ficar DENTRO do if clicou:, e um guard de \"já apliquei\" no session_state deixa a página sem CSS da segunda execução em diante.", "A chamada paga precisa ficar fora do if clicou:, para não se perder na reexecução.", "A folha de estilo pode ser emitida uma vez só, guardando um \"já apliquei\" no session_state.", "Nada precisa de cache, porque o script é rápido."]}];
+const LETRAS = ["A","B","C","D"];
+const CHAVE = "gate-fase-6-respostas";
+let respostas = new Array(PERGUNTAS.length).fill(null);
+let atual = 0;
+
+try {
+  const salvo = localStorage.getItem(CHAVE);
+  if (salvo) {
+    const lido = JSON.parse(salvo);
+    if (Array.isArray(lido) && lido.length === PERGUNTAS.length) respostas = lido;
+  }
+} catch (e) { /* sem armazenamento: a prova funciona igual, só não sobrevive a um F5 */ }
+
+function salvar() {
+  try { localStorage.setItem(CHAVE, JSON.stringify(respostas)); } catch (e) {}
+}
+
+const el = (id) => document.getElementById(id);
+
+function desenhar() {
+  const q = PERGUNTAS[atual];
+  el("contador").textContent = `Questão ${atual + 1} de ${PERGUNTAS.length}`;
+  el("parte").textContent = q.parte;
+  el("progresso").style.width = ((atual + 1) / PERGUNTAS.length * 100) + "%";
+  el("enunciado").textContent = q.enunciado;
+
+  const caixa = el("opcoes");
+  caixa.textContent = "";
+  q.alternativas.forEach((texto, i) => {
+    const b = document.createElement("button");
+    b.className = "opcao";
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", respostas[atual] === i ? "true" : "false");
+    const letra = document.createElement("span");
+    letra.className = "letra";
+    letra.textContent = LETRAS[i] + ")";
+    const corpo = document.createElement("span");
+    corpo.textContent = texto;
+    b.append(letra, corpo);
+    b.addEventListener("click", () => escolher(i));
+    caixa.append(b);
+  });
+
+  el("anterior").disabled = atual === 0;
+  el("proxima").textContent = atual === PERGUNTAS.length - 1 ? "Revisar" : "Próxima";
+}
+
+function escolher(i) {
+  respostas[atual] = i;
+  salvar();
+  desenhar();
+  // Avança sozinho: o gate é para ser respondido rápido. Voltar é um clique em Anterior.
+  setTimeout(() => { atual < PERGUNTAS.length - 1 ? (atual++, desenhar()) : revisar(); }, 140);
+}
+
+function revisar() {
+  el("prova").classList.add("oculto");
+  el("revisao").classList.remove("oculto");
+  const faltam = respostas.filter((r) => r === null).length;
+  el("situacao").textContent = faltam ? `Faltam ${faltam} de ${PERGUNTAS.length}` : "Todas respondidas";
+
+  const lista = el("lista");
+  lista.textContent = "";
+  PERGUNTAS.forEach((q, i) => {
+    const b = document.createElement("button");
+    b.className = "linha";
+    const n = document.createElement("span"); n.className = "n"; n.textContent = (i + 1) + ".";
+    const t = document.createElement("span"); t.className = "t"; t.textContent = q.enunciado;
+    const r = document.createElement("span");
+    r.className = respostas[i] === null ? "r vazio" : "r";
+    r.textContent = respostas[i] === null ? "sem resposta" : LETRAS[respostas[i]];
+    b.append(n, t, r);
+    b.addEventListener("click", () => { atual = i; el("revisao").classList.add("oculto"); el("prova").classList.remove("oculto"); desenhar(); });
+    lista.append(b);
+  });
+
+  el("linha-resposta").textContent = respostas
+    .map((r, i) => `${i + 1}${r === null ? "-" : LETRAS[r]}`)
+    .join(" ");
+}
+
+el("proxima").addEventListener("click", () => {
+  atual < PERGUNTAS.length - 1 ? (atual++, desenhar()) : revisar();
+});
+el("anterior").addEventListener("click", () => { if (atual > 0) { atual--; desenhar(); } });
+el("voltar").addEventListener("click", () => {
+  el("revisao").classList.add("oculto"); el("prova").classList.remove("oculto"); desenhar();
+});
+el("copiar").addEventListener("click", async (ev) => {
+  const texto = el("linha-resposta").textContent;
+  try {
+    await navigator.clipboard.writeText(texto);
+    ev.target.textContent = "Copiado";
+    setTimeout(() => { ev.target.textContent = "Copiar a linha"; }, 1600);
+  } catch (e) {
+    ev.target.textContent = "Selecione e copie acima";
+    setTimeout(() => { ev.target.textContent = "Copiar a linha"; }, 2400);
+  }
+});
+
+document.addEventListener("keydown", (ev) => {
+  if (!el("prova").classList.contains("oculto")) {
+    const k = ev.key.toUpperCase();
+    const i = LETRAS.indexOf(k);
+    if (i >= 0 && i < PERGUNTAS[atual].alternativas.length) { escolher(i); return; }
+    const n = "1234".indexOf(ev.key);
+    if (n >= 0 && n < PERGUNTAS[atual].alternativas.length) { escolher(n); return; }
+    if (ev.key === "ArrowRight") { if (atual < PERGUNTAS.length - 1) { atual++; desenhar(); } else revisar(); }
+    if (ev.key === "ArrowLeft") { if (atual > 0) { atual--; desenhar(); } }
+  }
+});
+
+desenhar();
+</script>
+</body>
+</html>

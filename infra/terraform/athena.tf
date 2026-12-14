@@ -88,3 +88,40 @@ resource "aws_athena_workgroup" "bi" {
     }
   }
 }
+
+# ---------------------------------------------------------------
+# Workgroup do agente NL2SQL (Fase 6): a camada 2 do guardrail.
+#
+# Por que um workgroup só dele, e não o rideshare-bi:
+#   - o SQL que passa por aqui foi ESCRITO POR UM MODELO, não por uma pessoa.
+#     Isolar significa que o teto e o custo do componente não determinístico
+#     não se misturam com os do Power BI nem com os do dbt;
+#   - o custo do agente aparece separado no CloudWatch, por workgroup. Sem isso,
+#     uma pergunta caríssima do agente viraria "o BI gastou muito".
+#
+# Esta é a única camada que barra um SELECT válido e caro: o LIMIT age só no fim,
+# depois de a coluna inteira ser lida (medido em 23/11/2026).
+# ---------------------------------------------------------------
+resource "aws_athena_workgroup" "agente" {
+  name        = "rideshare-agente"
+  description = "Workgroup do agente NL2SQL: leitura da Gold, com teto proprio de bytes por consulta"
+
+  configuration {
+    # Quem consulta por aqui não pode afrouxar o teto na própria consulta
+    enforce_workgroup_configuration = true
+
+    # O gasto do agente, separado do gasto do BI e do dbt
+    publish_cloudwatch_metrics_enabled = true
+
+    bytes_scanned_cutoff_per_query = var.athena_agente_limite_bytes_por_consulta
+
+    result_configuration {
+      # Prefixo próprio: a política do papel do agente só grava aqui
+      output_location = "s3://${aws_s3_bucket.athena_results.bucket}/agente/"
+
+      encryption_configuration {
+        encryption_option = "SSE_S3"
+      }
+    }
+  }
+}

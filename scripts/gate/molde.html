@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gate de domínio · Fase __FASE__</title>
+<meta name="claude:search" content="Questionário de 20 questões de múltipla escolha para fechar a Fase __FASE__ de um projeto de engenharia de dados, sobre agente NL2SQL, cache de prompt, guardrail de SQL e resumo mensal. A pessoa clica uma alternativa por questão, navega com teclado ou botões, revê as respostas numa tela final e copia a linha de respostas para colar no chat. Visual claro e sóbrio, com rótulos em fonte monoespaçada. Não contém gabarito.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --canvas:#E6EBEF; --papel:#F4F6F8; --elevada:#FBFCFD; --afundada:#DDE3E8;
+  --tinta:#101A24; --tinta2:#2B3A47; --tinta3:#5B6B78;
+  --fio:#DDE4EA; --fio-controle:#7C8B98; --marca:#1C4468; --marca-veu:#DEE4EA;
+  --atencao:#8A5A00; --atencao-veu:#E9E6DF; --positivo:#1D6F5C;
+  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --display:'Archivo','Arial Narrow',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--tinta2);font:400 15px/1.55 var(--sans);
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.folha{max-width:760px;margin:0 auto;padding:28px 20px 64px}
+.kicker{font:500 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--tinta3)}
+h1{font:600 28px/1.2 var(--display);color:var(--tinta);letter-spacing:-.01em;margin:10px 0 8px}
+.meta{font:400 12px/1.6 var(--mono);color:var(--tinta3)}
+.sep{color:var(--fio-controle);margin:0 6px}
+.aviso{border-left:2px solid var(--atencao);padding:2px 0 2px 12px;margin:16px 0 24px;
+  font:400 12px/1.6 var(--mono);color:var(--tinta2)}
+.aviso b{color:var(--tinta);font-weight:500}
+
+.barra{height:3px;background:var(--afundada);border-radius:2px;overflow:hidden;margin:0 0 8px}
+.barra i{display:block;height:100%;background:var(--marca);width:0;transition:width .18s ease}
+.passo{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  font:500 11px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--tinta3);margin-bottom:18px}
+
+.cartao{background:var(--papel);border:1px solid var(--fio);border-radius:3px;padding:22px 22px 18px}
+.enunciado{font-size:17px;line-height:1.5;color:var(--tinta);font-weight:500;margin:0 0 18px}
+.opcoes{display:grid;gap:8px}
+.opcao{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;cursor:pointer;
+  background:var(--elevada);border:1px solid var(--fio);border-radius:2px;padding:12px 14px;
+  font:400 15px/1.5 var(--sans);color:var(--tinta2);transition:border-color .12s,background .12s}
+.opcao:hover{border-color:var(--fio-controle)}
+.opcao:focus-visible{outline:2px solid var(--marca);outline-offset:2px}
+.opcao .letra{flex:none;font:500 12px/1.5 var(--mono);color:var(--tinta3);min-width:14px}
+.opcao[aria-checked="true"]{border-color:var(--marca);background:var(--marca-veu)}
+.opcao[aria-checked="true"] .letra{color:var(--marca)}
+
+.nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px}
+button.secundario{background:transparent;border:1px solid var(--fio-controle);border-radius:2px;
+  padding:8px 14px;font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--tinta2);cursor:pointer}
+button.secundario:hover{border-color:var(--marca);color:var(--marca)}
+button.secundario:disabled{opacity:.4;cursor:default;border-color:var(--fio)}
+.dica{font:400 11px/1.5 var(--mono);color:var(--tinta3)}
+
+.revisao{background:var(--papel);border:1px solid var(--fio);border-radius:3px;padding:22px}
+.linha{display:flex;gap:12px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--fio);
+  font:400 13px/1.5 var(--sans);color:var(--tinta2);cursor:pointer;width:100%;text-align:left;
+  background:none;border-left:0;border-right:0;border-top:0}
+.linha:hover{color:var(--marca)}
+.linha .n{font:500 12px var(--mono);color:var(--tinta3);min-width:22px}
+.linha .r{font:500 12px var(--mono);color:var(--marca);margin-left:auto;padding-left:10px}
+.linha .r.vazio{color:var(--atencao)}
+.linha .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.resposta{margin-top:18px;background:var(--afundada);border:1px solid var(--fio);border-radius:2px;
+  padding:14px;font:500 13px/1.7 var(--mono);color:var(--tinta);word-break:break-word}
+.rodape{margin-top:32px;border-top:1px solid var(--fio);padding-top:14px;
+  font:400 12px/1.6 var(--mono);color:var(--tinta3);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.oculto{display:none}
+@media (max-width:560px){ .folha{padding:20px 14px 48px} h1{font-size:24px} .cartao{padding:18px 16px 14px} }
+</style>
+</head>
+<body>
+<main class="folha">
+  <span class="kicker">Gate de domínio · Fase __FASE__</span>
+  <h1>Agente NL2SQL e resumo mensal</h1>
+  <p class="meta">20 questões<span class="sep">·</span>uma alternativa certa em cada<span class="sep">·</span>15 a 20 minutos</p>
+  <div class="aviso"><b>O gabarito não está nesta página.</b> Ela só registra o que você clicou. No fim
+  ela monta a linha de respostas para você colar no chat, e a correção acontece lá.</div>
+
+  <div id="prova">
+    <div class="barra"><i id="progresso"></i></div>
+    <div class="passo"><span id="contador"></span><span id="parte"></span></div>
+    <section class="cartao" aria-live="polite">
+      <p class="enunciado" id="enunciado"></p>
+      <div class="opcoes" id="opcoes" role="radiogroup" aria-label="Alternativas"></div>
+    </section>
+    <div class="nav">
+      <button class="secundario" id="anterior">Anterior</button>
+      <span class="dica">teclado: A a D para responder, setas para navegar</span>
+      <button class="secundario" id="proxima">Próxima</button>
+    </div>
+  </div>
+
+  <div id="revisao" class="oculto">
+    <div class="passo"><span id="situacao"></span><span>Revisão</span></div>
+    <section class="revisao">
+      <div id="lista"></div>
+      <div class="resposta" id="linha-resposta"></div>
+      <div class="nav">
+        <button class="secundario" id="copiar">Copiar a linha</button>
+        <button class="secundario" id="voltar">Voltar às questões</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="rodape">
+    <span>Rideshare Marketplace Intelligence</span>
+    <span>Ronald Martins</span>
+  </div>
+</main>
+<script>
+const PERGUNTAS = __DADOS__;
+const LETRAS = ["A","B","C","D"];
+const CHAVE = "gate-fase-6-respostas";
+let respostas = new Array(PERGUNTAS.length).fill(null);
+let atual = 0;
+
+try {
+  const salvo = localStorage.getItem(CHAVE);
+  if (salvo) {
+    const lido = JSON.parse(salvo);
+    if (Array.isArray(lido) && lido.length === PERGUNTAS.length) respostas = lido;
+  }
+} catch (e) { /* sem armazenamento: a prova funciona igual, só não sobrevive a um F5 */ }
+
+function salvar() {
+  try { localStorage.setItem(CHAVE, JSON.stringify(respostas)); } catch (e) {}
+}
+
+const el = (id) => document.getElementById(id);
+
+function desenhar() {
+  const q = PERGUNTAS[atual];
+  el("contador").textContent = `Questão ${atual + 1} de ${PERGUNTAS.length}`;
+  el("parte").textContent = q.parte;
+  el("progresso").style.width = ((atual + 1) / PERGUNTAS.length * 100) + "%";
+  el("enunciado").textContent = q.enunciado;
+
+  const caixa = el("opcoes");
+  caixa.textContent = "";
+  q.alternativas.forEach((texto, i) => {
+    const b = document.createElement("button");
+    b.className = "opcao";
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", respostas[atual] === i ? "true" : "false");
+    const letra = document.createElement("span");
+    letra.className = "letra";
+    letra.textContent = LETRAS[i] + ")";
+    const corpo = document.createElement("span");
+    corpo.textContent = texto;
+    b.append(letra, corpo);
+    b.addEventListener("click", () => escolher(i));
+    caixa.append(b);
+  });
+
+  el("anterior").disabled = atual === 0;
+  el("proxima").textContent = atual === PERGUNTAS.length - 1 ? "Revisar" : "Próxima";
+}
+
+function escolher(i) {
+  respostas[atual] = i;
+  salvar();
+  desenhar();
+  // Avança sozinho: o gate é para ser respondido rápido. Voltar é um clique em Anterior.
+  setTimeout(() => { atual < PERGUNTAS.length - 1 ? (atual++, desenhar()) : revisar(); }, 140);
+}
+
+function revisar() {
+  el("prova").classList.add("oculto");
+  el("revisao").classList.remove("oculto");
+  const faltam = respostas.filter((r) => r === null).length;
+  el("situacao").textContent = faltam ? `Faltam ${faltam} de ${PERGUNTAS.length}` : "Todas respondidas";
+
+  const lista = el("lista");
+  lista.textContent = "";
+  PERGUNTAS.forEach((q, i) => {
+    const b = document.createElement("button");
+    b.className = "linha";
+    const n = document.createElement("span"); n.className = "n"; n.textContent = (i + 1) + ".";
+    const t = document.createElement("span"); t.className = "t"; t.textContent = q.enunciado;
+    const r = document.createElement("span");
+    r.className = respostas[i] === null ? "r vazio" : "r";
+    r.textContent = respostas[i] === null ? "sem resposta" : LETRAS[respostas[i]];
+    b.append(n, t, r);
+    b.addEventListener("click", () => { atual = i; el("revisao").classList.add("oculto"); el("prova").classList.remove("oculto"); desenhar(); });
+    lista.append(b);
+  });
+
+  el("linha-resposta").textContent = respostas
+    .map((r, i) => `${i + 1}${r === null ? "-" : LETRAS[r]}`)
+    .join(" ");
+}
+
+el("proxima").addEventListener("click", () => {
+  atual < PERGUNTAS.length - 1 ? (atual++, desenhar()) : revisar();
+});
+el("anterior").addEventListener("click", () => { if (atual > 0) { atual--; desenhar(); } });
+el("voltar").addEventListener("click", () => {
+  el("revisao").classList.add("oculto"); el("prova").classList.remove("oculto"); desenhar();
+});
+el("copiar").addEventListener("click", async (ev) => {
+  const texto = el("linha-resposta").textContent;
+  try {
+    await navigator.clipboard.writeText(texto);
+    ev.target.textContent = "Copiado";
+    setTimeout(() => { ev.target.textContent = "Copiar a linha"; }, 1600);
+  } catch (e) {
+    ev.target.textContent = "Selecione e copie acima";
+    setTimeout(() => { ev.target.textContent = "Copiar a linha"; }, 2400);
+  }
+});
+
+document.addEventListener("keydown", (ev) => {
+  if (!el("prova").classList.contains("oculto")) {
+    const k = ev.key.toUpperCase();
+    const i = LETRAS.indexOf(k);
+    if (i >= 0 && i < PERGUNTAS[atual].alternativas.length) { escolher(i); return; }
+    const n = "1234".indexOf(ev.key);
+    if (n >= 0 && n < PERGUNTAS[atual].alternativas.length) { escolher(n); return; }
+    if (ev.key === "ArrowRight") { if (atual < PERGUNTAS.length - 1) { atual++; desenhar(); } else revisar(); }
+    if (ev.key === "ArrowLeft") { if (atual > 0) { atual--; desenhar(); } }
+  }
+});
+
+desenhar();
+</script>
+</body>
+</html>
