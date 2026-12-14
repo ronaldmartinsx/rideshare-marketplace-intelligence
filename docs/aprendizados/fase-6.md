@@ -8,9 +8,9 @@
   lacrada deu 9/9 pontuáveis** (06/12/2026). O app está **no ar em modo demonstração**
   (https://agente-rideshare.streamlit.app, ADR 0026). O ADR 0025 foi aplicado e a rodada de
   confirmação das 24 abertas fechou em **24/24** (conferência das 5 pendentes em 13/12/2026, Seção 16
-  do relatório de validação). O **resumo mensal** rodou e publicou em 13/12/2026 (Seção 18), e o
-  `./scripts/testar.sh` completo passou no mesmo dia (284 testes distintos, conferência completa).
-  Falta, para fechar: o **gate de domínio** e o PR.
+  do relatório de validação). O **resumo mensal** rodou e publicou em 13/12/2026 (Seção 18), o
+  `./scripts/testar.sh` completo passou no mesmo dia (284 testes distintos, conferência completa) e o
+  **gate passou com 18/20**. Falta só o **PR** para a main.
 
 > Este arquivo é o registro de **aprendizado**: o que cada tecnologia é, o que deu errado e quem
 > escreveu o quê. A medição, com números e evidência, fica em
@@ -290,7 +290,18 @@ fora do dicionário e pergunta sobre o setor) rodassem em aberto primeiro.
 
 ## 6. Gate de domínio
 
-**Não aconteceu.** A fase não fecha sem ele (Apêndice C da spec).
+**Feito em 13/12/2026: 18 de 20, passou.** Formato novo, de múltipla escolha, decidido por ele no
+mesmo dia ([ADR 0027](../adr/0027-gate-de-dominio-em-multipla-escolha.md)) porque um gate de 40 a 60
+minutos atrasava o fechamento de cada fase.
+
+As respostas, a correção dos dois erros e a ressalva sobre a nota de corte estão em
+[docs/guias/gate-fase-6-resultado.md](../guias/gate-fase-6-resultado.md). Em uma linha: os dois erros
+(questões 1 e 20) são do **mesmo tipo**, e nenhum é de código. Os dois são sobre **o que sobrevive e o
+que é refeito**: o prefixo cacheado, na 1, e o `session_state`, na 20. É o tema da fase inteira visto
+de outro ângulo.
+
+O que o formato novo não prova está escrito no ADR 0027, e vale repetir aqui: múltipla escolha mede
+reconhecimento, não explicação com as próprias palavras.
 
 ---
 
@@ -307,7 +318,7 @@ dicionário) está **escrita e proposta**, a 4 (DAG do resumo) está **construí
 | 3 | ~~Aplicar o ADR 0025 e confirmar com as 24 abertas~~ **FEITO**: as `description` em 10/12/2026 (+627 caracteres, ~157 tokens), a rodada no mesmo dia ($0,35368) e a conferência das 5 pendentes em **13/12/2026**, fechando **24/24** | rodada dele, conferência dos dois | o que se sabe do agente agora foi medido com o dicionário corrigido. A **lacrada**, não: o 9/9 segue medido com o dicionário incompleto (Seção 16.5) |
 | 4 | **Abrir o app no navegador** (`./scripts/subir_app.sh`) | **Ronald** | depende da sessão SSO dele |
 | 5 | ~~UX do app~~ **FEITA em 09/12/2026**, em duas rodadas de revisão dele | Ronald listou, Claude fez | Seção 13 do relatório de validação |
-| 6 | **Gate de domínio** (Apêndice C da spec) | os dois | a fase não fecha sem ele, e ele depende das respostas dele |
+| 6 | ~~Gate de domínio~~ **FEITO em 13/12/2026: 18/20, passou** (Seção 6). O formato virou múltipla escolha, a pedido dele, por tempo ([ADR 0027](../adr/0027-gate-de-dominio-em-multipla-escolha.md)) | ele respondeu, o Claude corrigiu | a fase pode fechar |
 | 7 | ~~Publicar o app~~ **NO AR em 10/12/2026**: https://agente-rideshare.streamlit.app | feito | gravação de $0,03568, [ADR 0026](../adr/0026-app-publico-em-modo-demonstracao.md), Seção 14 do relatório |
 
 Os passos 1 a 4 da medição continuam fechados: rodada aberta 22/22, instrução congelada no commit

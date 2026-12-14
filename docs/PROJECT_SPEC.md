@@ -951,3 +951,7 @@ e no gate das Fases 0 a 5.
 3. **Distribuir a letra certa** e conferir antes de entregar.
 4. O gate e a página saem do **mesmo arquivo-fonte**, para as duas cópias não divergirem.
 5. O gabarito sai para fora do Git, e volta junto com a correção.
+6. **A nota de corte é 80% (16 de 20), definida ANTES de ele responder.** Isto entrou em 13/12/2026,
+   depois do gate da Fase 6, onde o corte não existia e foi decidido com o resultado na mão (18/20).
+   Critério escolhido depois de ver a nota não é critério: é moldura. Abaixo do corte, a fase não
+   fecha; acima, todo tópico errado é repassado na hora, com outra analogia.

@@ -202,7 +202,5 @@
 
 ## Resultado
 
-- [ ] Passou: a fase pode fechar.
-- [ ] Revisar: listar os tópicos e repetir a aula com outra analogia.
-
-> A avaliação, o gabarito e a nota entram aqui depois de você responder.
+Este arquivo é **gerado** e só tem as perguntas. A resposta, o gabarito, a correção e a nota ficam em
+`gate-fase-6-resultado.md`, escrito depois que ele responde.

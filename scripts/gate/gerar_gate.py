@@ -91,15 +91,13 @@ def escrever_markdown(fase: int, questoes: list[tuple]) -> Path:
         for letra, alternativa in zip(LETRAS, alternativas):
             partes.append(f"- **{letra})** {alternativa}")
         partes.append("")
-    partes.append("""
+    partes.append(f"""
 ---
 
 ## Resultado
 
-- [ ] Passou: a fase pode fechar.
-- [ ] Revisar: listar os tópicos e repetir a aula com outra analogia.
-
-> A avaliação, o gabarito e a nota entram aqui depois de você responder.
+Este arquivo é **gerado** e só tem as perguntas. A resposta, o gabarito, a correção e a nota ficam em
+`gate-fase-{fase}-resultado.md`, escrito depois que ele responde.
 """)
     destino = RAIZ / f"docs/guias/gate-fase-{fase}.md"
     destino.write_text("\n".join(partes), encoding="utf-8")
