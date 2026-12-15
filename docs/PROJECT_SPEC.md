@@ -855,6 +855,7 @@ rideshare-marketplace-intelligence/
 | 0025 | Coluna que a tabela tem e o dicionário não documenta | Aceito e aplicado em 10/12/2026 |
 | 0026 | O app vai ao ar em modo demonstração, com respostas gravadas | Decidido em 09/12/2026, no ar desde 10/12/2026; emenda de 14/12/2026: publica da `main` |
 | 0027 | O gate de domínio passa a ser de múltipla escolha | Decidido por ele em 13/12/2026, aplicado já na Fase 6 |
+| 0028 | O CI roda sem nuvem (GitHub Actions), e o que fica de fora está escrito | Decidido e aplicado em 14/12/2026 (Fase 7) |
 
 **Formato de ADR:** Contexto → Decisão → Alternativas consideradas → Consequências (o que ganhamos e o que perdemos).
 

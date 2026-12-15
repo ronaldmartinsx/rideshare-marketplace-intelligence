@@ -1,0 +1,95 @@
+# Fase 7: Acabamento de portfólio — registro de aprendizado
+
+- **Período:** começou em 13/12/2026 (commit `34861f5`), em andamento
+- **Objetivo:** o projeto se explica sozinho para um recrutador em 2 minutos (spec, Seção 12)
+- **Entregas previstas:** CI completo, slim CI do dbt, lint, ADRs revisados e o README
+- **Situação em 14/12/2026:** CI de pé, lint de pé, ADRs revisados. Faltam o slim CI (depende de decisão
+  dele) e o README, que é peça ✍️ dele
+
+---
+
+## 1. O que foi construído, em 14/12/2026
+
+| peça | arquivo | quem escreveu |
+|---|---|---|
+| CI com quatro jobs | `.github/workflows/ci.yml` | Claude, a pedido dele ("faz tudo o que conseguir sem mim") |
+| Configuração do lint | `ruff.toml` | Claude |
+| Correção dos 13 achados do lint | 8 arquivos de `airflow/` e `app/` | Claude |
+| Índice dos ADRs | `docs/adr/README.md` | Claude |
+| ADR 0028 (CI sem nuvem) | `docs/adr/0028-ci-sem-nuvem-no-github-actions.md` | Claude |
+| Emenda do ADR 0026 (o app publica da `main`) | ADR 0026 e `CLAUDE.md` | Claude |
+| README da raiz | — | **✍️ dele, ainda não escrito** |
+
+---
+
+## 2. O que aprendi, por tecnologia
+
+**CI/CD.** CI é a máquina que não é a sua reconstruindo e testando a cada mudança; CD é ela publicando
+quando o teste passa. A analogia que ficou: vistoria automática no pátio, e o carro aprovado voltando
+para a rua sozinho. O projeto já tinha CD sem chamar assim, porque o app público se reconstrói a cada
+merge na `main`.
+
+**Runner.** Máquina temporária, que nasce vazia a cada execução e morre no fim. É isso que muda a
+pergunta de "tenho credencial?" para "o que precisa ser instalado?".
+
+**A descoberta da fase, e ela é sobre o código antigo, não sobre o CI.** Nenhum teste do projeto fala
+com a AWS: todos usam dublê. Por isso **388 testes rodam numa máquina limpa, em menos de 5 segundos,
+sem credencial nenhuma**. Isso não foi sorte, foi o [ADR 0024](../adr/0024-agente-sem-dependencia-do-airflow.md)
+cobrando que todo I/O entrasse por parâmetro. Decisão de desenho de duas fases atrás é o que tornou o
+CI barato hoje.
+
+**Lint.** Confere forma, não resultado. O primeiro `ruff check` devolveu 13 achados num repositório de
+7 fases, o que é pouco. Nove eram a mesma coisa: variável `l` em compreensão, que se confunde com `1`
+e com `I`.
+
+**`dbt parse`.** Lê o projeto inteiro e resolve `ref()` e `source()` sem conectar no banco. Provado com
+`AWS_PROFILE=perfil-que-nao-existe-de-proposito`, que ficou no `ci.yml` como guarda.
+
+---
+
+## 3. Erros e surpresas
+
+**O 303 que parecia muro de login.** Ao conferir o app público com `curl`, veio `HTTP 303` apontando
+para a página de autenticação, e eu concluí que o app estava fechado. Estava aberto: o endereço
+`/-/auth/app` entrega um cookie de sessão anônima e devolve a pessoa para o app, e o `curl` sem cookie
+jar ficava girando nesse vaivém. Ele conferiu no navegador anônimo em dois minutos e desmentiu a
+conclusão. **Lição:** ferramenta de linha de comando que não guarda cookie não é navegador, e o
+`curl` só alcança a casca de um app Streamlit, porque o conteúdo vem por websocket.
+
+**Contei 4 arquivos dependendo do Airflow; eram 2.** O `grep` casou com a palavra "airflow" dentro dos
+testes que provam o contrário, que é o agente e o app **não** importarem Airflow (guarda do ADR 0024).
+**Lição:** contar ocorrência de palavra não é contar dependência; quem diz isso é a linha de `import`.
+
+**`No module named 'include'`.** A suíte não rodava fora do contêiner até eu achar o `PYTHONPATH=.` no
+`scripts/testar.sh`. O contêiner tem `/usr/local/airflow` no caminho por construção; a máquina limpa
+não tem, e é por isso que o `ci.yml` repete essa mesma linha.
+
+**`botocore` faltando no Python 3.14.** Os testes de ingestão importam `botocore.exceptions` para
+imitar erro da AWS. No Mac isso passava por carona de pacote instalado globalmente; num ambiente
+isolado, não. Virou dependência declarada no CI. **É a mesma lição do PyYAML na Fase 6: quem importa,
+declara.**
+
+---
+
+## 4. Decisões tomadas
+
+| ADR | Decisão |
+|---|---|
+| [0028](../adr/0028-ci-sem-nuvem-no-github-actions.md) | O CI roda sem credencial de nuvem; 4 testes de DAG ficam fora, e isso está escrito no próprio workflow |
+| [0026](../adr/0026-app-publico-em-modo-demonstracao.md), emenda de 14/12/2026 | O app público passa a ser publicado da `main`, porque o merge do PR #7 apagou a `fase-6-llm` e derrubou o app |
+
+Revisão dos ADRs antigos, no mesmo dia: o 0018 anunciava pendência resolvida em 09/11/2026, o 0019
+parava em "decidido" sem registrar que foi aplicado, o 0010 negava a publicação em três lugares do
+corpo sem aviso no topo, e a tabela da Seção 14 da spec parava no 0019.
+
+---
+
+## 5. Pendências em 14/12/2026
+
+| # | pendência | de quem | por quê |
+|---|---|---|---|
+| 1 | **Empurrar a branch** e ver o CI rodar de verdade no GitHub | **Ronald** | nada aqui foi executado num runner; o que está provado é que os mesmos comandos passam no Mac |
+| 2 | **Slim CI do dbt**: publicar o `manifest.json` da produção no S3, dar leitura ao CI por OIDC e ligar `state:modified` + `--defer` | **decisão dele** | mexe em DAG, em IAM e em custo (ADR 0028, Consequências) |
+| 3 | **README da raiz** | **✍️ Ronald** | ainda anuncia "Fase atual: 5"; o Claude revisa a clareza depois |
+| 4 | Rodada LACRADA refeita depois do ADR 0025 | decisão dele | herdada da Fase 6, não bloqueia |
+| 5 | Gate de domínio da Fase 7 | os dois | a fase não fecha sem ele |

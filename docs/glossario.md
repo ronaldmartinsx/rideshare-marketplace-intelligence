@@ -36,6 +36,29 @@ Termos técnicos do projeto, agrupados por afinidade. Dentro de cada grupo, a or
 
 ---
 
+## CI/CD (a automação que roda no GitHub)
+
+| Termo | O que é | Analogia / ponte | Fase |
+|---|---|---|---|
+| **Suíte de testes** | O conjunto inteiro de testes do projeto, tratado como uma coisa só. Aqui são 284 testes distintos, reunidos pelo `scripts/testar.sh` | O conjunto de verificações do relatório, rodadas de uma vez em vez de uma a uma | 7 |
+| **CD (entrega × implantação contínua)** | Duas coisas com a mesma sigla. **Entrega** contínua: a cada mudança aprovada o pacote fica *pronto para ir*, e alguém aperta o botão. **Implantação** contínua: ele vai sozinho, sem botão | Publicar o relatório no Service na mão × deixar a atualização agendada rodando | 7 |
+| **GitHub Actions** | O serviço do GitHub que executa trabalho a partir de eventos do repositório (push, PR, horário) | O Airflow do repositório: evento no lugar do `schedule`, e máquina descartável no lugar do worker | 7 |
+| **Workflow** | O arquivo em `.github/workflows/*.yml` que descreve o que roda, quando e onde | A DAG, só que escrita em YAML em vez de Python | 7 |
+| **Gatilho (`on:`)** | O evento que dispara o workflow: `push`, `pull_request`, agendamento, botão | O `schedule_interval` da DAG, mas o relógio aqui é o Git | 7 |
+| **Runner** | A máquina temporária que executa o workflow. Nasce limpa a cada execução e morre no fim | O contêiner do Astro, que sobe só para a tarefa; ou o carro reserva, que chega com o porta-malas vazio | 7 |
+| **Job × Step** | **Job** é uma máquina inteira (roda em paralelo com outros jobs). **Step** é um comando dentro dela, na ordem | Task × linha de comando dentro da task | 7 |
+| **Secret do repositório** | Valor cifrado guardado no GitHub, que só o workflow lê e que não aparece no log | A credencial que mora no gateway do Power BI, não no arquivo do relatório | 7 |
+| **OIDC (federação de identidade)** | O runner prova ao provedor de nuvem quem é e recebe credencial de vida curta, em vez de guardar chave permanente no repositório | O Browser SSO do ODBC do Power BI: você prova quem é na hora, não guarda senha | 7 |
+| **Slim CI (dbt)** | Rodar só o que mudou: `state:modified` compara com o manifesto da produção, e `--defer` lê de lá o que não mudou, em vez de reconstruir tudo | Atualização incremental do Power BI: só a partição do mês novo é recalculada | 7 |
+| **Lint / linter** | Verificador de **forma**, não de resultado: nome, indentação, import que sobrou, padrão combinado. Não diz se a conta está certa | O verificador de boas práticas do Tabular Editor sobre o modelo | 7 |
+| **YAML** | Formato de configuração que usa indentação em vez de chaves. Dois espaços a mais mudam o significado | O `_gold.yml` do dbt, que você já lê todo dia | 7 |
+| **`ruff`** | O linter (e formatador) de Python que virou padrão de mercado. Aqui ele roda só como linter, com as regras padrão e versão fixada | — | 7 |
+| **`# noqa`** | Comentário que manda o linter ignorar **aquela** linha, com o código da regra. Serve para a exceção justificada, ao lado do motivo | A exceção anotada na própria célula, em vez de numa lista separada | 7 |
+| **Matriz (`matrix`)** | Rodar o mesmo job várias vezes com uma variável diferente (aqui: Python 3.13 e 3.14) | A mesma consulta rodada em dois ambientes para comparar | 7 |
+| **`dbt parse`** | Lê models, macros, seeds e `.yml`, resolve todo `ref()` e `source()` e falha se algo não bate. **Não conecta** no banco | O "Verificar" do Power Query: diz que a consulta é válida, não que o número está certo | 7 |
+
+---
+
 ## AWS: estrutura da conta
 
 | Termo | O que é | Analogia / ponte | Fase |
