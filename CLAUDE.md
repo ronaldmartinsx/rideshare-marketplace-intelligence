@@ -12,8 +12,10 @@ lacradas), rodada aberta 24/24, app público em modo demonstração (ADR 0026), 
 s3://.../llm/resumos/resumo-2026-10.md, suíte com 284 testes distintos. Registro: docs/aprendizados/fase-6.md.
 UMA pendência não bloqueante: a rodada LACRADA não foi refeita depois do ADR 0025, então o 9/9 segue medido com
 o dicionário incompleto (Seção 16.5 do relatório de validação). Refazer gasta e é decisão dele.
-O app público é publicado da branch fase-6-llm: todo push com mudança em app/ muda o app no ar, e módulo
-alterado exige Reboot no painel do Streamlit Cloud.
+O app público é publicado da branch main desde 14/12/2026 (emenda do ADR 0026: o merge do PR #7 apagou a
+fase-6-llm no remoto e derrubou o app, que foi recriado apontando para a main). Todo merge na main com
+mudança em app/ muda o app no ar, e módulo alterado exige Reboot no painel do Streamlit Cloud. O único
+segredo do painel é RIDESHARE_APP_MODO = "demo".
 Fase 7 (acabamento de portfólio): CI/CD, slim CI do dbt, lint, ADRs revisados e o README. O README é ✍️ dele.
 
 ## Objetivo duplo (inegociável)
