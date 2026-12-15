@@ -837,7 +837,7 @@ rideshare-marketplace-intelligence/
 | 0007 | CBD definido por lista de zonas, e não pela taxa | Decidido e validado (Fase 3) |
 | 0008 | Airflow local (Astro) em vez de serviço gerenciado, e a identidade dele na AWS | Decidido (ADR escrito na Fase 2, com a credencial D8) |
 | 0009 | Fuso horário: corridas no horário local de NY; momentos de máquina e clima em UTC | Decidido (Fase 2) |
-| 0010 | Interface do agente (CLI × Streamlit) | ✅ Decidido: Streamlit local, sem publicação (antecipado em 15/10/2026; o Power BI segue como dashboard de negócio). ADR escrito em 03/12/2026 |
+| 0010 | Interface do agente (CLI × Streamlit) | ✅ Decidido: Streamlit (antecipado em 15/10/2026; o Power BI segue como dashboard de negócio). ADR escrito em 03/12/2026. O "sem publicação" foi revisto pelo ADR 0026: há versão pública em modo demonstração, e a versão com credencial segue só no Mac |
 | 0011 | PBIP (Power BI Project, em texto) no lugar do `.pbix` | Decidido e aplicado (Fase 4) |
 | 0012 | Estado do Terraform no S3, com versionamento e trava nativa | Decidido |
 | 0013 | Layout de dev no S3: prefixo = nome do banco no Glue (`dev_silver/`, `dev_gold/`); dev lê a Bronze de prod | Decidido (revisado nas Fases 1 e 2: banco `controle` e ambiente de teste) |
@@ -845,10 +845,20 @@ rideshare-marketplace-intelligence/
 | 0015 | Leitura da Bronze por partition projection, com `ingest_ts` obrigatório na consulta | Decidido e validado (Fase 2) |
 | 0016 | Registro de construção do dbt e regra de pendência por mês (substitui a comparação manifesto × Silver) | Decidido e validado (Fase 3) |
 | 0017 | Dimensões do período para o histograma (`dim_mes`, `dim_periodo_espera`, `dim_faixa_espera`) e origem-destino mensal no Power BI | Decidido e validado (Fase 4) |
-| 0018 | Identidade somente leitura do Power BI (permission set + workgroup `rideshare-bi`) | Decidido e aplicado (Fase 4); `ListDataCatalogs` pendente |
+| 0018 | Identidade somente leitura do Power BI (permission set + workgroup `rideshare-bi`) | Decidido e aplicado (Fase 4); `ListDataCatalogs` concedido e DSN do Windows trocado em 09/11/2026, sem pendência |
 | 0019 | Relatório do Power BI em página única com raias (substitui as 5 páginas da Seção 10) | Decidido e aplicado (Fase 4) |
+| 0020 | Zonas da previsão por filtro semântico, e não por "top N por volume" | Decidido e aplicado (Fase 5), com medição |
+| 0021 | Defasagens medidas a partir do corte da previsão, e não da hora-alvo | Decidido e aplicado (Fase 5), com dois testes contra vazamento |
+| 0022 | Código de ML em `airflow/include/ml/`, e não em `ml/` na raiz | Decidido e aplicado (Fase 5) |
+| 0023 | Textos do relatório gerados por medida, com períodos por regra | Decidido e aplicado (Fase 5) |
+| 0024 | O agente não depende do Airflow e recebe todo I/O de fora | Decidido e aplicado (Fase 6); emenda de 08/12/2026 sobre a DAG do resumo |
+| 0025 | Coluna que a tabela tem e o dicionário não documenta | Aceito e aplicado em 10/12/2026 |
+| 0026 | O app vai ao ar em modo demonstração, com respostas gravadas | Decidido em 09/12/2026, no ar desde 10/12/2026; emenda de 14/12/2026: publica da `main` |
+| 0027 | O gate de domínio passa a ser de múltipla escolha | Decidido por ele em 13/12/2026, aplicado já na Fase 6 |
 
 **Formato de ADR:** Contexto → Decisão → Alternativas consideradas → Consequências (o que ganhamos e o que perdemos).
+
+A tabela acima nasceu como previsão e hoje registra **todos** os ADRs escritos. O índice navegável, com um link por decisão, está em [`docs/adr/README.md`](adr/README.md).
 
 ---
 

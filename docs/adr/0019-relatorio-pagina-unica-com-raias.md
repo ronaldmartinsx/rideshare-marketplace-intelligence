@@ -1,6 +1,6 @@
 # ADR 0019: Relatório do Power BI em página única com raias
 
-- **Status:** Decidido na Fase 4 (antes do passo 8)
+- **Status:** Decidido e **aplicado** na Fase 4: o relatório foi construído nesse formato e publicado no Power BI Service em 07/11/2026. A raia 5 e os textos dinâmicos chegaram na Fase 5 ([ADR 0023](0023-textos-do-relatorio-por-medida.md))
 - **Data:** 05/11/2026
 - **Fase:** 4
 - **Relacionado:** spec Seção 10 (substitui a lista de 5 páginas), D3 (página 5 vira Uber × Lyft), D4 (HTML Content), ADR 0011 (PBIP)
