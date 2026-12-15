@@ -97,7 +97,7 @@ def _sem_comentario(sql: str) -> str:
                 linha = linha[:i]
                 break
         limpo.append(linha.rstrip())
-    return "\n".join(l for l in limpo if l.strip())
+    return "\n".join(linha for linha in limpo if linha.strip())
 
 
 def _qualificar(sql: str) -> str:

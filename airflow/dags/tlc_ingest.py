@@ -97,7 +97,7 @@ def tlc_ingest():
                 trabalho.append({
                     "mes": mes,
                     "acao": "erro",
-                    "motivo": f"HEAD {resposta.status}; histórico do mês: {[l.status for l in linhas] or 'vazio'}",
+                    "motivo": f"HEAD {resposta.status}; histórico do mês: {[linha.status for linha in linhas] or 'vazio'}",
                 })
             elif acao in ("baixar", "reprocessar", "reprocessar_forcado"):
                 trabalho.append({
@@ -108,7 +108,7 @@ def tlc_ingest():
                     "etag": resposta.etag,
                     "last_modified": resposta.last_modified.isoformat() if resposta.last_modified else None,
                     "content_length": resposta.content_length,
-                    "historico": [[l.ingest_ts, l.etag, l.file_sha256, l.status] for l in linhas],
+                    "historico": [[linha.ingest_ts, linha.etag, linha.file_sha256, linha.status] for linha in linhas],
                 })
 
         log.info("Próximo mês esperado: %s", proximo)

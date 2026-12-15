@@ -11,7 +11,6 @@ dizer nada, e é um erro fácil quando os dois são calculados em lugares difere
 from __future__ import annotations
 
 import time
-from typing import Sequence
 
 import numpy as np
 import pandas as pd
