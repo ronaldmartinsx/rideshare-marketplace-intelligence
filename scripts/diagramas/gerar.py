@@ -193,6 +193,10 @@ def negocio(libs):
 
 
 if __name__ == "__main__":
+    # python3 scripts/diagramas/gerar.py --fonte nunito
+    if "--fonte" in sys.argv:
+        ex.usar_fonte(sys.argv[sys.argv.index("--fonte") + 1].lower())
+    print(f"fonte: {ex.FONTE} (ids em excalidraw.FONTES)")
     libs = ex.carregar_bibliotecas(CACHE)
     ex.salvar(tecnico(libs), DESTINO / "arquitetura_tecnica.excalidraw")
     ex.salvar(negocio(libs), DESTINO / "arquitetura_negocio.excalidraw")

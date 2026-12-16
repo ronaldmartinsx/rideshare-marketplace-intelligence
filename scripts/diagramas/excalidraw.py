@@ -23,9 +23,28 @@ import random
 import urllib.request
 from pathlib import Path
 
-# Fonte 5 = Excalifont, a mesma dos diagramas do ecommerce-databricks. 20 para título de moldura,
-# 16 para título de caixa, 14 para o detalhe.
-FONTE = 5
+# As fontes do Excalidraw, pelos ids do código-fonte deles (packages/common/src/constants.ts).
+# A 5 é a de escrita à mão, padrão do editor e a mesma dos diagramas do ecommerce-databricks.
+FONTES = {
+    "virgil": 1,        # escrita à mão, a antiga
+    "helvetica": 2,     # sem serifa, neutra
+    "cascadia": 3,      # monoespaçada, de código
+    "excalifont": 5,    # escrita à mão, a atual
+    "nunito": 6,        # sem serifa, arredondada
+    "lilita": 7,        # display, pesada
+    "comic": 8,         # quadrinhos
+    "liberation": 9,    # sem serifa, clone da Arial
+    "assistant": 10,    # sem serifa
+}
+FONTE = FONTES["excalifont"]   # trocado pelo gerar.py, com --fonte
+
+
+def usar_fonte(nome: str) -> None:
+    """Troca a fonte de todo o desenho. Tamanhos: 20 na moldura, 16 no título, 14 no detalhe."""
+    global FONTE
+    if nome not in FONTES:
+        raise SystemExit(f"fonte {nome!r} não existe. Opções: {', '.join(FONTES)}")
+    FONTE = FONTES[nome]
 LARG_CARACTERE = 0.55          # fator grosseiro de largura; só afeta a caixa de seleção do texto
 
 BIBLIOTECAS = {
@@ -82,7 +101,7 @@ def texto(x, y, conteudo, tamanho, cor, grupo=None, negrito_falso=False) -> dict
     return _base("text", x, y, w, h, grupo,
                  strokeColor=cor, strokeWidth=1,
                  text=conteudo, originalText=conteudo,
-                 fontSize=tamanho, fontFamily=FONTE,
+                 fontSize=tamanho, fontFamily=FONTE,  # FONTE é lida aqui, depois do usar_fonte()
                  textAlign="left", verticalAlign="top",
                  containerId=None, lineHeight=1.25, autoResize=True)
 
