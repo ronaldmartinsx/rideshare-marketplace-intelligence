@@ -56,6 +56,11 @@ def montar(caixas: list[dict], molduras: list[dict], ligacoes: list[tuple],
         x, y = min(xs) - MARGEM_MOLDURA, min(ys) - MARGEM_MOLDURA - 34
         w = max(xs) + LARG + MARGEM_MOLDURA - x
         h = max(ys) + ALT + MARGEM_MOLDURA - y
+        # Título que vaza da moldura é defeito visível só no PNG. Alargar a moldura encostaria na
+        # vizinha, então aqui o conserto é avisar: quem escreve o título encurta.
+        cabe = int((w - 28) / (20 * ex.LARG_CARACTERE))
+        if len(m["titulo"]) > cabe:
+            print(f'  ⚠ título longo: {m["titulo"]!r} tem {len(m["titulo"])} caracteres e cabem {cabe}')
         fundo.append(ex.retangulo(x, y, w, h, m["preenche"], m["traco"], strokeWidth=1))
         fundo.append(ex.texto(x + 14, y + 8, m["titulo"], 20, m["traco"]))
 
@@ -135,7 +140,7 @@ def tecnico(libs):
     ]
     molduras = [
         {"titulo": "🌐 Fontes públicas", "caixas": ["tlc", "clima"], "preenche": "#F8F9FA", "traco": "#ADB5BD"},
-        {"titulo": "⚙️ Ingestão · Airflow local (Astro)", "caixas": ["dags", "contrato", "manifesto"],
+        {"titulo": "⚙️ Ingestão · Airflow", "caixas": ["dags", "contrato", "manifesto"],
          "preenche": "#F4FAFF", "traco": "#74C0FC"},
         {"titulo": "🥉 Bronze", "caixas": ["bronze"], "preenche": "#FFF4E6", "traco": "#FFA94D"},
         {"titulo": "🥈 Silver", "caixas": ["silver"], "preenche": "#F8F9FA", "traco": "#868E96"},

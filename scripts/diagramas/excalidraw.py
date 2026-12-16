@@ -178,7 +178,7 @@ def seta(origem: dict, destino: dict, tracejada=False, cor="#5B6B78",
             s = _base("arrow", px - 8, py, 1, 1, None,
                       strokeColor=cor, strokeWidth=2,
                       strokeStyle="dashed" if tracejada else "solid",
-                      roundness={"type": 2}, points=pontos, lastCommittedPoint=None,
+                      roundness=None, points=pontos, lastCommittedPoint=None,
                       startArrowhead=None, endArrowhead="arrow",
                       startBinding={"elementId": origem["id"], "focus": 0, "gap": 8},
                       endBinding={"elementId": destino["id"], "focus": 0, "gap": 8},
@@ -206,10 +206,12 @@ def seta(origem: dict, destino: dict, tracejada=False, cor="#5B6B78",
     pontos = [[round(x - x1, 2), round(y - y1, 2)] for x, y in caminho]
     pontos[0] = [0, 0]
     pontos[-1] = [round(xf - x1 - 8, 2), round(yf - y1, 2)]
+    # Arredondamento SÓ na seta reta. Num cotovelo de 180 graus, a curva vira um laço que parece
+    # defeito. Canto vivo é o que se espera de uma seta que contorna.
     s = _base("arrow", x1 + 8, y1, max(xf - x1 - 16, 1), yf - y1, None,
               strokeColor=cor, strokeWidth=2,
               strokeStyle="dashed" if tracejada else "solid",
-              roundness={"type": 2},
+              roundness={"type": 2} if len(pontos) == 2 else None,
               points=pontos,
               lastCommittedPoint=None,
               startArrowhead=None, endArrowhead="arrow",
