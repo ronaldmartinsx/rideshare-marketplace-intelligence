@@ -46,22 +46,11 @@ As cinco viraram as cinco raias do painel. A última virou um modelo de previsã
 
 ## A arquitetura
 
-```mermaid
-flowchart LR
-    TLC["🚕 TLC de Nova York<br>34 meses de Parquet"] --> ING["⚙️ Airflow<br>2 DAGs, contrato de schema"]
-    CLIMA["🌦️ Open-Meteo<br>clima por hora"] --> ING
-    ING --> BR["🥉 Bronze<br>como chegou, imutável"]
-    BR --> SI["🥈 Silver<br>dbt + Iceberg"]
-    SI --> GO["🥇 Gold<br>18 models, 109 testes"]
-    GO --> ML["🤖 Previsão<br>LightGBM"]
-    GO --> PBI["📈 Power BI"]
-    GO --> AG["💬 Agente NL2SQL"]
-    GO --> RES["📝 Resumo mensal"]
-    ML --> PBI
-```
+![Arquitetura técnica](docs/diagramas/arquitetura_tecnica.png)
 
-> Versões caprichadas, com ícones, em [`docs/diagramas/`](docs/diagramas/): uma **técnica** e uma de
-> **negócio**, as duas com fonte em Mermaid e acabamento no Excalidraw.
+> A mesma arquitetura [contada para quem não é da área](docs/diagramas/arquitetura_negocio.png), e os
+> arquivos editáveis, em [`docs/diagramas/`](docs/diagramas/). Os dois desenhos são **gerados por
+> código** ([`scripts/diagramas/`](scripts/diagramas/)), com os ícones oficiais de cada ferramenta.
 
 | Camada | Tecnologia | Decisão que vale ler |
 |---|---|---|

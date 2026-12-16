@@ -209,5 +209,12 @@ if __name__ == "__main__":
         ex.usar_fonte(sys.argv[sys.argv.index("--fonte") + 1].lower())
     print(f"fonte: {ex.FONTE} (ids em excalidraw.FONTES)")
     libs = ex.carregar_bibliotecas(CACHE)
+
+    # SEMENTE FIXA, um arquivo gerado tem de ser igual se nada mudou. Sem isto, cada execução
+    # sorteia ids e sementes novos, o diff do Git acusa 900 linhas trocadas e ninguém consegue ver
+    # o que realmente mudou no desenho. É a mesma regra do backtest da Fase 5.
+    import random
+    random.seed("rideshare-tecnica")
     ex.salvar(tecnico(libs), DESTINO / "arquitetura_tecnica.excalidraw")
+    random.seed("rideshare-negocio")
     ex.salvar(negocio(libs), DESTINO / "arquitetura_negocio.excalidraw")

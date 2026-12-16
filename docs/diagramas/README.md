@@ -5,8 +5,12 @@ posicionados; o `.mmd` é a mesma arquitetura em Mermaid, que o GitHub desenha s
 
 | Versão | Para quem | Excalidraw (com ícones) | Mermaid | Imagem |
 |---|---|---|---|---|
-| **Técnica** | engenharia de dados, avaliação técnica | [arquitetura_tecnica.excalidraw](arquitetura_tecnica.excalidraw) | [arquitetura_tecnica.mmd](arquitetura_tecnica.mmd) | a exportar |
-| **Negócio** | gestores, recrutadores, quem não é da área | [arquitetura_negocio.excalidraw](arquitetura_negocio.excalidraw) | [arquitetura_negocio.mmd](arquitetura_negocio.mmd) | a exportar |
+| **Técnica** | engenharia de dados, avaliação técnica | [arquitetura_tecnica.excalidraw](arquitetura_tecnica.excalidraw) | [arquitetura_tecnica.mmd](arquitetura_tecnica.mmd) | [arquitetura_tecnica.png](arquitetura_tecnica.png) |
+| **Negócio** | gestores, recrutadores, quem não é da área | [arquitetura_negocio.excalidraw](arquitetura_negocio.excalidraw) | [arquitetura_negocio.mmd](arquitetura_negocio.mmd) | [arquitetura_negocio.png](arquitetura_negocio.png) |
+
+![Arquitetura técnica](arquitetura_tecnica.png)
+
+![A mesma coisa, para quem não é da área](arquitetura_negocio.png)
 
 ## Como gerar
 
