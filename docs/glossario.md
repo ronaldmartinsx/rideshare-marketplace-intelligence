@@ -56,6 +56,8 @@ Termos técnicos do projeto, agrupados por afinidade. Dentro de cada grupo, a or
 | **`# noqa`** | Comentário que manda o linter ignorar **aquela** linha, com o código da regra. Serve para a exceção justificada, ao lado do motivo | A exceção anotada na própria célula, em vez de numa lista separada | 7 |
 | **Matriz (`matrix`)** | Rodar o mesmo job várias vezes com uma variável diferente (aqui: Python 3.13 e 3.14) | A mesma consulta rodada em dois ambientes para comparar | 7 |
 | **`dbt parse`** | Lê models, macros, seeds e `.yml`, resolve todo `ref()` e `source()` e falha se algo não bate. **Não conecta** no banco | O "Verificar" do Power Query: diz que a consulta é válida, não que o número está certo | 7 |
+| **Manifesto do dbt (`manifest.json`)** | O projeto inteiro descrito em JSON: cada model, teste, seed e macro, com hash do corpo e configuração. É o que o dbt gera ao ler o projeto | A lista de objetos do modelo semântico, com a definição de cada um | 7 |
+| **Estado de referência (`--state`)** | A fotografia anterior do projeto, com a qual o `state:modified` compara. Aqui ela é versionada em `dbt/estado/` (ADR 0029) | A versão publicada do relatório, contra a qual você compara a que está editando | 7 |
 
 ---
 

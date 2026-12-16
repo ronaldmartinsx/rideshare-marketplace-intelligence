@@ -17,6 +17,8 @@
 | Correção dos 13 achados do lint | 8 arquivos de `airflow/` e `app/` | Claude |
 | Índice dos ADRs | `docs/adr/README.md` | Claude |
 | ADR 0028 (CI sem nuvem) | `docs/adr/0028-ci-sem-nuvem-no-github-actions.md` | Claude |
+| Slim CI por estado versionado | `dbt/estado/` e o último passo do job `dbt` | escolha dele entre 3 opções, código do Claude |
+| ADR 0029 (slim CI) | `docs/adr/0029-slim-ci-com-estado-versionado.md` | Claude |
 | Emenda do ADR 0026 (o app publica da `main`) | ADR 0026 e `CLAUDE.md` | Claude |
 | README da raiz | — | **✍️ dele, ainda não escrito** |
 
@@ -44,6 +46,13 @@ e com `I`.
 
 **`dbt parse`.** Lê o projeto inteiro e resolve `ref()` e `source()` sem conectar no banco. Provado com
 `AWS_PROFILE=perfil-que-nao-existe-de-proposito`, que ficou no `ci.yml` como guarda.
+
+**Slim CI, e a premissa que eu errei.** Eu escrevi no ADR 0028 que `state:modified` dependia de publicar
+o manifesto no S3 e de credencial por OIDC. Não dependia: `dbt ls` é comando de leitura de arquivo, igual
+ao `parse`, e o que faltava era só **ter com o que comparar**. Medido em 15/12/2026 com perfil falso: sem
+mudança, `No nodes selected`; com uma linha a mais no `dim_mes.sql`, o model e os 3 testes dependentes.
+O estado virou um arquivo versionado em `dbt/estado/`, e o slim CI custa zero. **Lição:** antes de
+escrever que uma coisa precisa de infraestrutura, rodar o comando.
 
 ---
 
@@ -88,8 +97,8 @@ corpo sem aviso no topo, e a tabela da Seção 14 da spec parava no 0019.
 
 | # | pendência | de quem | por quê |
 |---|---|---|---|
-| 1 | **Empurrar a branch** e ver o CI rodar de verdade no GitHub | **Ronald** | nada aqui foi executado num runner; o que está provado é que os mesmos comandos passam no Mac |
-| 2 | **Slim CI do dbt**: publicar o `manifest.json` da produção no S3, dar leitura ao CI por OIDC e ligar `state:modified` + `--defer` | **decisão dele** | mexe em DAG, em IAM e em custo (ADR 0028, Consequências) |
+| 1 | ~~**Empurrar a branch** e ver o CI rodar~~ **FEITO em 15/12/2026**: verde nos 5 jobs na estreia (`f12d2b3`), e verde sem nenhuma anotação depois de trocar as actions para Node 24 (`e2eda42`) | ele autorizou, o Claude empurrou | 388 testes passaram no runner, em 3.13 e 3.14 |
+| 2 | ~~**Slim CI do dbt**~~ **FEITO em 15/12/2026** ([ADR 0029](../adr/0029-slim-ci-com-estado-versionado.md)): ele escolheu o estado versionado no Git, sem S3, sem OIDC e sem custo. A premissa do ADR 0028 estava errada, e a medição derrubou ela | escolha dele, código do Claude | o PR passa a dizer o que muda no dbt, no resumo do job |
 | 3 | **README da raiz** | **✍️ Ronald** | ainda anuncia "Fase atual: 5"; o Claude revisa a clareza depois |
 | 4 | Rodada LACRADA refeita depois do ADR 0025 | decisão dele | herdada da Fase 6, não bloqueia |
 | 5 | Gate de domínio da Fase 7 | os dois | a fase não fecha sem ele |

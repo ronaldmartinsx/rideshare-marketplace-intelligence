@@ -11,7 +11,7 @@ original fica como estava: ADR é registro histórico, não página que se reesc
 
 A linha de **Status** no topo de cada arquivo é o que diz se aquilo ainda vale hoje.
 
-## Os 28
+## Os 29
 
 | # | A decisão | Fase | Situação |
 |---|---|---|---|
@@ -42,7 +42,8 @@ A linha de **Status** no topo de cada arquivo é o que diz se aquilo ainda vale 
 | [0025](0025-dicionario-de-dados-incompleto.md) | Coluna que a tabela tem e o dicionário não documenta | 6 | Aceita e aplicada em 10/12/2026 |
 | [0026](0026-app-publico-em-modo-demonstracao.md) | O app vai ao ar em modo demonstração, com respostas gravadas | 6 | No ar desde 10/12/2026; publica da `main` desde 14/12/2026 |
 | [0027](0027-gate-de-dominio-em-multipla-escolha.md) | O gate de domínio passa a ser de múltipla escolha | 6 | Aplicada já na Fase 6 |
-| [0028](0028-ci-sem-nuvem-no-github-actions.md) | O CI roda sem nuvem, e o que fica de fora está escrito | 7 | Aplicada em 14/12/2026 |
+| [0028](0028-ci-sem-nuvem-no-github-actions.md) | O CI roda sem nuvem, e o que fica de fora está escrito | 7 | Aplicada em 14/12/2026; premissa do slim CI corrigida em 15/12 |
+| [0029](0029-slim-ci-com-estado-versionado.md) | O slim CI compara contra um estado versionado no Git, e não constrói nada | 7 | Aplicada em 15/12/2026 |
 
 ## Por onde começar, se você tem 5 minutos
 

@@ -1,6 +1,10 @@
 # ADR 0028: O CI roda sem nuvem, e o que fica de fora está escrito
 
 - **Status:** Decidido e aplicado em 14/12/2026 (Fase 7). Arquivos: `.github/workflows/ci.yml` e `ruff.toml`
+- **Emenda de 15/12/2026:** a premissa deste ADR sobre o slim CI **estava errada**. Ele dizia que
+  `state:modified` dependia de publicar o manifesto no S3 e de leitura por OIDC. Não depende: `dbt parse`
+  e `dbt ls` não conectam em banco, então o estado de referência pode ser um arquivo versionado no Git.
+  O slim CI entrou no mesmo dia pelo [ADR 0029](0029-slim-ci-com-estado-versionado.md), com custo zero
 - **Data:** 14/12/2026
 - **Fase:** 7
 - **Relacionado:** [ADR 0024](0024-agente-sem-dependencia-do-airflow.md) (todo I/O entra por parâmetro,
@@ -97,5 +101,8 @@ arquivo. A suíte foi rodada depois de cada mudança: 388 verdes.
   pergunta ("qual arquivo é a verdade?"). Se a divergência aparecer, o conserto é unificar.
 - **Custo zero.** Repositório público usa runner padrão sem cobrança (não verificado na doc oficial
   na data desta decisão).
-- **O próximo passo tem nome e preço:** publicar o `manifest.json` da produção no S3, dar leitura ao
-  CI por OIDC e então ligar o slim CI. Isso mexe em DAG, em IAM e em custo, e é decisão do Ronald.
+- ~~**O próximo passo tem nome e preço:** publicar o `manifest.json` da produção no S3, dar leitura ao
+  CI por OIDC e então ligar o slim CI.~~ **Corrigido em 15/12/2026:** nada disso era preciso. O slim CI
+  entrou com um manifesto versionado em `dbt/estado/`, sem S3, sem OIDC e sem tocar na DAG
+  ([ADR 0029](0029-slim-ci-com-estado-versionado.md)). O que continua recusado, e aí sim com preço, é
+  **construir** model no CI.
