@@ -1,22 +1,37 @@
 # Diagramas da arquitetura
 
-Duas versões do mesmo sistema, no formato que este projeto já usa no `ecommerce-databricks`: o
-Mermaid é a fonte, o Excalidraw é o acabamento, o PNG é o que entra no README e no post.
+Duas versões do mesmo sistema. O `.excalidraw` é **gerado por código**, com os ícones oficiais já
+posicionados; o `.mmd` é a mesma arquitetura em Mermaid, que o GitHub desenha sozinho no markdown.
 
-| Versão | Para quem | Mermaid (fonte) | Excalidraw | Imagem |
+| Versão | Para quem | Excalidraw (com ícones) | Mermaid | Imagem |
 |---|---|---|---|---|
-| **Técnica** | engenharia de dados, avaliação técnica | [arquitetura_tecnica.mmd](arquitetura_tecnica.mmd) | a fazer | a fazer |
-| **Negócio** | gestores, recrutadores, quem não é da área | [arquitetura_negocio.mmd](arquitetura_negocio.mmd) | a fazer | a fazer |
+| **Técnica** | engenharia de dados, avaliação técnica | [arquitetura_tecnica.excalidraw](arquitetura_tecnica.excalidraw) | [arquitetura_tecnica.mmd](arquitetura_tecnica.mmd) | a exportar |
+| **Negócio** | gestores, recrutadores, quem não é da área | [arquitetura_negocio.excalidraw](arquitetura_negocio.excalidraw) | [arquitetura_negocio.mmd](arquitetura_negocio.mmd) | a exportar |
 
-O GitHub desenha Mermaid direto no markdown, então as duas já aparecem no README antes do acabamento.
+## Como gerar
 
-## Como virar desenho com ícones
+```bash
+python3 scripts/diagramas/gerar.py
+```
 
-1. Abra [excalidraw.com](https://excalidraw.com);
-2. **Mais ferramentas → Mermaid para Excalidraw**, cole o conteúdo do `.mmd` e clique em **Inserir**;
-3. arraste os ícones da Biblioteca por cima das caixas (o layout importado é automático, sem ícones);
-4. **Exportar imagem...**, marque **Fundo**, escolha **Escala 2×**, salve o PNG aqui;
-5. salve também o `.excalidraw`, que é a versão editável.
+O script baixa as bibliotecas de ícones uma vez para `docs/diagramas/.bibliotecas/` (fora do Git) e
+escreve os dois `.excalidraw`. **O layout é uma grade**: cada caixa declara coluna e linha em
+[`scripts/diagramas/gerar.py`](../../scripts/diagramas/gerar.py), e o resto é conta. Mudar o desenho
+é mudar a tabela de caixas, não arrastar retângulo.
+
+Quem monta os elementos é [`scripts/diagramas/excalidraw.py`](../../scripts/diagramas/excalidraw.py):
+um `.excalidraw` é JSON com uma lista de retângulos, textos, linhas e elipses, então dá para escrever
+o desenho inteiro por código, ícone incluído.
+
+## Depois de gerar
+
+1. abra o `.excalidraw` em [excalidraw.com](https://excalidraw.com) (menu **Abrir**, ou arraste o
+   arquivo para a tela);
+2. ajuste o que quiser: cada caixa é um grupo, então arrastar move retângulo, ícone e textos juntos;
+3. **Exportar imagem...**, marque **Fundo**, escolha **Escala 2×** e salve o PNG nesta pasta.
+
+As setas estão presas às caixas por `startBinding` e `endBinding`, então elas acompanham quando você
+move alguma coisa.
 
 ## Regras do Mermaid que estes arquivos respeitam
 
@@ -31,9 +46,11 @@ Vêm do `docs/diagramas/README.md` do `ecommerce-databricks`, conferidas lá no 
 | `_` dentro de rótulo markdown | **some**: por isso nenhum rótulo aqui tem nome de tabela com underscore |
 | Cilindro e hexágono | viram retângulo comum |
 
-**Não verificado:** a sintaxe destes dois arquivos não foi renderizada localmente (o `mmdc` pede
-Chromium). Ela segue os mesmos construtos dos arquivos que já funcionaram no outro projeto, e o
-primeiro render do GitHub confirma.
+**Não verificado:** a sintaxe dos `.mmd` não foi renderizada localmente (o `mmdc` pede Chromium).
+Ela segue os mesmos construtos dos arquivos que já funcionaram no outro projeto, e o primeiro render
+do GitHub confirma. Os `.excalidraw`, esses foram conferidos: ids únicos, nenhuma ligação apontando
+para elemento inexistente, nenhuma caixa sobreposta, e uma prévia em PNG desenhada fora do Excalidraw
+para olhar o layout.
 
 ## Ícones: qual sai de onde
 

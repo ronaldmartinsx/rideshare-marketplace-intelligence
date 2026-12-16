@@ -106,3 +106,6 @@ docs/avaliacao-detalhe.local.json
 # Sistema operacional
 # =============================================================
 .DS_Store
+
+# Cache das bibliotecas de ícones do Excalidraw (baixadas pelo scripts/diagramas/gerar.py)
+docs/diagramas/.bibliotecas/
