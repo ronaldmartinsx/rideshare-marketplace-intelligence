@@ -21,7 +21,8 @@
 | ADR 0029 (slim CI) | `docs/adr/0029-slim-ci-com-estado-versionado.md` | Claude |
 | Validação da fase, com a conferência previsão × realizado | `docs/validacao/fase-7.md` | Claude, com o login dele |
 | Emenda do ADR 0026 (o app publica da `main`) | ADR 0026 e `CLAUDE.md` | Claude |
-| README da raiz | — | **✍️ dele, ainda não escrito** |
+| README da raiz | `README.md` | **Claude**, por decisão dele em 15/12/2026: a spec marcava ✍️ dele, e ele trocou por falta de tempo. Ele revisa |
+| Diagramas em Mermaid, técnico e de negócio | `docs/diagramas/` | Claude, seguindo o padrão do `ecommerce-databricks` dele |
 
 ---
 
@@ -119,6 +120,8 @@ As duas armadilhas valem repetir aqui, porque mordem quem consultar essas tabela
 |---|---|---|---|
 | 1 | ~~**Empurrar a branch** e ver o CI rodar~~ **FEITO em 15/12/2026**: verde nos 5 jobs na estreia (`f12d2b3`), e verde sem nenhuma anotação depois de trocar as actions para Node 24 (`e2eda42`) | ele autorizou, o Claude empurrou | 388 testes passaram no runner, em 3.13 e 3.14 |
 | 2 | ~~**Slim CI do dbt**~~ **FEITO em 15/12/2026** ([ADR 0029](../adr/0029-slim-ci-com-estado-versionado.md)): ele escolheu o estado versionado no Git, sem S3, sem OIDC e sem custo. A premissa do ADR 0028 estava errada, e a medição derrubou ela | escolha dele, código do Claude | o PR passa a dizer o que muda no dbt, no resumo do job |
-| 3 | **README da raiz** | **✍️ Ronald** | ainda anuncia "Fase atual: 5"; o Claude revisa a clareza depois |
+| 3 | ~~**README da raiz**~~ **ESCRITO em 15/12/2026** pelo Claude, a pedido dele. Falta a **revisão dele** | escrita do Claude, revisão dele | a spec marcava ✍️ dele; a troca está registrada aqui e no CLAUDE.md |
+| 6 | **Acabamento dos diagramas no Excalidraw** e exportação dos PNG | **Ronald** | o Mermaid é a fonte; os ícones e o PNG em escala 2× são passo manual dele |
+| 7 | **Carrossel do LinkedIn**, no `bancada-design-system` | Claude escreve, ele publica | depende dos PNG do item 6 |
 | 4 | Rodada LACRADA refeita depois do ADR 0025 | decisão dele | herdada da Fase 6, não bloqueia |
 | 5 | Gate de domínio da Fase 7 | os dois | a fase não fecha sem ele |

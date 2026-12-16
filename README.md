@@ -1,32 +1,196 @@
 # Rideshare Marketplace Intelligence
 
-Projeto de portfólio de engenharia de dados sobre as corridas de aplicativo (Uber, Lyft) de Nova York: um lakehouse na AWS (S3, Glue, Athena com Apache Iceberg), transformação com dbt, orquestração com Airflow, painel no Power BI e, nas próximas fases, previsão de demanda e um agente em linguagem natural.
+Plataforma de dados sobre as corridas de aplicativo de Nova York: **695 milhões de corridas** de
+Uber e Lyft, de janeiro de 2024 a outubro de 2026, num lakehouse na AWS que entrega três coisas para
+quem decide: um painel, um assistente que responde em português e uma previsão de demanda que já foi
+conferida contra o mês seguinte.
 
-> Em construção. Fase atual: **5**, previsão de demanda. A Fase 4 entregou o relatório no Power BI ([veja o relatório](powerbi/README.md)). A especificação completa está em [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md), e as decisões de arquitetura em [`docs/adr/`](docs/adr/).
+Projeto de portfólio, construído do zero: infraestrutura como código, ingestão orquestrada,
+transformação testada, modelo de previsão, agente de IA e CI. Tudo público, inclusive os erros.
 
-## O relatório
+## Veja funcionando, antes de ler o resto
 
-Uma página única no Power BI que responde, com 672 milhões de viagens, onde falta oferta, como evolui a economia de cada corrida, qual foi o efeito da taxa de congestionamento de Manhattan, onde a Lyft perde terreno para a Uber e se dá para prever a demanda (com o modelo de ML da Fase 5). Os textos das respostas são gerados pelos dados e se atualizam sozinhos. Detalhes, prints e decisões de desenho em [`powerbi/README.md`](powerbi/README.md).
+| O quê | Link | O que você vê |
+|---|---|---|
+| **Painel no Power BI** | [abrir, sem login](https://app.powerbi.com/view?r=eyJrIjoiMmMwODgyYjUtNjYxOS00MjlkLTg3ZTctNGNlZTQ0MDU1ZjE1IiwidCI6IjJhNWJlYTI4LWFkNmItNDYxNi05ZjBkLWFmN2U5M2U5MDQyZCJ9) | uma página, cinco perguntas de negócio, textos que se escrevem a partir dos dados |
+| **Agente de dados** | [abrir](https://agente-rideshare.streamlit.app) | pergunta em português, o SQL que ele escreveu, o custo e os bytes de cada resposta |
+| **Prints do painel** | [8 imagens](docs/img/relatorio/) | cada raia em detalhe, inclusive o que aparece ao passar o mouse |
 
-**[▶ Abrir o relatório interativo no Power BI](https://app.powerbi.com/view?r=eyJrIjoiMmMwODgyYjUtNjYxOS00MjlkLTg3ZTctNGNlZTQ0MDU1ZjE1IiwidCI6IjJhNWJlYTI4LWFkNmItNDYxNi05ZjBkLWFmN2U5M2U5MDQyZCJ9)** (público, sem login)
+Tem uma terceira entrega que não cabe em link: todo mês uma DAG escreve um **resumo do mês em texto**
+e publica no S3. O modelo só redige; os 24 números vêm de SQL e são conferidos antes de publicar
+([como funciona](docs/validacao/fase-6.md), seção 18). O arquivo mora no S3, não no repositório.
 
-Vídeo de 40 s gravado na Fase 4, antes da raia 5 e dos textos gerados pelos dados; o relatório interativo acima já tem as cinco respostas:
+O agente está em **modo demonstração**: quatro respostas reais, gravadas de uma execução de verdade,
+porque um endereço público com credencial de nuvem atrás é risco que não se corre por portfólio
+([ADR 0026](docs/adr/0026-app-publico-em-modo-demonstracao.md)). A quarta resposta é uma **recusa**, e
+ela está ali de propósito.
+
+Vídeo de 40 s do painel, gravado na Fase 4:
 
 https://github.com/user-attachments/assets/57491ecf-722b-4c4d-a495-e67a7a7986be
+
+## O problema
+
+Uma corrida de aplicativo é um encontro entre oferta e demanda que acontece 20 milhões de vezes por
+mês em Nova York. A prefeitura publica cada uma delas, em arquivo aberto, com origem, destino,
+duração, tarifa, repasse ao motorista e tempo de espera. O que ela não publica é a resposta para as
+perguntas que decidem dinheiro:
+
+- **onde falta carro**, por zona e por hora do dia, e não na média da cidade;
+- **quanto sobra por corrida** depois do repasse, e para onde isso está indo ao longo dos meses;
+- **o efeito do pedágio urbano de Manhattan**, cobrado desde janeiro de 2025, na demanda e no preço;
+- **quem está ganhando terreno**, Uber ou Lyft, em cada recorte;
+- **quantas corridas virão no mês que vem**, para dimensionar operação e campanha.
+
+As cinco viraram as cinco raias do painel. A última virou um modelo de previsão.
+
+## A arquitetura
+
+```mermaid
+flowchart LR
+    TLC["🚕 TLC de Nova York<br>34 meses de Parquet"] --> ING["⚙️ Airflow<br>2 DAGs, contrato de schema"]
+    CLIMA["🌦️ Open-Meteo<br>clima por hora"] --> ING
+    ING --> BR["🥉 Bronze<br>como chegou, imutável"]
+    BR --> SI["🥈 Silver<br>dbt + Iceberg"]
+    SI --> GO["🥇 Gold<br>18 models, 109 testes"]
+    GO --> ML["🤖 Previsão<br>LightGBM"]
+    GO --> PBI["📈 Power BI"]
+    GO --> AG["💬 Agente NL2SQL"]
+    GO --> RES["📝 Resumo mensal"]
+    ML --> PBI
+```
+
+> Versões caprichadas, com ícones, em [`docs/diagramas/`](docs/diagramas/): uma **técnica** e uma de
+> **negócio**, as duas com fonte em Mermaid e acabamento no Excalidraw.
+
+| Camada | Tecnologia | Decisão que vale ler |
+|---|---|---|
+| Armazenamento | S3, três camadas, formato Apache Iceberg | [Iceberg na Silver e na Gold](docs/adr/0002-iceberg-silver-gold.md) |
+| Catálogo e consulta | AWS Glue e Athena | [por que AWS](docs/adr/0001-escolha-aws.md) |
+| Ingestão | Airflow 3.3 local (Astro CLI), 2 DAGs | [Airflow local e a identidade dele na AWS](docs/adr/0008-airflow-local-e-credencial.md) |
+| Bronze | Parquet imutável, versionado por hora de ingestão | [Bronze imutável, manifesto só de acréscimo](docs/adr/0003-bronze-imutavel-versionada.md) |
+| Transformação | dbt 1.12 com dbt-athena | [append mais delete do mês, porque Iceberg não tem insert overwrite](docs/adr/0014-estrategia-incremental-silver.md) |
+| Previsão | LightGBM, features por hora e zona | [defasagens medidas do corte, não da hora-alvo](docs/adr/0021-lags-a-partir-do-corte.md) |
+| Painel | Power BI, projeto em texto (PBIP), papel somente leitura | [uma página com raias, no lugar de cinco páginas](docs/adr/0019-relatorio-pagina-unica-com-raias.md) |
+| Agente | Claude via API, Streamlit, guardrail em 3 camadas | [o agente não depende do Airflow](docs/adr/0024-agente-sem-dependencia-do-airflow.md) |
+| CI | GitHub Actions: 388 testes, lint, dbt | [CI sem nuvem](docs/adr/0028-ci-sem-nuvem-no-github-actions.md) |
+| Infraestrutura | Terraform, estado no S3 | [estado remoto com trava nativa](docs/adr/0012-estado-terraform-s3.md) |
+
+## Resultados medidos
+
+Todo número aqui tem data, consulta e documento de validação por trás. Os relatórios estão em
+[`docs/validacao/`](docs/validacao/).
+
+| | Resultado | Como foi medido |
+|---|---|---|
+| **Previsão de demanda** | o modelo venceu o baseline sazonal nas **6 rodadas** oficiais: WAPE de **12,92%** contra **14,09%** | backtest com semente fixa, [validação da Fase 5](docs/validacao/fase-5.md) |
+| **A previsão contra a realidade** | previu **22.156.449** corridas para outubro de 2026, com corte no fim de setembro; o mês fechou com **22.707.212** no mesmo recorte: **2,43% abaixo** | consulta juntando previsão e fato pelas mesmas chaves, [validação da Fase 7](docs/validacao/fase-7.md) |
+| **Agente de dados** | **24 de 24** nas perguntas abertas e **9 de 9** nas lacradas, escritas antes e guardadas fora do repositório | [validação da Fase 6](docs/validacao/fase-6.md) |
+| **Resumo mensal** | os **24 números** do texto conferidos contra a Gold antes de publicar; o modelo redige, o SQL calcula | [validação da Fase 6](docs/validacao/fase-6.md), seção 18 |
+| **Qualidade dos dados** | **109 testes do dbt** na Silver e na Gold, com limites por mês, e registro de cada mês construído | [registro de construção](docs/adr/0016-registro-de-construcao-do-dbt.md) |
+| **Qualidade do código** | **388 testes** rodando a cada pull request, em Python 3.13 e 3.14, sem nuvem e sem credencial | [validação da Fase 7](docs/validacao/fase-7.md) |
+| **Custo** | build completo dos 32 meses: **US$ 0,59** no Athena; um mês novo: **US$ 0,02**; armazenamento: **US$ 2,30/mês** | medido em 28/10/2026, [Seção 11.4 da spec](docs/PROJECT_SPEC.md) |
+| **Custo do agente** | cerca de **US$ 0,006** por pergunta, com cache de prefixo; o resumo mensal inteiro custou **US$ 0,034** | [validação da Fase 6](docs/validacao/fase-6.md) |
+
+## As decisões
+
+São **29 ADRs**, com índice navegável em [`docs/adr/`](docs/adr/README.md). Cada um traz contexto,
+decisão, alternativas consideradas e consequências, e o que mudou depois entra como emenda, com data,
+sem reescrever o original.
+
+Quatro que explicam o projeto inteiro:
+
+1. [**Iceberg na Silver e na Gold**](docs/adr/0002-iceberg-silver-gold.md). O formato de tabela
+   decide o que dá para fazer depois: apagar e reconstruir um mês sem leitor nenhum ver a tabela pela
+   metade.
+2. [**append mais delete do mês**](docs/adr/0014-estrategia-incremental-silver.md). O dbt-athena não
+   suporta `insert_overwrite` em Iceberg. Em vez de contornar em silêncio, a limitação virou decisão
+   escrita, com idempotência validada.
+3. [**Coluna que a tabela tem e o dicionário não documenta**](docs/adr/0025-dicionario-de-dados-incompleto.md).
+   O que o agente sabe sobre uma tabela é o que está escrito no contrato dela. O que não está, ele
+   preenche sozinho.
+4. [**O app público não chama nada**](docs/adr/0026-app-publico-em-modo-demonstracao.md). Demonstração
+   de IA sem credencial de vida longa num servidor de terceiro, com as respostas gravadas de execução
+   real e a data na tela.
+
+## Limitações
+
+Escritas aqui porque elas existem, e porque um portfólio que só mostra o que deu certo não ajuda
+ninguém a avaliar nada.
+
+- **O painel no Power BI Service mostra uma foto dos dados.** Atualizar do Service exige um gateway
+  on-premises com DSN de sistema, que não existe neste projeto. O relatório é publicado com os dados
+  carregados e atualizado manualmente.
+- **O agente público não consulta nada.** São quatro respostas gravadas, com a data na tela. A versão
+  que pergunta de verdade roda na máquina, com credencial e teto de gasto por sessão.
+- **A medição do agente nas perguntas lacradas foi feita com o dicionário incompleto.** O
+  [ADR 0025](docs/adr/0025-dicionario-de-dados-incompleto.md) corrigiu o dicionário depois, e a rodada
+  lacrada não foi refeita: o 9 de 9 vale para o dicionário de antes.
+- **A previsão cobre o recorte do modelo**, 262 zonas e as horas do mês, não a cidade inteira. Em
+  outubro de 2026 ficaram **1.585 corridas** fora, em zonas desconhecidas.
+- **O Airflow roda local**, pelo Astro CLI. Não há orquestrador gerenciado, e isso foi decisão de
+  custo ([ADR 0008](docs/adr/0008-airflow-local-e-credencial.md)).
+- **Os dados vão até outubro de 2026.** A TLC publica com alguns meses de atraso.
+- **O CI não carrega as DAGs.** Quatro testes continuam rodando só dentro do contêiner, e isso está
+  escrito no próprio workflow.
+
+## Como rodar
+
+Pré-requisitos: conta AWS com AWS SSO configurado, [Terraform](https://developer.hashicorp.com/terraform),
+[Astro CLI](https://www.astronomer.io/docs/astro/cli/overview), [uv](https://docs.astral.sh/uv/) e
+Docker. O Power BI exige Windows.
+
+```bash
+# 1. Infraestrutura (S3, Glue, Athena, IAM). Revise o plano antes de aplicar.
+cd infra/terraform
+terraform init
+terraform plan -out=plano.tfplan
+terraform apply plano.tfplan
+
+# 2. Airflow local, com as DAGs de ingestão
+cd ../../airflow
+astro dev start
+
+# 3. Transformação: Silver e Gold
+cd ../dbt
+aws sso login --profile rideshare-admin
+uv run --frozen dbt build --target dev
+
+# 4. Testes (contêiner e Mac, com a conciliação dos dois)
+cd ..
+./scripts/testar.sh
+
+# 5. O agente, na versão que pergunta de verdade
+aws sso login --profile rideshare-agente
+./scripts/subir_app.sh
+```
+
+O passo 1 cria recursos cobrados. O orçamento da conta tem alerta em US$ 10/mês, e os workgroups do
+Athena têm teto de bytes por consulta.
 
 ## Estrutura
 
 | Pasta | Conteúdo |
 |---|---|
-| `infra/terraform/` | Infraestrutura na AWS como código |
-| `airflow/` | DAGs de ingestão (`tlc_ingest`, `weather_ingest`), contratos de schema e testes |
-| `dbt/` | Modelos da Silver e da Gold |
-| `powerbi/` | Relatório do Power BI em PBIP (modelo semântico em TMDL, relatório em PBIR), mapa das zonas e o gerador da página |
-| `docs/` | Especificação, ADRs, glossário, relatórios de validação e registro de aprendizado por fase |
+| `infra/terraform/` | infraestrutura na AWS como código |
+| `airflow/` | DAGs de ingestão, previsão e resumo mensal, contratos de schema e os testes |
+| `dbt/` | models da Silver e da Gold, testes e o estado de referência do CI |
+| `app/` | o agente em Streamlit, nas versões local e de demonstração |
+| `scripts/` | subir o app, rodar a suíte, perguntar ao agente, gerar o gate |
+| `powerbi/` | relatório em PBIP (modelo em TMDL, visuais em PBIR), mapa das zonas e o gerador da página |
+| `docs/` | especificação, 29 ADRs, glossário, diagramas, validações e o registro de aprendizado por fase |
 
 ## Fontes de dados e licenças
 
 | Fonte | Uso | Licença / termos |
 |---|---|---|
-| [NYC Taxi & Limousine Commission (TLC): Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page), arquivos High Volume For-Hire Vehicle | Corridas, de jan/2024 em diante | Dados abertos da cidade de Nova York |
-| [Open-Meteo](https://open-meteo.com/), API histórica | Clima horário de um ponto de Manhattan | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). **Weather data by [Open-Meteo.com](https://open-meteo.com/)**. Uso gratuito não comercial, conforme os [termos](https://open-meteo.com/en/terms) |
+| [NYC Taxi & Limousine Commission (TLC): Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page), arquivos High Volume For-Hire Vehicle | corridas, de janeiro de 2024 em diante | dados abertos da cidade de Nova York |
+| [Open-Meteo](https://open-meteo.com/), API histórica | clima horário de um ponto de Manhattan | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). **Weather data by [Open-Meteo.com](https://open-meteo.com/)**. Uso gratuito não comercial, conforme os [termos](https://open-meteo.com/en/terms) |
+
+## Por dentro
+
+A especificação completa, com o roteiro das sete fases, está em
+[`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md). O que foi aprendido em cada fase, incluindo os erros
+e o que eles ensinaram, está em [`docs/aprendizados/`](docs/aprendizados/). O glossário com os termos
+técnicos, agrupados por afinidade e com uma analogia em cada um, está em
+[`docs/glossario.md`](docs/glossario.md).

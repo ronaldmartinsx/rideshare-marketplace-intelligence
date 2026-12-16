@@ -19,7 +19,10 @@ segredo do painel é RIDESHARE_APP_MODO = "demo".
 Fase 7 (acabamento de portfólio): CI/CD, slim CI do dbt, lint, ADRs revisados e o README. O README é ✍️ dele.
 Em 15/12/2026 já estão prontos e verdes no GitHub: CI com 5 jobs (ADR 0028), lint com ruff, slim CI por
 estado versionado em dbt/estado/ (ADR 0029) e a revisão dos ADRs, com índice em docs/adr/README.md.
-Faltam o README (✍️ dele), o gate da Fase 7 e o PR para a main.
+Em 15/12/2026 ele decidiu que o README é escrito pelo Claude e revisado por ele, por falta de tempo
+(a spec marcava como ✍️ dele). README escrito, mais os diagramas em Mermaid em docs/diagramas/.
+Faltam a revisão dele, o acabamento dos diagramas no Excalidraw, o carrossel do LinkedIn (que mora no
+bancada-design-system), o gate da Fase 7 e o PR para a main.
 
 ## Objetivo duplo (inegociável)
 1. Construir o sistema com qualidade de mercado.
