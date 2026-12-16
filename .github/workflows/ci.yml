@@ -148,6 +148,10 @@ jobs:
         run: |
           uv run --frozen dbt ls --quiet --select state:modified \
             --state estado --target prod --output name > "$RUNNER_TEMP/modificados.txt"
+          # A lista vai para o LOG do job tambem, e nao so para o resumo: `>` acima mandou a saida
+          # para um arquivo, que morre junto com o runner. Com o `cat`, o terminal (gh run view --log)
+          # e o navegador respondem a mesma coisa.
+          cat "$RUNNER_TEMP/modificados.txt"
           echo "## dbt: o que este PR muda" >> "$GITHUB_STEP_SUMMARY"
           if [ -s "$RUNNER_TEMP/modificados.txt" ]; then
             echo "$(wc -l < "$RUNNER_TEMP/modificados.txt" | tr -d ' ') nós diferentes do estado versionado em \`dbt/estado/\`:" >> "$GITHUB_STEP_SUMMARY"
