@@ -1,14 +1,13 @@
 # Rideshare Marketplace Intelligence
 
-Plataforma de dados sobre as corridas de aplicativo de Nova York: **695 milhões de corridas** de
-Uber e Lyft, de janeiro de 2024 a outubro de 2026, num lakehouse na AWS que entrega três coisas para
-quem decide: um painel, um assistente que responde em português e uma previsão de demanda que já foi
-conferida contra o mês seguinte.
+Lakehouse na AWS com **695 milhões de corridas** de Uber e Lyft em Nova York, de janeiro de 2024 a
+outubro de 2026. Em cima dele: um painel no Power BI, um agente que responde pergunta em português e
+uma previsão de demanda que já foi conferida contra o mês seguinte.
 
-Projeto de portfólio, construído do zero: infraestrutura como código, ingestão orquestrada,
-transformação testada, modelo de previsão, agente de IA e CI. Tudo público, inclusive os erros.
+Projeto de portfólio, feito do zero com Terraform, Airflow, dbt, Iceberg, LightGBM e CI. O
+repositório tem a especificação, os 29 ADRs e o relatório de validação de cada fase.
 
-## Veja funcionando, antes de ler o resto
+## O que dá para abrir agora
 
 | O quê | Link | O que você vê |
 |---|---|---|
@@ -16,14 +15,14 @@ transformação testada, modelo de previsão, agente de IA e CI. Tudo público, 
 | **Agente de dados** | [abrir](https://agente-rideshare.streamlit.app) | pergunta em português, o SQL que ele escreveu, o custo e os bytes de cada resposta |
 | **Prints do painel** | [8 imagens](docs/img/relatorio/) | cada raia em detalhe, inclusive o que aparece ao passar o mouse |
 
-Tem uma terceira entrega que não cabe em link: todo mês uma DAG escreve um **resumo do mês em texto**
-e publica no S3. O modelo só redige; os 24 números vêm de SQL e são conferidos antes de publicar
+A terceira entrega não tem link: todo mês uma DAG escreve um **resumo do mês em texto** e publica no
+S3. O modelo só redige; os 24 números vêm de SQL e são conferidos antes de publicar
 ([como funciona](docs/validacao/fase-6.md), seção 18). O arquivo mora no S3, não no repositório.
 
-O agente está em **modo demonstração**: quatro respostas reais, gravadas de uma execução de verdade,
-porque um endereço público com credencial de nuvem atrás é risco que não se corre por portfólio
-([ADR 0026](docs/adr/0026-app-publico-em-modo-demonstracao.md)). A quarta resposta é uma **recusa**, e
-ela está ali de propósito.
+O agente está em **modo demonstração**: quatro respostas reais, gravadas de uma execução de verdade.
+Um endereço público com credencial de nuvem atrás é risco grande demais para um portfólio
+([ADR 0026](docs/adr/0026-app-publico-em-modo-demonstracao.md)). A quarta resposta é uma **recusa**: a
+pergunta é sobre corridas canceladas, e o dado da TLC não registra isso.
 
 Vídeo de 40 s do painel, gravado na Fase 4:
 
@@ -31,10 +30,9 @@ https://github.com/user-attachments/assets/57491ecf-722b-4c4d-a495-e67a7a7986be
 
 ## O problema
 
-Uma corrida de aplicativo é um encontro entre oferta e demanda que acontece 20 milhões de vezes por
-mês em Nova York. A prefeitura publica cada uma delas, em arquivo aberto, com origem, destino,
-duração, tarifa, repasse ao motorista e tempo de espera. O que ela não publica é a resposta para as
-perguntas que decidem dinheiro:
+Nova York tem cerca de 20 milhões de corridas de aplicativo por mês. A prefeitura publica cada uma
+delas em arquivo aberto, com origem, destino, duração, tarifa, repasse ao motorista e tempo de
+espera. O que o arquivo não traz é a resposta para cinco perguntas:
 
 - **onde falta carro**, por zona e por hora do dia, e não na média da cidade;
 - **quanto sobra por corrida** depois do repasse, e para onde isso está indo ao longo dos meses;
@@ -52,7 +50,7 @@ As cinco viraram as cinco raias do painel. A última virou um modelo de previsã
 > arquivos editáveis, em [`docs/diagramas/`](docs/diagramas/). Os dois desenhos são **gerados por
 > código** ([`scripts/diagramas/`](scripts/diagramas/)), com os ícones oficiais de cada ferramenta.
 
-| Camada | Tecnologia | Decisão que vale ler |
+| Camada | Tecnologia | A decisão por trás |
 |---|---|---|
 | Armazenamento | S3, três camadas, formato Apache Iceberg | [Iceberg na Silver e na Gold](docs/adr/0002-iceberg-silver-gold.md) |
 | Catálogo e consulta | AWS Glue e Athena | [por que AWS](docs/adr/0001-escolha-aws.md) |
@@ -67,8 +65,7 @@ As cinco viraram as cinco raias do painel. A última virou um modelo de previsã
 
 ## Resultados medidos
 
-Todo número aqui tem data, consulta e documento de validação por trás. Os relatórios estão em
-[`docs/validacao/`](docs/validacao/).
+Cada número abaixo tem data e relatório de validação, em [`docs/validacao/`](docs/validacao/).
 
 | | Resultado | Como foi medido |
 |---|---|---|
@@ -87,7 +84,7 @@ São **29 ADRs**, com índice navegável em [`docs/adr/`](docs/adr/README.md). C
 decisão, alternativas consideradas e consequências, e o que mudou depois entra como emenda, com data,
 sem reescrever o original.
 
-Quatro que explicam o projeto inteiro:
+Quatro delas, se você tiver cinco minutos:
 
 1. [**Iceberg na Silver e na Gold**](docs/adr/0002-iceberg-silver-gold.md). O formato de tabela
    decide o que dá para fazer depois: apagar e reconstruir um mês sem leitor nenhum ver a tabela pela
@@ -104,8 +101,7 @@ Quatro que explicam o projeto inteiro:
 
 ## Limitações
 
-Escritas aqui porque elas existem, e porque um portfólio que só mostra o que deu certo não ajuda
-ninguém a avaliar nada.
+O que este projeto não faz, ou faz pela metade:
 
 - **O painel no Power BI Service mostra uma foto dos dados.** Atualizar do Service exige um gateway
   on-premises com DSN de sistema, que não existe neste projeto. O relatório é publicado com os dados
@@ -178,8 +174,9 @@ Athena têm teto de bytes por consulta.
 
 ## Por dentro
 
-A especificação completa, com o roteiro das sete fases, está em
-[`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md). O que foi aprendido em cada fase, incluindo os erros
-e o que eles ensinaram, está em [`docs/aprendizados/`](docs/aprendizados/). O glossário com os termos
-técnicos, agrupados por afinidade e com uma analogia em cada um, está em
-[`docs/glossario.md`](docs/glossario.md).
+| O quê | Onde |
+|---|---|
+| Especificação completa, com o roteiro das sete fases | [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md) |
+| Registro de cada fase: o que foi construído e o que deu errado | [`docs/aprendizados/`](docs/aprendizados/) |
+| Glossário, por afinidade, com uma analogia em cada termo | [`docs/glossario.md`](docs/glossario.md) |
+| Diagramas e o código que os gera | [`docs/diagramas/`](docs/diagramas/) |
