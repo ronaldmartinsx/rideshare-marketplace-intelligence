@@ -33,6 +33,12 @@ o desenho inteiro por código, ícone incluído.
 As setas estão presas às caixas por `startBinding` e `endBinding`, então elas acompanham quando você
 move alguma coisa.
 
+**As setas desviam sozinhas.** Seta em diagonal entre colunas distantes passa por cima do que estiver
+no meio, e isso ninguém vê no editor mas todo mundo vê no post. O gerador testa os corredores (os
+vãos entre as colunas), escolhe o primeiro que não encosta em caixa nenhuma e, quando a coluna está
+ocupada, contorna pela lateral. Conferido por script a cada geração: **nenhuma das 29 setas dos dois
+diagramas atravessa uma caixa.**
+
 ## Regras do Mermaid que estes arquivos respeitam
 
 Vêm do `docs/diagramas/README.md` do `ecommerce-databricks`, conferidas lá no conversor:

@@ -68,18 +68,24 @@ def montar(caixas: list[dict], molduras: list[dict], ligacoes: list[tuple],
         frente.append(caixa)
         por_id[c["id"]] = caixa
 
-        topo = y + 16
-        if c.get("icone"):
+        topo = y + 14
+        if c.get("icones"):                       # dois lado a lado, quando a caixa fala de dois
+            for n, (biblioteca, nome) in enumerate(c["icones"]):
+                frente += ex.icone(libs, biblioteca, nome, x + 16 + n * 110, topo, 46, grupo,
+                                   largura_max=100)
+        elif c.get("icone"):
             biblioteca, nome = c["icone"]
-            frente += ex.icone(libs, biblioteca, nome, x + 16, topo, 40, grupo)
+            frente += ex.icone(libs, biblioteca, nome, x + 16, topo, 46, grupo, largura_max=150)
         else:
-            frente.append(ex.texto(x + 16, topo, c["emoji"], 30, cor_texto, grupo))
+            frente.append(ex.texto(x + 16, topo, c["emoji"], 32, cor_texto, grupo))
 
         frente.append(ex.texto(x + 16, y + 68, c["titulo"], 16, cor_texto, grupo))
         if c.get("detalhe"):
             frente.append(ex.texto(x + 16, y + 92, c["detalhe"], 14, traco, grupo))
 
-    setas = [ex.seta(por_id[a], por_id[b], tracejada) for a, b, tracejada in ligacoes]
+    caixas_desenhadas = list(por_id.values())
+    setas = [ex.seta(por_id[a], por_id[b], tracejada, obstaculos=caixas_desenhadas)
+             for a, b, tracejada in ligacoes]
     return fundo + frente + setas
 
 
@@ -106,7 +112,7 @@ def tecnico(libs):
          "titulo": "Silver", "detalhe": "uma corrida, uma linha\nchave por hash"},
         {"id": "gold", "col": 4, "lin": 0, "cor": "gold", "icone": ("dados", "dbt"),
          "titulo": "Gold", "detalhe": "18 models\ndimensões e fatos"},
-        {"id": "athena", "col": 4, "lin": 1, "cor": "gold", "icone": ("aws", "Athena"),
+        {"id": "athena", "col": 4, "lin": 1, "cor": "gold", "icones": [("aws", "Glue"), ("aws", "Athena")],
          "titulo": "Glue e Athena", "detalhe": "catálogo e consulta\nteto de bytes por query"},
         {"id": "testes", "col": 4, "lin": 2, "cor": "teste", "emoji": "✅",
          "titulo": "109 testes do dbt", "detalhe": "e o registro de cada\nmês construído"},
@@ -114,8 +120,8 @@ def tecnico(libs):
         {"id": "ml", "col": 5, "lin": 0, "cor": "modelo", "emoji": "🤖",
          "titulo": "LightGBM", "detalhe": "demanda por hora e zona\noutubro: errou 2,43%"},
 
-        {"id": "pbi", "col": 6, "lin": 0, "cor": "consumo", "icone": ("microsoft", "Power BI"),
-         "titulo": "Power BI", "detalhe": "uma página\ncinco perguntas"},
+        {"id": "pbi", "col": 6, "lin": 0, "cor": "consumo", "icone": ("dados", "PowerBI"),
+         "titulo": "Relatório", "detalhe": "uma página\ncinco perguntas de negócio"},
         {"id": "agente", "col": 6, "lin": 1, "cor": "consumo", "emoji": "💬",
          "titulo": "Agente NL2SQL", "detalhe": "pergunta em português\n3 camadas de guardrail"},
         {"id": "resumo", "col": 6, "lin": 2, "cor": "consumo", "emoji": "📝",
@@ -169,7 +175,7 @@ def negocio(libs):
         {"id": "preve", "col": 4, "lin": 0, "cor": "modelo", "emoji": "🔮",
          "titulo": "4. Previsão", "detalhe": "quantas corridas no mês que vem\nem cada zona e hora"},
 
-        {"id": "painel", "col": 5, "lin": 0, "cor": "consumo", "icone": ("microsoft", "Power BI"),
+        {"id": "painel", "col": 5, "lin": 0, "cor": "consumo", "icone": ("dados", "PowerBI"),
          "titulo": "Painel", "detalhe": "onde falta carro\ne quanto sobra por corrida"},
         {"id": "assistente", "col": 5, "lin": 1, "cor": "consumo", "emoji": "💬",
          "titulo": "Assistente", "detalhe": "pergunte em português\nele mostra a conta"},

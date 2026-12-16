@@ -106,7 +106,48 @@ def texto(x, y, conteudo, tamanho, cor, grupo=None, negrito_falso=False) -> dict
                  containerId=None, lineHeight=1.25, autoResize=True)
 
 
-def seta(origem: dict, destino: dict, tracejada=False, cor="#5B6B78") -> dict:
+def _cruza(seg: tuple, caixa: dict, folga: float = 6) -> bool:
+    """O segmento (x1,y1)-(x2,y2) passa por dentro da caixa?"""
+    (x1, y1), (x2, y2) = seg
+    cx1, cy1 = caixa["x"] - folga, caixa["y"] - folga
+    cx2, cy2 = caixa["x"] + caixa["width"] + folga, caixa["y"] + caixa["height"] + folga
+    if x1 == x2:                                   # segmento vertical
+        return cx1 <= x1 <= cx2 and max(y1, y2) > cy1 and min(y1, y2) < cy2
+    return cy1 <= y1 <= cy2 and max(x1, x2) > cx1 and min(x1, x2) < cx2
+
+
+def _rota(origem: dict, destino: dict, obstaculos: list[dict]) -> list[tuple]:
+    """Caminho em cotovelo que NÃO atravessa caixa nenhuma.
+
+    POR QUE ISTO EXISTE: seta em diagonal entre colunas distantes passa por cima do que estiver no
+    meio. O conserto é escolher um CORREDOR, que é o vão vertical entre duas colunas, descer ou
+    subir por ele e só então entrar na caixa de destino. Qual corredor serve depende do desenho,
+    então aqui todos são testados e fica o primeiro que não encosta em nada.
+    """
+    x1 = origem["x"] + origem["width"]
+    y1 = origem["y"] + origem["height"] / 2
+    x2 = destino["x"]
+    y2 = destino["y"] + destino["height"] / 2
+    outros = [c for c in obstaculos if c["id"] not in (origem["id"], destino["id"])]
+
+    candidatos = []
+    bordas = sorted({c["x"] + c["width"] for c in obstaculos if x1 <= c["x"] + c["width"] < x2})
+    for borda in bordas:
+        candidatos.append(borda + 36)
+    candidatos += [x2 - 36, x1 + 36, (x1 + x2) / 2]
+
+    for xc in candidatos:
+        if not (x1 < xc < x2):
+            continue
+        caminho = [(x1, y1), (xc, y1), (xc, y2), (x2, y2)]
+        segmentos = list(zip(caminho, caminho[1:]))
+        if not any(_cruza(s, c) for s in segmentos for c in outros):
+            return caminho
+    return [(x1, y1), (x2, y2)]
+
+
+def seta(origem: dict, destino: dict, tracejada=False, cor="#5B6B78",
+         obstaculos: list[dict] | None = None) -> dict:
     """Liga duas caixas. Se elas estão na mesma coluna, a seta desce em vez de atravessar."""
     mesma_coluna = abs(origem["x"] - destino["x"]) < origem["width"] / 2
     if mesma_coluna:
@@ -117,6 +158,35 @@ def seta(origem: dict, destino: dict, tracejada=False, cor="#5B6B78") -> dict:
         y1 = origem["y"] + origem["height"] if desce else origem["y"]
         y2 = destino["y"] if desce else destino["y"] + destino["height"]
         comprimento = (y2 - y1) - (16 if desce else -16)
+
+        # Tem caixa no caminho? Então a seta sai pela lateral, sobe (ou desce) por um corredor ao
+        # lado da coluna e entra pela esquerda, igual às outras. Reto por cima de uma caixa é o
+        # tipo de coisa que ninguém vê no editor e todo mundo vê no post.
+        entre = [c for c in (obstaculos or [])
+                 if c["id"] not in (origem["id"], destino["id"])
+                 and abs(c["x"] - origem["x"]) < origem["width"] / 2
+                 and min(y1, y2) < c["y"] + c["height"] and c["y"] < max(y1, y2)]
+        if entre:
+            corredor = min(origem["x"], destino["x"]) - 36
+            ym_origem = origem["y"] + origem["height"] / 2
+            ym_destino = destino["y"] + destino["height"] / 2
+            caminho = [(origem["x"], ym_origem), (corredor, ym_origem),
+                       (corredor, ym_destino), (destino["x"], ym_destino)]
+            px, py = caminho[0]
+            pontos = [[round(x - px, 2), round(y - py, 2)] for x, y in caminho]
+            pontos[0] = [0, 0]
+            s = _base("arrow", px - 8, py, 1, 1, None,
+                      strokeColor=cor, strokeWidth=2,
+                      strokeStyle="dashed" if tracejada else "solid",
+                      roundness={"type": 2}, points=pontos, lastCommittedPoint=None,
+                      startArrowhead=None, endArrowhead="arrow",
+                      startBinding={"elementId": origem["id"], "focus": 0, "gap": 8},
+                      endBinding={"elementId": destino["id"], "focus": 0, "gap": 8},
+                      elbowed=False)
+            for alvo in (origem, destino):
+                alvo["boundElements"] = (alvo.get("boundElements") or []) + [{"id": s["id"], "type": "arrow"}]
+            return s
+
         s = _base("arrow", x1, y1 + (8 if desce else -8), x2 - x1, comprimento, None,
                   strokeColor=cor, strokeWidth=2,
                   strokeStyle="dashed" if tracejada else "solid",
@@ -131,13 +201,16 @@ def seta(origem: dict, destino: dict, tracejada=False, cor="#5B6B78") -> dict:
             alvo["boundElements"] = (alvo.get("boundElements") or []) + [{"id": s["id"], "type": "arrow"}]
         return s
 
-    x1, y1 = origem["x"] + origem["width"], origem["y"] + origem["height"] / 2
-    x2, y2 = destino["x"], destino["y"] + destino["height"] / 2
-    s = _base("arrow", x1 + 8, y1, max(x2 - x1 - 16, 1), y2 - y1, None,
+    caminho = _rota(origem, destino, obstaculos or [])
+    (x1, y1), (xf, yf) = caminho[0], caminho[-1]
+    pontos = [[round(x - x1, 2), round(y - y1, 2)] for x, y in caminho]
+    pontos[0] = [0, 0]
+    pontos[-1] = [round(xf - x1 - 8, 2), round(yf - y1, 2)]
+    s = _base("arrow", x1 + 8, y1, max(xf - x1 - 16, 1), yf - y1, None,
               strokeColor=cor, strokeWidth=2,
               strokeStyle="dashed" if tracejada else "solid",
               roundness={"type": 2},
-              points=[[0, 0], [round(max(x2 - x1 - 16, 1), 2), round(y2 - y1, 2)]],
+              points=pontos,
               lastCommittedPoint=None,
               startArrowhead=None, endArrowhead="arrow",
               startBinding={"elementId": origem["id"], "focus": 0, "gap": 8},
