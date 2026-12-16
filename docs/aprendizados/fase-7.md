@@ -19,6 +19,7 @@
 | ADR 0028 (CI sem nuvem) | `docs/adr/0028-ci-sem-nuvem-no-github-actions.md` | Claude |
 | Slim CI por estado versionado | `dbt/estado/` e o último passo do job `dbt` | escolha dele entre 3 opções, código do Claude |
 | ADR 0029 (slim CI) | `docs/adr/0029-slim-ci-com-estado-versionado.md` | Claude |
+| Validação da fase, com a conferência previsão × realizado | `docs/validacao/fase-7.md` | Claude, com o login dele |
 | Emenda do ADR 0026 (o app publica da `main`) | ADR 0026 e `CLAUDE.md` | Claude |
 | README da raiz | — | **✍️ dele, ainda não escrito** |
 
@@ -90,6 +91,25 @@ declara.**
 Revisão dos ADRs antigos, no mesmo dia: o 0018 anunciava pendência resolvida em 09/11/2026, o 0019
 parava em "decidido" sem registrar que foi aplicado, o 0010 negava a publicação em três lugares do
 corpo sem aviso no topo, e a tabela da Seção 14 da spec parava no 0019.
+
+---
+
+## 4.1 A conferência que fechou uma pendência da Fase 6
+
+Em 15/12/2026, com o perfil `rideshare-agente`, cinco consultas agregadas (US$ 0,000067 no total)
+fecharam a comparação que a Fase 6 deixou marcada como não verificada: a previsão de outubro/2026
+ficou **2,43% abaixo** do realizado, agora medida pelas mesmas chaves nos dois lados. Detalhe,
+SQL e as duas armadilhas achadas no caminho estão em [docs/validacao/fase-7.md](../validacao/fase-7.md).
+
+As duas armadilhas valem repetir aqui, porque mordem quem consultar essas tabelas depois:
+
+1. **`ml_forecast_demanda` guarda duas execuções de produção** para outubro, idênticas no total.
+   Somar sem filtrar `execucao` devolve o dobro, 44.312.898. Aconteceu comigo na primeira consulta.
+2. **7.049 dos 194.928 pares hora × zona não têm linha no fato**, porque não houve corrida. A soma
+   honesta usa `coalesce(corridas, 0)`; com `JOIN` em vez de `LEFT JOIN`, o modelo parece melhor.
+
+**A base hoje:** 34 meses (2024-01 a 2026-10) e **694.857.500** corridas. O README ainda anuncia os
+"672 milhões" da foto da Fase 4.
 
 ---
 

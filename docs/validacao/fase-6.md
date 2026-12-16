@@ -1472,10 +1472,16 @@ o agente respondeu na H01 em 10/12, por outro caminho (o SQL que o modelo escrev
 outra tabela). Dois caminhos independentes, o mesmo dígito.
 
 **Uma pergunta que a Fase 5 deixou em aberto, agora respondível:** a previsão de produção para
-2026-10 era 22.156.449, e o realizado foi 22.708.797, ou seja, a previsão ficou ~2,4% abaixo. Fica
-como **não verificado** porque o backtest usa `qtd_corridas_real` e estes números usam
-`qtd_corridas`, e as duas colunas já divergiram em cerca de mil corridas em outros meses. A
-conferência honesta é uma consulta, e não foi feita.
+2026-10 era 22.156.449, e o realizado foi 22.708.797, ou seja, a previsão ficou ~2,4% abaixo. Ficou
+como não verificado aqui porque o backtest usa `qtd_corridas_real` e estes números usam
+`qtd_corridas`, e as duas colunas já divergiram em cerca de mil corridas em outros meses.
+
+**CONFERIDO em 15/12/2026** (Fase 7, [validação da Fase 7](fase-7.md), seção 4): juntando as duas
+tabelas pelas chaves, o recorte fica idêntico por construção. Previsto **22.156.449** contra
+realizado **22.707.212** nas mesmas 194.928 chaves (262 zonas × 744 horas): **−2,43%**. A diferença
+de cerca de mil corridas também tem explicação, e não era coluna: são **1.585** corridas em hora ×
+zona fora do recorte do modelo, incluindo as zonas desconhecidas. A medição custou US$ 0,000067 e
+achou duas armadilhas na tabela de previsão, registradas na seção 4.1 de lá.
 
 ### 18.3 A falha: uma permissão que nunca existiu
 
