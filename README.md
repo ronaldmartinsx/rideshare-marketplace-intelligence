@@ -13,6 +13,7 @@ repositório tem a especificação, os 29 ADRs e o relatório de validação de 
 |---|---|---|
 | **Painel no Power BI** | [abrir, sem login](https://app.powerbi.com/view?r=eyJrIjoiMmMwODgyYjUtNjYxOS00MjlkLTg3ZTctNGNlZTQ0MDU1ZjE1IiwidCI6IjJhNWJlYTI4LWFkNmItNDYxNi05ZjBkLWFmN2U5M2U5MDQyZCJ9) | uma página, cinco perguntas de negócio, textos que se escrevem a partir dos dados |
 | **Agente de dados** | [abrir](https://agente-rideshare.streamlit.app) | pergunta em português, o SQL que ele escreveu, o custo e os bytes de cada resposta |
+| **Vídeo da demonstração** | [assistir no LinkedIn](https://www.linkedin.com/posts/ronaldmartinsx_engenhariadedados-aws-powerbi-activity-7539359560881389568-sHjz) | o painel e o agente rodando, ponta a ponta, gravado em dezembro de 2026 |
 | **Prints do painel** | [8 imagens](docs/img/relatorio/) | cada raia em detalhe, inclusive o que aparece ao passar o mouse |
 
 A terceira entrega não tem link: todo mês uma DAG escreve um **resumo do mês em texto** e publica no
@@ -24,7 +25,7 @@ Um endereço público com credencial de nuvem atrás é risco grande demais para
 ([ADR 0026](docs/adr/0026-app-publico-em-modo-demonstracao.md)). A quarta resposta é uma **recusa**: a
 pergunta é sobre corridas canceladas, e o dado da TLC não registra isso.
 
-Vídeo de 40 s do painel, gravado na Fase 4:
+Clipe de 40 s do painel, gravado na Fase 4, que toca aqui mesmo sem sair do GitHub. A demonstração completa, com o agente respondendo, está no vídeo do LinkedIn, no link da tabela acima:
 
 https://github.com/user-attachments/assets/57491ecf-722b-4c4d-a495-e67a7a7986be
 
