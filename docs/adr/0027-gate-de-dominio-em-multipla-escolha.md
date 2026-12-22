@@ -1,6 +1,6 @@
 # ADR 0027: O gate de domínio passa a ser de múltipla escolha
 
-- **Status:** **Decidido por ele em 13/12/2026**, e aplicado já na Fase 6
+- **Status:** **Decidido por ele em 13/12/2026**, aplicado na Fase 6 e de novo na Fase 7 (ver a nota de 21/12/2026 no fim)
 - **Data:** 13/12/2026
 - **Fase:** 6 (e todas as seguintes)
 - **Relacionado:** spec, Apêndice C (template do gate) e Seção 1, item 5; `CLAUDE.md`
@@ -65,3 +65,19 @@ explicação.
   correção das 20, com o comentário do que a alternativa errada escolhida revela.
 - Fica registrado que, a partir daqui, o gate aprovado significa "reconhece a resposta certa", e não
   "explica com as próprias palavras".
+
+## Nota de 21/12/2026: o segundo uso, e dois defeitos do molde
+
+O gate da Fase 7 (19 de 20) foi o segundo gerado por esta máquina, e o segundo uso mostrou dois defeitos
+que o primeiro não tinha como mostrar. **Evidência nova que não muda a decisão**, então fica aqui em vez
+de virar ADR:
+
+1. **A chave do `localStorage` estava escrita à mão** como `gate-fase-6-respostas`, embora o molde já
+   tivesse o `__FASE__` para isso. Como os dois gates têm 20 questões, a página da Fase 7 teria carregado
+   as respostas da Fase 6 com tudo marcado, no mesmo navegador, e ele responderia por cima de uma prova
+   antiga sem perceber.
+2. **A etiqueta `claude:search` descrevia os assuntos da Fase 6** (agente NL2SQL, cache de prompt,
+   guardrail de SQL) em qualquer fase gerada. Virou texto geral, com o motivo escrito ao lado.
+
+Os dois foram corrigidos em `scripts/gate/molde.html`. A lição vale para qualquer molde: **ele só prova
+que é molde na segunda vez que é usado**, porque é aí que o que ficou preso ao primeiro caso aparece.

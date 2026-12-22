@@ -3,7 +3,7 @@
 ## Contexto
 Projeto de portfólio de engenharia de dados (AWS S3 + Glue + Athena/Iceberg, dbt, Airflow, Power BI, IA).
 Especificação completa: docs/PROJECT_SPEC.md. Antes de cada fase, leia a Seção 1 e a fase atual na Seção 12.
-Fase atual: 7  ← atualizar ao avançar
+Fase atual: 7, FECHADA em 21/12/2026. É a última do roadmap (Seção 12 da spec).
 Fase 4 fechada em 08/11/2026, sem pendências. O Power BI lê a Gold pelo papel RideshareLeituraGold.
 Fase 5 fechada em 22/11/2026: modelo venceu o baseline em 6 de 6; raia 5 e textos dinâmicos (ADR 0023) no
 relatório. PR #6 mergeado, commit e065e6f. Sem pendências desde 23/11/2026.
@@ -16,13 +16,16 @@ O app público é publicado da branch main desde 14/12/2026 (emenda do ADR 0026:
 fase-6-llm no remoto e derrubou o app, que foi recriado apontando para a main). Todo merge na main com
 mudança em app/ muda o app no ar, e módulo alterado exige Reboot no painel do Streamlit Cloud. O único
 segredo do painel é RIDESHARE_APP_MODO = "demo".
-Fase 7 (acabamento de portfólio): CI/CD, slim CI do dbt, lint, ADRs revisados e o README. O README é ✍️ dele.
-Em 15/12/2026 já estão prontos e verdes no GitHub: CI com 5 jobs (ADR 0028), lint com ruff, slim CI por
-estado versionado em dbt/estado/ (ADR 0029) e a revisão dos ADRs, com índice em docs/adr/README.md.
-Em 15/12/2026 ele decidiu que o README é escrito pelo Claude e revisado por ele, por falta de tempo
-(a spec marcava como ✍️ dele). README escrito, mais os diagramas em Mermaid em docs/diagramas/.
-Faltam a revisão dele, o acabamento dos diagramas no Excalidraw, o carrossel do LinkedIn (que mora no
-bancada-design-system), o gate da Fase 7 e o PR para a main.
+Fase 7 FECHADA em 21/12/2026: gate 19/20 (a errada foi a 20, sobre concurrency: ele leu group como trava
+global do repositório, e ele agrupa por branch). Entregues e verdes no GitHub: CI com 5 jobs (ADR 0028),
+lint com ruff, slim CI por estado versionado em dbt/estado/ (ADR 0029), revisão dos ADRs com índice em
+docs/adr/README.md, o README (escrito pelo Claude por decisão dele em 15/12/2026, a spec marcava ✍️ dele,
+e revisado e aprovado por ele em 21/12/2026) e os diagramas gerados por scripts/diagramas/gerar.py.
+O carrossel do LinkedIn foi aprovado e empurrado para o bancada-design-system em 21/12/2026; publicar
+no LinkedIn é passo dele. Registro: docs/aprendizados/fase-7.md.
+UMA pendência não bloqueante, herdada da Fase 6: a rodada LACRADA não foi refeita depois do ADR 0025.
+O molde do gate (scripts/gate/molde.html) tinha a fase 6 escrita à mão em dois lugares; corrigido para
+__FASE__ em 21/12/2026. Molde só prova que é molde na segunda vez que é usado.
 
 ## Objetivo duplo (inegociável)
 1. Construir o sistema com qualidade de mercado.

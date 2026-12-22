@@ -1,10 +1,10 @@
 # Fase 7: Acabamento de portfólio — registro de aprendizado
 
-- **Período:** começou em 13/12/2026 (commit `34861f5`), em andamento
+- **Período:** 13/12/2026 (commit `34861f5`) a 21/12/2026
 - **Objetivo:** o projeto se explica sozinho para um recrutador em 2 minutos (spec, Seção 12)
 - **Entregas previstas:** CI completo, slim CI do dbt, lint, ADRs revisados e o README
-- **Situação em 14/12/2026:** CI de pé, lint de pé, ADRs revisados. Faltam o slim CI (depende de decisão
-  dele) e o README, que é peça ✍️ dele
+- **Situação:** **FECHADA em 21/12/2026**, com gate 19/20. Tudo o que a spec pede na fase entregue:
+  CI, slim CI, lint, ADRs revisados e o README
 
 ---
 
@@ -114,14 +114,36 @@ As duas armadilhas valem repetir aqui, porque mordem quem consultar essas tabela
 
 ---
 
-## 5. Pendências em 14/12/2026
+## 5. Pendências: como elas fecharam
 
-| # | pendência | de quem | por quê |
-|---|---|---|---|
-| 1 | ~~**Empurrar a branch** e ver o CI rodar~~ **FEITO em 15/12/2026**: verde nos 5 jobs na estreia (`f12d2b3`), e verde sem nenhuma anotação depois de trocar as actions para Node 24 (`e2eda42`) | ele autorizou, o Claude empurrou | 388 testes passaram no runner, em 3.13 e 3.14 |
-| 2 | ~~**Slim CI do dbt**~~ **FEITO em 15/12/2026** ([ADR 0029](../adr/0029-slim-ci-com-estado-versionado.md)): ele escolheu o estado versionado no Git, sem S3, sem OIDC e sem custo. A premissa do ADR 0028 estava errada, e a medição derrubou ela | escolha dele, código do Claude | o PR passa a dizer o que muda no dbt, no resumo do job |
-| 3 | ~~**README da raiz**~~ **ESCRITO em 15/12/2026** pelo Claude, a pedido dele. Falta a **revisão dele** | escrita do Claude, revisão dele | a spec marcava ✍️ dele; a troca está registrada aqui e no CLAUDE.md |
-| 6 | **Acabamento dos diagramas no Excalidraw** e exportação dos PNG | **Ronald** | o Mermaid é a fonte; os ícones e o PNG em escala 2× são passo manual dele |
-| 7 | **Carrossel do LinkedIn**, no `bancada-design-system` | Claude escreve, ele publica | depende dos PNG do item 6 |
-| 4 | Rodada LACRADA refeita depois do ADR 0025 | decisão dele | herdada da Fase 6, não bloqueia |
-| 5 | Gate de domínio da Fase 7 | os dois | a fase não fecha sem ele |
+| # | pendência | desfecho |
+|---|---|---|
+| 1 | **Empurrar a branch** e ver o CI rodar | **FEITO em 15/12/2026**: verde nos 5 jobs na estreia (`f12d2b3`), e verde sem nenhuma anotação depois de trocar as actions para Node 24 (`e2eda42`). 388 testes passaram no runner, em 3.13 e 3.14 |
+| 2 | **Slim CI do dbt** | **FEITO em 15/12/2026** ([ADR 0029](../adr/0029-slim-ci-com-estado-versionado.md)): ele escolheu o estado versionado no Git, sem S3, sem OIDC e sem custo. A premissa do ADR 0028 estava errada, e a medição derrubou ela |
+| 3 | **README da raiz** | **ESCRITO em 15/12/2026** pelo Claude, a pedido dele, e **REVISADO E APROVADO por ele em 21/12/2026**. A spec marcava ✍️ dele; a troca está registrada aqui e no `CLAUDE.md` |
+| 6 | **Acabamento dos diagramas** e os PNG | **FEITO em 15/12/2026**: os `.excalidraw` passaram a ser gerados por `scripts/diagramas/gerar.py`, com saída determinística, e os PNG entraram no README |
+| 7 | **Carrossel do LinkedIn** | **APROVADO por ele em 21/12/2026** e empurrado no mesmo dia para o `bancada-design-system` (`cc5cc79..0149d02`, repositório privado). Publicação no LinkedIn é passo dele |
+| 5 | **Gate de domínio da Fase 7** | **PASSOU em 21/12/2026, 19 de 20.** Resultado e a correção da única errada em [gate-fase-7-resultado.md](../guias/gate-fase-7-resultado.md) |
+| 4 | Rodada LACRADA refeita depois do ADR 0025 | **Segue aberta, e não bloqueia.** Herdada da Fase 6: o 9/9 do agente continua medido com o dicionário incompleto (Seção 16.5 do relatório de validação da Fase 6). Refazer gasta, e é decisão dele |
+
+---
+
+## 6. O gate, e o que a única errada mostrou
+
+**19 de 20**, respondido na página clicável em 21/12/2026. As quatro questões do slim CI saíram inteiras,
+inclusive a que cobrava a premissa que o ADR 0028 errou, e as três da medição de outubro também, com as
+duas armadilhas da tabela.
+
+A errada foi a 20, sobre o bloco `concurrency` do workflow. Ele leu a palavra como **trava global do
+repositório** ("dois pull requests nunca rodam ao mesmo tempo"), quando o `group: ci-${{ github.ref }}`
+agrupa **por branch**: quem disputa com quem, aqui, é ele com ele mesmo. A correção separou as duas
+linhas, que é o que faltava: `group` decide quem disputa, `cancel-in-progress` decide o que acontece com
+o perdedor. O comportamento que ele descreveu sai de um `group` com texto fixo, e seria pull request
+esperando pull request.
+
+**Dois defeitos do molde do gate apareceram ao gerar este**, e os dois só podiam aparecer na segunda fase
+a usar o molde: a chave do `localStorage` estava escrita à mão como `gate-fase-6-respostas` (as respostas
+da Fase 6 apareceriam marcadas na página da Fase 7, porque as duas têm 20 questões), e a etiqueta
+`claude:search` descrevia os assuntos da Fase 6 em qualquer fase gerada. Corrigidos no
+`scripts/gate/molde.html`, que agora usa o `__FASE__` nos dois lugares. **Lição:** molde só prova que é
+molde na segunda vez que é usado.
