@@ -75,7 +75,7 @@ percentil de espera"), nunca o texto. Colar o conteúdo no chat quebra o lacre n
 | 1. as 10 lacradas escritas, fora do Git | ✅ **feito em 03/12/2026** (o Claude Code nunca as viu; `git ls-files` não devolve nada com "lacrad") |
 | 2. as abertas ajustam a instrução | ✅ **feito em 06/12/2026**: as 24 rodaram, 18/18 pela máquina e 22/22 com as confirmações do Ronald. Um ajuste na instrução (Seção 5.10) |
 | 3. instrução congelada, commit marcado | ✅ **congelada em 06/12/2026**, no commit `611c2e7`, marcado pela tag anotada **`fase-6-instrucao-congelada`**. A conferência dos gabaritos lacrados contra a regra nova de arredondamento foi feita pelo Ronald, sozinho, e as casas decimais foram ajustadas por ele antes do congelamento |
-| 4. avaliação roda nas 10 | ✅ **feito em 06/12/2026**, por ele, no terminal dele. **8/10 pela máquina; 9/9** depois da auditoria: dois dos três defeitos estavam na prova, não no agente. Rastro em [docs/validacao/fase-6.md](../validacao/fase-6.md), Seção 9 |
+| 4. avaliação roda nas 10 | ✅ **feito em 06/12/2026**, por ele, no terminal dele. **8/10 pela máquina; 9/9** depois da auditoria: dois dos três defeitos estavam na prova, não no agente. Rastro em [docs/validacao/fase-6.md](validacao/fase-6.md), Seção 9 |
 | 5. as 10 entram no repositório | ✅ **feito em 10/12/2026**, no commit `8b6c5be`, por ele. A **N05** entrou com o gabarito `1.29` e a **N06** marcada como fora da medição, as duas com o motivo escrito ao lado. O Claude Code nunca leu nem tocou o arquivo, nem antes nem depois: o commit é dele, e é isso que torna o 9/9 auditável |
 
 **Por que o passo 3 esperou por uma conferência.** A regra de arredondamento mudou em 06/12/2026, e
@@ -717,7 +717,7 @@ Primeira rodada completa do conjunto aberto, com `avaliar.py --sim`. **18/18 nas
 máquina, nenhum ERRO**, e 6 em `CONFERIR`. Com as quatro confirmações do Ronald abaixo, **22/22**.
 
 Os números da medição (custo, chamadas, nota por família, a rodada de confirmação) ficam em
-[docs/validacao/fase-6.md](../validacao/fase-6.md), Seção 8, e não são repetidos aqui. Esta seção
+[docs/validacao/fase-6.md](validacao/fase-6.md), Seção 8, e não são repetidos aqui. Esta seção
 registra o que a rodada mudou **no ciclo e nas perguntas**.
 
 **As quatro que ele confirmou como 1,0 em 06/12/2026:**
