@@ -110,7 +110,7 @@ O que este projeto não faz, ou faz pela metade:
   que pergunta de verdade roda na máquina, com credencial e teto de gasto por sessão.
 - **A medição do agente nas perguntas lacradas foi feita com o dicionário incompleto.** O
   [ADR 0025](docs/adr/0025-dicionario-de-dados-incompleto.md) corrigiu o dicionário depois, e a rodada
-  lacrada não foi refeita: o 9 de 9 vale para o dicionário de antes.
+  lacrada não foi refeita e não será: o 9 de 9 vale para o dicionário de antes.
 - **A previsão cobre o recorte do modelo**, 262 zonas e as horas do mês, não a cidade inteira. Em
   outubro de 2026 ficaram **1.585 corridas** fora, em zonas desconhecidas.
 - **O Airflow roda local**, pelo Astro CLI. Não há orquestrador gerenciado, e isso foi decisão de

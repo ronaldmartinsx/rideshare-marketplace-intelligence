@@ -124,7 +124,7 @@ As duas armadilhas valem repetir aqui, porque mordem quem consultar essas tabela
 | 6 | **Acabamento dos diagramas** e os PNG | **FEITO em 15/12/2026**: os `.excalidraw` passaram a ser gerados por `scripts/diagramas/gerar.py`, com saída determinística, e os PNG entraram no README |
 | 7 | **Carrossel do LinkedIn** | **APROVADO por ele em 21/12/2026** e empurrado no mesmo dia para o `bancada-design-system` (`cc5cc79..0149d02`, repositório privado). Publicação no LinkedIn é passo dele |
 | 5 | **Gate de domínio da Fase 7** | **PASSOU em 21/12/2026, 19 de 20.** Resultado e a correção da única errada em [gate-fase-7-resultado.md](../guias/gate-fase-7-resultado.md) |
-| 4 | Rodada LACRADA refeita depois do ADR 0025 | **Segue aberta, e não bloqueia.** Herdada da Fase 6: o 9/9 do agente continua medido com o dicionário incompleto (Seção 16.5 do relatório de validação da Fase 6). Refazer gasta, e é decisão dele |
+| 4 | Rodada LACRADA refeita depois do ADR 0025 | **ENCERRADA em 21/12/2026 por decisão dele: não será refeita.** O 9/9 do agente fica medido com o dicionário incompleto, marcado como não verificado em definitivo na Seção 16.5 da [validação da Fase 6](../validacao/fase-6.md), e o README já anuncia o número com essa ressalva. Com a fase fechada, refazer gastaria para mudar um número que não decide mais nada |
 
 ---
 

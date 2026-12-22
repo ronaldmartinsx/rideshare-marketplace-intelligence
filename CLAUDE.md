@@ -10,8 +10,9 @@ relatório. PR #6 mergeado, commit e065e6f. Sem pendências desde 23/11/2026.
 Fase 6 FECHADA em 13/12/2026: gate 18/20, PR #7 mergeado (merge 364ca80). Agente medido (9/9 pontuáveis nas
 lacradas), rodada aberta 24/24, app público em modo demonstração (ADR 0026), resumo mensal publicado em
 s3://.../llm/resumos/resumo-2026-10.md, suíte com 284 testes distintos. Registro: docs/aprendizados/fase-6.md.
-UMA pendência não bloqueante: a rodada LACRADA não foi refeita depois do ADR 0025, então o 9/9 segue medido com
-o dicionário incompleto (Seção 16.5 do relatório de validação). Refazer gasta e é decisão dele.
+A rodada LACRADA não foi refeita depois do ADR 0025, então o 9/9 segue medido com o dicionário incompleto
+(Seção 16.5 do relatório de validação). Em 21/12/2026 ele decidiu NÃO refazer: a pendência está encerrada,
+o número fica não verificado em definitivo, e é assim que o README o anuncia. Não reabrir o assunto.
 O app público é publicado da branch main desde 14/12/2026 (emenda do ADR 0026: o merge do PR #7 apagou a
 fase-6-llm no remoto e derrubou o app, que foi recriado apontando para a main). Todo merge na main com
 mudança em app/ muda o app no ar, e módulo alterado exige Reboot no painel do Streamlit Cloud. O único
@@ -23,7 +24,6 @@ docs/adr/README.md, o README (escrito pelo Claude por decisão dele em 15/12/202
 e revisado e aprovado por ele em 21/12/2026) e os diagramas gerados por scripts/diagramas/gerar.py.
 O carrossel do LinkedIn foi aprovado e empurrado para o bancada-design-system em 21/12/2026; publicar
 no LinkedIn é passo dele. Registro: docs/aprendizados/fase-7.md.
-UMA pendência não bloqueante, herdada da Fase 6: a rodada LACRADA não foi refeita depois do ADR 0025.
 O molde do gate (scripts/gate/molde.html) tinha a fase 6 escrita à mão em dois lugares; corrigido para
 __FASE__ em 21/12/2026. Molde só prova que é molde na segunda vez que é usado.
 

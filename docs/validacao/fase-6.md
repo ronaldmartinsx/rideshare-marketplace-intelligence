@@ -1341,10 +1341,12 @@ Três limites, e eles valem mais que o número:
 
 1. **Isto é o conjunto ABERTO.** O Claude vê estas 24 e ajusta a instrução com elas de propósito.
    A medição que vale como prova continua sendo a lacrada de 06/12 (9/9 pontuáveis, Seção 9).
-2. **A lacrada não foi refeita depois do ADR 0025.** O 9/9 foi medido com o dicionário **incompleto**,
-   sem as duas `description`. O contexto do agente mudou em 10/12, e nada garante que o resultado
-   lacrado seria o mesmo hoje. Refazer é possível (as 10 estão no repositório desde o passo 5) e
-   gasta; não foi feito, e por isso fica marcado aqui como **não verificado**.
+2. **A lacrada não foi refeita depois do ADR 0025, e não será.** O 9/9 foi medido com o dicionário
+   **incompleto**, sem as duas `description`. O contexto do agente mudou em 10/12, e nada garante que o
+   resultado lacrado seria o mesmo hoje. Refazer é possível (as 10 estão no repositório desde o passo 5)
+   e gasta. **Em 21/12/2026 ele decidiu não refazer**, com a Fase 7 já fechada: o número não muda nada
+   que ainda esteja por construir. Fica **não verificado em definitivo**, e é assim que o README anuncia
+   o 9/9, com a ressalva ao lado. Pendência encerrada por decisão, não por medição.
 3. **24/24 é sobre acerto, não sobre guardrail.** Quem prova que o agente obedece continua sendo a
    suíte de testes, e nenhuma pergunta-ouro tenta burlar as 6 regras do validador.
 
