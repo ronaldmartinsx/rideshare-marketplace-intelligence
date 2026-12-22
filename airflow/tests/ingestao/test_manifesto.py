@@ -35,8 +35,8 @@ class AthenaDeMentira:
 
     def get_paginator(self, nome):
         linhas = self.respostas.pop(0) if self.respostas else []
-        pagina = {"ResultSet": {"Rows": [{"Data": [{"VarCharValue": v} if v is not None else {} for v in l]}
-                                         for l in [["cabecalho"]] + linhas]}}
+        pagina = {"ResultSet": {"Rows": [{"Data": [{"VarCharValue": v} if v is not None else {} for v in linha]}
+                                         for linha in [["cabecalho"]] + linhas]}}
         return type("P", (), {"paginate": lambda self, **_: [pagina]})()
 
 

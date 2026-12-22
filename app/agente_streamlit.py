@@ -61,7 +61,7 @@ sys.path.insert(0, str(RAIZ / "airflow"))             # include.llm (agente, ath
 sys.path.insert(0, str(RAIZ / "scripts" / "fase-6"))  # _comum, só no modo vivo
 sys.path.insert(0, str(RAIZ / "app"))                 # componentes, demo, tema
 
-import streamlit as st
+import streamlit as st  # noqa: E402
 
 import componentes  # noqa: E402
 import demo  # noqa: E402

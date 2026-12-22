@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gate de domínio · Fase __FASE__</title>
-<meta name="claude:search" content="Questionário de 20 questões de múltipla escolha para fechar a Fase __FASE__ de um projeto de engenharia de dados, sobre agente NL2SQL, cache de prompt, guardrail de SQL e resumo mensal. A pessoa clica uma alternativa por questão, navega com teclado ou botões, revê as respostas numa tela final e copia a linha de respostas para colar no chat. Visual claro e sóbrio, com rótulos em fonte monoespaçada. Não contém gabarito.">
+<meta name="claude:search" content="Questionário de múltipla escolha que fecha a Fase __FASE__ de um projeto de engenharia de dados na AWS, com as perguntas tiradas do que foi construído e dos erros reais da fase. A pessoa clica uma alternativa por questão, navega com teclado ou botões, revê as respostas numa tela final e copia a linha de respostas para colar no chat. Visual claro e sóbrio, com rótulos em fonte monoespaçada. Não contém gabarito."><!-- O texto acima é GERAL de propósito: ele vale para qualquer fase, porque o molde é um só. Assunto de fase específica aqui vira mentira na fase seguinte. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -114,7 +114,7 @@ button.secundario:disabled{opacity:.4;cursor:default;border-color:var(--fio)}
 <script>
 const PERGUNTAS = __DADOS__;
 const LETRAS = ["A","B","C","D"];
-const CHAVE = "gate-fase-6-respostas";
+const CHAVE = "gate-fase-__FASE__-respostas";
 let respostas = new Array(PERGUNTAS.length).fill(null);
 let atual = 0;
 

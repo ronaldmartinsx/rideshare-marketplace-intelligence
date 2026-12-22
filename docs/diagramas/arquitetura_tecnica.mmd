@@ -1,0 +1,113 @@
+flowchart LR
+    subgraph fontes["🌐 Fontes públicas"]
+        direction TB
+        TLC["`🚕 **TLC de Nova York**
+um Parquet por mês
+34 meses, 695 milhões de corridas`"]
+        CLIMA["`🌦️ **Open-Meteo**
+clima de hora em hora
+em Manhattan`"]
+    end
+
+    subgraph ingestao["⚙️ Ingestão · Airflow local (Astro)"]
+        direction TB
+        DAGS(["`⏰ **2 DAGs**
+tlc · clima`"])
+        CONTRATO["`🔒 **Contrato de schema**
+tipo diferente vai para quarentena`"]
+        MANIF["`📒 **Manifesto de ingestão**
+Iceberg, só acréscimo
+ETag e SHA-256 por versão`"]
+    end
+
+    subgraph bronze["🥉 Bronze · como chegou"]
+        BR["`**Parquet no S3**, imutável
+versionado por hora da ingestão
+leitura por partition projection`"]
+    end
+
+    subgraph silver["🥈 Silver · dbt + Iceberg"]
+        SI["`**1 tabela de corridas**
+chave por hash das 25 colunas
+mês reconstruído sem reescrever o resto`"]
+    end
+
+    subgraph gold["🥇 Gold · dbt + Iceberg"]
+        direction TB
+        GO["`**18 models**
+dimensões · fatos por hora, dia e mês
+histograma de espera`"]
+        TST["`✅ **109 testes do dbt**
+e o registro de cada mês construído`"]
+    end
+
+    subgraph ml["🤖 Previsão · LightGBM"]
+        MLF["`**Demanda por hora e zona**
+venceu o baseline em 6 de 6
+outubro: errou 2,43%`"]
+    end
+
+    subgraph consumo["📊 Consumo"]
+        direction TB
+        PBI["`📈 **Power BI**
+uma página, cinco perguntas
+papel somente leitura`"]
+        AG["`💬 **Agente NL2SQL**
+pergunta em português
+3 camadas de guardrail`"]
+        RES["`📝 **Resumo mensal**
+números em SQL, modelo só redige`"]
+    end
+
+    CI["`🧪 **CI no GitHub**
+388 testes · lint · dbt
+a cada pull request`"]
+
+    PESSOA(["`👔 **Quem decide**
+operação e preço`"])
+
+    TLC --> DAGS
+    CLIMA --> DAGS
+    CONTRATO -.-> DAGS
+    DAGS --> BR
+    MANIF -.-> DAGS
+    BR --> SI
+    SI --> GO
+    GO -.-> TST
+    GO --> MLF
+    GO --> PBI
+    GO --> AG
+    MLF --> PBI
+    GO --> RES
+    PBI --> PESSOA
+    AG --> PESSOA
+    RES --> PESSOA
+    CI -.-> GO
+
+    classDef fonte fill:#F1F3F5,stroke:#868E96,color:#343A40
+    classDef processo fill:#E7F5FF,stroke:#1C7ED6,color:#1864AB
+    classDef bronzeN fill:#FFE8CC,stroke:#D9480F,color:#862E0A
+    classDef silverN fill:#E9ECEF,stroke:#495057,color:#212529
+    classDef goldN fill:#FFF3BF,stroke:#E67700,color:#7A4B00
+    classDef teste fill:#EBFBEE,stroke:#2F9E44,color:#2B8A3E
+    classDef modelo fill:#E6FCF5,stroke:#0CA678,color:#087F5B
+    classDef consumoN fill:#F3F0FF,stroke:#7048E8,color:#5F3DC4
+    classDef pessoa fill:#FFF0F6,stroke:#C2255C,color:#A61E4D
+
+    class TLC,CLIMA fonte
+    class DAGS,CONTRATO,MANIF processo
+    class BR bronzeN
+    class SI silverN
+    class GO goldN
+    class TST,CI teste
+    class MLF modelo
+    class PBI,AG,RES consumoN
+    class PESSOA pessoa
+
+    style fontes fill:#F8F9FA,stroke:#ADB5BD
+    style ingestao fill:#F4FAFF,stroke:#74C0FC
+    style bronze fill:#FFF4E6,stroke:#FFA94D
+    style silver fill:#F8F9FA,stroke:#868E96
+    style gold fill:#FFF9DB,stroke:#FCC419
+    style ml fill:#E6FCF5,stroke:#63E6BE
+    style consumo fill:#F8F7FF,stroke:#B197FC

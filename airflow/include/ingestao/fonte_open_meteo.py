@@ -9,7 +9,6 @@ Dados: Open-Meteo, licença CC BY 4.0 (atribuição obrigatória; ver README).
 
 from __future__ import annotations
 
-import calendar
 import hashlib
 import json
 import tempfile

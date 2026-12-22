@@ -1,0 +1,161 @@
+# CI do projeto (Fase 7, ADR 0028).
+#
+# O QUE ESTE ARQUIVO É: a vistoria automática do repositório. A cada pull request para a `main`, e a
+# cada push numa branch de fase, o GitHub levanta máquinas limpas (os RUNNERS), instala o que falta e
+# roda as conferências abaixo. Nenhuma delas fala com a AWS, com o Athena ou com a API do modelo.
+#
+# POR QUE SEM NUVEM, E ISSO É MÉRITO DO CÓDIGO, NÃO DO CI: a suíte inteira testa contra dublês (o
+# `ClienteFalso` do test_llm_athena.py, por exemplo), então ela não precisa de credencial nenhuma.
+# Credencial de vida longa num runner público é o mesmo risco que o ADR 0026 recusou no app.
+#
+# O QUE ESTE CI NÃO COBRE, e está escrito para ninguém se enganar com o verde:
+#   - `airflow/tests/dags/`, que carrega o DagBag e exige Airflow + Cosmos + o projeto dbt montado
+#     (o Cosmos usa LoadMode.DBT_LS, ou seja, ele roda `dbt ls` na hora de montar a DAG). Isso
+#     continua sendo conferido no contêiner do Astro, pelo scripts/testar.sh.
+#   - qualquer coisa sobre o DADO de produção. CI verde quer dizer que o código passou nos testes
+#     que nós escrevemos, não que a Gold está certa. Quem diz isso são os testes do dbt na nuvem.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'fase-*']
+
+# Permissão mínima: os jobs só precisam ler o repositório. Nada aqui escreve no GitHub, publica
+# pacote ou assume papel na AWS.
+permissions:
+  contents: read
+
+# Push em cima de push na mesma branch cancela a execução anterior: a resposta que interessa é a do
+# último commit, e runner parado é fila para todo mundo.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. A suíte, nos DOIS Pythons que o projeto usa de verdade
+  # ---------------------------------------------------------------------------
+  # 3.13 é o do Mac e o do ambiente do dbt; 3.14 é o da imagem do Astro, onde as DAGs rodam. Rodar
+  # nos dois é barato (segundos) e pega a diferença de versão antes que ela apareça em produção.
+  suite:
+    name: suíte (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false        # um Python quebrado não esconde o resultado do outro
+      matrix:
+        python: ['3.13', '3.14']
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+
+      # As versões são as MESMAS do airflow/requirements.txt, pelo motivo que está escrito lá: parser
+      # diferente nas duas pontas é um validador que aprova num lugar e barra no outro. boto3 entra
+      # porque alguns testes importam `botocore.exceptions` para imitar erro da AWS; sem credencial
+      # ele não fala com nada.
+      - name: Instalar as dependências de teste
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest sqlglot==30.23.0 PyYAML==6.0.3 pyarrow==26.0.0 requests boto3
+
+      # PYTHONPATH=. é o que põe `airflow/` no caminho, para `from include.llm...` funcionar fora do
+      # contêiner. É a mesma linha do scripts/testar.sh.
+      - name: Rodar a suíte (tudo menos as DAGs)
+        working-directory: airflow
+        run: PYTHONPATH=. pytest tests -q --ignore=tests/dags
+
+  # ---------------------------------------------------------------------------
+  # 2. Sintaxe das DAGs
+  # ---------------------------------------------------------------------------
+  # O que ele prova: nenhum arquivo de DAG tem erro de sintaxe de Python.
+  # O que ele NÃO prova: que a DAG IMPORTA (isso exige Airflow, Cosmos e o dbt), nem que as tasks
+  # têm o retry certo. Esse teste existe no contêiner e é lá que ele continua.
+  dags-sintaxe:
+    name: sintaxe das DAGs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - name: Compilar os arquivos de DAG
+        run: python -m compileall -q airflow/dags
+
+  # ---------------------------------------------------------------------------
+  # 3. Lint
+  # ---------------------------------------------------------------------------
+  # Confere FORMA, não resultado: import que sobrou, nome ambíguo, coisa fora de ordem. As regras e
+  # as exceções estão no ruff.toml da raiz, cada uma com o porquê.
+  lint:
+    name: lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Instalar o ruff
+        run: pip install ruff==0.14.2      # versão fixada: lint que muda sozinho vira CI instável
+      - name: Rodar o lint
+        run: ruff check .
+
+  # ---------------------------------------------------------------------------
+  # 4. dbt: o projeto ainda faz sentido como projeto?
+  # ---------------------------------------------------------------------------
+  # `dbt parse` lê models, macros, seeds e os .yml, resolve todo ref() e source() e falha se um
+  # model sumiu, se um nome está errado ou se o YAML ficou inconsistente. Ele NÃO conecta no Athena:
+  # a prova disso é o AWS_PROFILE falso abaixo, que é guarda e não descuido.
+  #
+  # O último passo é o slim CI (ADR 0029): comparar o projeto com o manifesto versionado em
+  # dbt/estado/ e dizer quais models e testes este PR mexe. Também não conecta em nada, e por isso
+  # custa zero. O que ele NÃO faz é rodar o SQL: para isso seria preciso construir no Athena, que é
+  # varredura paga por PR, e essa decisão está registrada como recusada por enquanto.
+  dbt:
+    name: dbt parse
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'          # dbt/pyproject.toml exige >=3.13,<3.14
+      - name: Instalar o uv
+        run: pip install uv
+      - name: Instalar o dbt (versões travadas pelo uv.lock)
+        working-directory: dbt
+        run: uv sync --frozen
+      - name: Baixar os pacotes do dbt
+        working-directory: dbt
+        run: uv run --frozen dbt deps
+      - name: Parse do projeto
+        working-directory: dbt
+        env:
+          AWS_PROFILE: perfil-que-nao-existe-de-proposito
+        run: uv run --frozen dbt parse
+
+      # O resultado vai para o RESUMO DO JOB ($GITHUB_STEP_SUMMARY), que é a página que o GitHub
+      # mostra junto do PR. Quem revisa lê o alcance da mudança sem abrir log nenhum.
+      # `--quiet` tira as linhas de log e deixa só os nomes; sem ele, "Running with dbt=..." entraria
+      # na lista como se fosse um model.
+      - name: O que este PR muda no dbt (slim CI)
+        working-directory: dbt
+        env:
+          AWS_PROFILE: perfil-que-nao-existe-de-proposito
+        run: |
+          uv run --frozen dbt ls --quiet --select state:modified \
+            --state estado --target prod --output name > "$RUNNER_TEMP/modificados.txt"
+          # A lista vai para o LOG do job tambem, e nao so para o resumo: `>` acima mandou a saida
+          # para um arquivo, que morre junto com o runner. Com o `cat`, o terminal (gh run view --log)
+          # e o navegador respondem a mesma coisa.
+          cat "$RUNNER_TEMP/modificados.txt"
+          echo "## dbt: o que este PR muda" >> "$GITHUB_STEP_SUMMARY"
+          if [ -s "$RUNNER_TEMP/modificados.txt" ]; then
+            echo "$(wc -l < "$RUNNER_TEMP/modificados.txt" | tr -d ' ') nós diferentes do estado versionado em \`dbt/estado/\`:" >> "$GITHUB_STEP_SUMMARY"
+            sed 's/^/- `/; s/$/`/' "$RUNNER_TEMP/modificados.txt" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Nada mudou em relação ao estado versionado em \`dbt/estado/manifest.json\`." >> "$GITHUB_STEP_SUMMARY"
+          fi

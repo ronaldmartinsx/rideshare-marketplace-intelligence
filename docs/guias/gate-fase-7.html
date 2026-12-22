@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gate de domínio · Fase 7</title>
+<meta name="claude:search" content="Questionário de múltipla escolha que fecha a Fase 7 de um projeto de engenharia de dados na AWS, com as perguntas tiradas do que foi construído e dos erros reais da fase. A pessoa clica uma alternativa por questão, navega com teclado ou botões, revê as respostas numa tela final e copia a linha de respostas para colar no chat. Visual claro e sóbrio, com rótulos em fonte monoespaçada. Não contém gabarito."><!-- O texto acima é GERAL de propósito: ele vale para qualquer fase, porque o molde é um só. Assunto de fase específica aqui vira mentira na fase seguinte. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --canvas:#E6EBEF; --papel:#F4F6F8; --elevada:#FBFCFD; --afundada:#DDE3E8;
+  --tinta:#101A24; --tinta2:#2B3A47; --tinta3:#5B6B78;
+  --fio:#DDE4EA; --fio-controle:#7C8B98; --marca:#1C4468; --marca-veu:#DEE4EA;
+  --atencao:#8A5A00; --atencao-veu:#E9E6DF; --positivo:#1D6F5C;
+  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --display:'Archivo','Arial Narrow',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--tinta2);font:400 15px/1.55 var(--sans);
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.folha{max-width:760px;margin:0 auto;padding:28px 20px 64px}
+.kicker{font:500 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--tinta3)}
+h1{font:600 28px/1.2 var(--display);color:var(--tinta);letter-spacing:-.01em;margin:10px 0 8px}
+.meta{font:400 12px/1.6 var(--mono);color:var(--tinta3)}
+.sep{color:var(--fio-controle);margin:0 6px}
+.aviso{border-left:2px solid var(--atencao);padding:2px 0 2px 12px;margin:16px 0 24px;
+  font:400 12px/1.6 var(--mono);color:var(--tinta2)}
+.aviso b{color:var(--tinta);font-weight:500}
+
+.barra{height:3px;background:var(--afundada);border-radius:2px;overflow:hidden;margin:0 0 8px}
+.barra i{display:block;height:100%;background:var(--marca);width:0;transition:width .18s ease}
+.passo{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  font:500 11px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--tinta3);margin-bottom:18px}
+
+.cartao{background:var(--papel);border:1px solid var(--fio);border-radius:3px;padding:22px 22px 18px}
+.enunciado{font-size:17px;line-height:1.5;color:var(--tinta);font-weight:500;margin:0 0 18px}
+.opcoes{display:grid;gap:8px}
+.opcao{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;cursor:pointer;
+  background:var(--elevada);border:1px solid var(--fio);border-radius:2px;padding:12px 14px;
+  font:400 15px/1.5 var(--sans);color:var(--tinta2);transition:border-color .12s,background .12s}
+.opcao:hover{border-color:var(--fio-controle)}
+.opcao:focus-visible{outline:2px solid var(--marca);outline-offset:2px}
+.opcao .letra{flex:none;font:500 12px/1.5 var(--mono);color:var(--tinta3);min-width:14px}
+.opcao[aria-checked="true"]{border-color:var(--marca);background:var(--marca-veu)}
+.opcao[aria-checked="true"] .letra{color:var(--marca)}
+
+.nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px}
+button.secundario{background:transparent;border:1px solid var(--fio-controle);border-radius:2px;
+  padding:8px 14px;font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--tinta2);cursor:pointer}
+button.secundario:hover{border-color:var(--marca);color:var(--marca)}
+button.secundario:disabled{opacity:.4;cursor:default;border-color:var(--fio)}
+.dica{font:400 11px/1.5 var(--mono);color:var(--tinta3)}
+
+.revisao{background:var(--papel);border:1px solid var(--fio);border-radius:3px;padding:22px}
+.linha{display:flex;gap:12px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--fio);
+  font:400 13px/1.5 var(--sans);color:var(--tinta2);cursor:pointer;width:100%;text-align:left;
+  background:none;border-left:0;border-right:0;border-top:0}
+.linha:hover{color:var(--marca)}
+.linha .n{font:500 12px var(--mono);color:var(--tinta3);min-width:22px}
+.linha .r{font:500 12px var(--mono);color:var(--marca);margin-left:auto;padding-left:10px}
+.linha .r.vazio{color:var(--atencao)}
+.linha .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.resposta{margin-top:18px;background:var(--afundada);border:1px solid var(--fio);border-radius:2px;
+  padding:14px;font:500 13px/1.7 var(--mono);color:var(--tinta);word-break:break-word}
+.rodape{margin-top:32px;border-top:1px solid var(--fio);padding-top:14px;
+  font:400 12px/1.6 var(--mono);color:var(--tinta3);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.oculto{display:none}
+@media (max-width:560px){ .folha{padding:20px 14px 48px} h1{font-size:24px} .cartao{padding:18px 16px 14px} }
+</style>
+</head>
+<body>
+<main class="folha">
+  <span class="kicker">Gate de domínio · Fase 7</span>
+  <h1>Agente NL2SQL e resumo mensal</h1>
+  <p class="meta">20 questões<span class="sep">·</span>uma alternativa certa em cada<span class="sep">·</span>15 a 20 minutos</p>
+  <div class="aviso"><b>O gabarito não está nesta página.</b> Ela só registra o que você clicou. No fim
+  ela monta a linha de respostas para você colar no chat, e a correção acontece lá.</div>
+
+  <div id="prova">
+    <div class="barra"><i id="progresso"></i></div>
+    <div class="passo"><span id="contador"></span><span id="parte"></span></div>
+    <section class="cartao" aria-live="polite">
+      <p class="enunciado" id="enunciado"></p>
+      <div class="opcoes" id="opcoes" role="radiogroup" aria-label="Alternativas"></div>
+    </section>
+    <div class="nav">
+      <button class="secundario" id="anterior">Anterior</button>
+      <span class="dica">teclado: A a D para responder, setas para navegar</span>
+      <button class="secundario" id="proxima">Próxima</button>
+    </div>
+  </div>
+
+  <div id="revisao" class="oculto">
+    <div class="passo"><span id="situacao"></span><span>Revisão</span></div>
+    <section class="revisao">
+      <div id="lista"></div>
+      <div class="resposta" id="linha-resposta"></div>
+      <div class="nav">
+        <button class="secundario" id="copiar">Copiar a linha</button>
+        <button class="secundario" id="voltar">Voltar às questões</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="rodape">
+    <span>Rideshare Marketplace Intelligence</span>
+    <span>Ronald Martins</span>
+  </div>
+</main>
+<script>
+const PERGUNTAS = [{"parte": "O que o CI é, e o que o verde dele não prova", "enunciado": "Os 388 testes da suíte rodam num runner limpo do GitHub, sem nenhuma credencial da AWS. Qual é a razão de isso ser possível?", "alternativas": ["O GitHub guarda a credencial cifrada em Secrets, e o runner a recebe sem expor no log.", "O CI escolhe só os testes que não tocam na nuvem e deixa o resto para o contêiner do Astro.", "Nenhum teste do projeto fala com a AWS: todos usam dublê, porque o ADR 0024 cobrou que todo I/O entrasse por parâmetro.", "O runner herda a sessão SSO da máquina que abriu o pull request, com validade de 8 horas."]}, {"parte": "O que o CI é, e o que o verde dele não prova", "enunciado": "O CI está verde num pull request. O que esse verde NÃO autoriza ninguém a concluir?", "alternativas": ["Que o dado da Gold está certo. Quem responde por isso são os testes do dbt rodando na nuvem, não o CI.", "Que o código passou nos testes que nós escrevemos.", "Que nenhum arquivo de DAG tem erro de sintaxe de Python.", "Que o projeto dbt resolve todo ref() e source() sem inconsistência."]}, {"parte": "O que o CI é, e o que o verde dele não prova", "enunciado": "Quatro testes do projeto ficam de fora do CI, os de airflow/tests/dags/. Por quê?", "alternativas": ["Porque são lentos: sozinhos levam mais tempo que os outros 388 juntos.", "Porque precisam de credencial da AWS para ler o catálogo do Glue.", "Porque falham em Python 3.14 e o projeto ainda não corrigiu isso.", "Porque o Cosmos usa LoadMode.DBT_LS, ou seja, roda dbt ls na hora de montar a DAG, e isso exige Airflow, Cosmos e o projeto dbt montados no mesmo lugar."]}, {"parte": "O que o CI é, e o que o verde dele não prova", "enunciado": "CI é a máquina que não é a sua reconstruindo e testando a cada mudança; CD é ela publicando quando o teste passa. Onde o projeto já tinha CD antes de a Fase 7 começar?", "alternativas": ["Nas DAGs do Airflow, que publicam a Gold todo dia de madrugada.", "No app público do Streamlit Cloud, que se reconstrói sozinho a cada merge na main.", "No Power BI, que atualiza o modelo semântico depois de cada execução da DAG.", "Em lugar nenhum: o projeto não tem CD, e o ADR 0028 registra isso como recusado."]}, {"parte": "Os cinco jobs, um a um", "enunciado": "O arquivo .github/workflows/ci.yml declara quatro blocos de job, mas a página do pull request mostra cinco execuções. De onde sai a quinta?", "alternativas": ["Do strategy.matrix do job da suíte, que declara Python 3.13 e 3.14: um bloco, duas execuções.", "Do job do dbt, que o GitHub divide em dois porque tem dbt parse e slim CI.", "Do actions/checkout@v5, que o GitHub conta como job próprio em cada execução.", "Do job de lint, que roda uma vez no push e outra no pull request."]}, {"parte": "Os cinco jobs, um a um", "enunciado": "Alguém apaga a linha `working-directory: airflow` do último passo do job da suíte e deixa o resto igual. O que acontece na execução seguinte?", "alternativas": ["Nada muda: o pytest procura testes recursivamente a partir da raiz e encontra airflow/tests do mesmo jeito.", "O pytest coleta os 388 testes normalmente, mas todos quebram no import, com No module named 'include'.", "O pytest para antes de coletar qualquer coisa, com file or directory not found: tests, porque não existe pasta tests na raiz do repositório.", "O pytest roda por engano os testes de dbt/tests e o job fica verde dizendo a coisa errada."]}, {"parte": "Os cinco jobs, um a um", "enunciado": "O job do dbt roda com AWS_PROFILE=perfil-que-nao-existe-de-proposito. O que essa linha é?", "alternativas": ["Um descuido: ficou de um teste local e ninguém tirou antes de empurrar.", "Um valor temporário, a ser trocado pelo papel de OIDC quando o slim CI entrar.", "O jeito de o dbt usar acesso anônimo de leitura no Athena, que não cobra varredura.", "Uma guarda: se alguém puser ali uma chamada que precisa de nuvem, o job quebra na hora em vez de passar a depender de credencial sem ninguém perceber."]}, {"parte": "Os cinco jobs, um a um", "enunciado": "O job `sintaxe das DAGs` roda `python -m compileall -q airflow/dags`. O que exatamente ele prova?", "alternativas": ["Que cada DAG importa e aparece no DagBag sem erro.", "Só que nenhum arquivo de DAG tem erro de sintaxe de Python. Ele não prova que a DAG importa, nem que as tasks têm o retry certo.", "Que as tasks do Cosmos foram montadas a partir do projeto dbt.", "Que as DAGs rodam em Python 3.14, que é o da imagem do Astro."]}, {"parte": "Slim CI e estado versionado", "enunciado": "O ADR 0028 afirmou que o slim CI dependia de publicar o manifesto no S3, de leitura por OIDC e de mexer na DAG. A medição de 15/12/2026 derrubou isso. O que de fato faltava?", "alternativas": ["Uma versão mais nova do dbt, que passou a aceitar state:modified sem conexão.", "Trocar o adaptador do Athena por um que leia o catálogo sem assumir papel.", "Rodar o dbt deps antes do parse, que era o passo que exigia rede.", "Só ter com o que comparar. parse e ls são comandos de leitura de arquivo: resolvem ref() e source() lendo o projeto, não o catálogo."]}, {"parte": "Slim CI e estado versionado", "enunciado": "O estado de referência podia ter ficado guardado como artefato de execução do CI, em vez de versionado em dbt/estado/. Por que essa alternativa foi recusada?", "alternativas": ["Porque artefato de execução não pode ser lido por outro job do mesmo workflow.", "Porque artefato expira, 90 dias no padrão, e então não existe no primeiro pull request depois da expiração. Estado que some é estado que mente no pior dia.", "Porque o manifesto tem 1,2 MB e passa do limite de tamanho de artefato.", "Porque guardar artefato é cobrado por GB armazenado, e a fase inteira foi feita a custo zero."]}, {"parte": "Slim CI e estado versionado", "enunciado": "O slim CI diz quais nós o pull request muda, mas não roda o SQL desses models. Por que essa parte ficou recusada por enquanto?", "alternativas": ["Porque construir no CI seria dbt build --select state:modified+ --defer, e isso é varredura paga no Athena a cada pull request, mais papel por OIDC e escrita num schema de dev. Custo recorrente para um problema que ainda não existe.", "Porque o Athena não aceita duas sessões de escrita ao mesmo tempo, e a DAG já ocupa a dele.", "Porque tabela Iceberg não pode ser construída a partir de um runner de fora da conta.", "Porque o job do dbt roda em Python 3.13 e o --defer exige 3.14."]}, {"parte": "Slim CI e estado versionado", "enunciado": "O estado versionado tem um risco que é o mais difícil de notar de todos. Qual?", "alternativas": ["Ele quebra o CI quando alguém mexe num model sem atualizar o arquivo, e o pull request trava.", "Cada fotografia acrescenta 1,2 MB ao repositório, e o diff fica grande.", "Ele envelhece calado: se ninguém atualizar, o CI segue verde e passa a responder sobre um passado. Não quebra nada e informa errado.", "Ele guarda nome de perfil e bucket da AWS, e o repositório é público."]}, {"parte": "Lint: forma, não resultado", "enunciado": "Lint e suíte de testes são duas redes diferentes, e pegam peixes diferentes. O que cada uma cobra?", "alternativas": ["O lint cobra resultado da conta e a suíte cobra forma do código; por isso o lint roda depois.", "O lint confere forma (import que sobrou, nome ambíguo, coisa fora de ordem) e não tem opinião nenhuma sobre o resultado da conta. Quem cobra resultado são os 388 testes.", "As duas conferem a mesma coisa, e o lint existe só para ser mais rápido que a suíte.", "O lint confere o SQL dos models e a suíte confere o Python."]}, {"parte": "Lint: forma, não resultado", "enunciado": "A versão do ruff está fixada em 0.14.2 no workflow. Por quê?", "alternativas": ["Para o runner não precisar baixar a versão mais nova a cada execução.", "Porque a 0.14.2 é a última que entende o formato do ruff.toml usado aqui.", "Porque o ADR 0028 exige que toda ferramenta do CI tenha versão travada, sem exceção.", "Porque lint que se atualiza sozinho reprova um pull request que não mudou nada: regra nova chegando sem aviso é CI instável, e CI instável deixa de ser lido."]}, {"parte": "Lint: forma, não resultado", "enunciado": "O `ruff format` ficou de fora do projeto de propósito. Qual é o motivo escrito no ruff.toml?", "alternativas": ["O repositório é material de estudo: os comentários longos, as tabelas em comentário e o alinhamento em coluna são conteúdo, e um formatador reescreveria tudo isso sem ler.", "O ruff format briga com o line-length de 110 e reformata o arquivo inteiro a cada execução.", "Formatar automaticamente apagaria os `# noqa` que o projeto usa como exceção.", "O formatador não entende f-string do Python 3.14, que é a versão da imagem do Astro."]}, {"parte": "A medição de outubro e as duas armadilhas", "enunciado": "A primeira consulta à ml_forecast_demanda devolveu 44.312.898 corridas previstas para outubro/2026, o dobro do esperado. Qual era a causa?", "alternativas": ["A tabela guarda previsão por hora e por zona, e somar as duas colunas duplica o total.", "O filtro pegou tipo_rodada = 'producao' e também as rodadas de teste, que têm o mesmo volume.", "A tabela guarda duas execuções de produção para outubro, idênticas no total. Somar sem filtrar `execucao` soma as duas.", "O mês de outubro aparece em dois particionamentos, source_month e mes_alvo, e o JOIN multiplicou as linhas."]}, {"parte": "A medição de outubro e as duas armadilhas", "enunciado": "Na comparação previsão × realizado, 7.049 dos 194.928 pares hora × zona não têm linha no fato, porque não houve corrida nenhuma ali. Por que usar LEFT JOIN com coalesce(corridas, 0) em vez de JOIN?", "alternativas": ["Porque o JOIN devolveria erro no Athena quando a chave da direita não existe.", "Porque o coalesce é mais barato: ele evita a varredura da tabela de fato nos pares vazios.", "Porque o LEFT JOIN preserva a ordem das zonas, e a previsão depende dessa ordem.", "Porque com JOIN esses pares saem da conta dos dois lados, e o modelo passa a parecer melhor do que é. A soma honesta conta a hora sem corrida como zero."]}, {"parte": "A medição de outubro e as duas armadilhas", "enunciado": "A Fase 6 registrou a mesma previsão de outubro (22.156.449) e um realizado parecido, mas marcou a comparação como NÃO VERIFICADA. O que a medição da Fase 7 mudou?", "alternativas": ["Passou a juntar as duas tabelas pelas chaves, hora e zona, o que torna o recorte idêntico por construção: 262 zonas × 744 horas dos dois lados. Antes os dois números vinham de tabelas com grão diferente.", "Passou a usar o perfil rideshare-agente, que enxerga partições que o perfil anterior não enxergava.", "Esperou o mês de outubro fechar: na Fase 6 ainda faltavam dias de dado no fato.", "Trocou a métrica: em vez de comparar soma com soma, passou a comparar a média por hora."]}, {"parte": "Gatilhos, permissão e concorrência", "enunciado": "O workflow declara `permissions: contents: read`. O que isso faz?", "alternativas": ["Libera a leitura do repositório para o runner, que sem essa linha não conseguiria fazer o checkout.", "Dá aos jobs a permissão mínima de que precisam, que é ler o repositório. Nada ali escreve no GitHub, publica pacote ou assume papel na AWS, então nada mais é concedido.", "Impede que um pull request vindo de um fork rode o workflow.", "Marca o repositório como público, que é o que permite o app ler a branch main."]}, {"parte": "Gatilhos, permissão e concorrência", "enunciado": "O bloco `concurrency` com `cancel-in-progress: true` agrupa por `ci-${{ github.ref }}`. Qual é o efeito e o motivo?", "alternativas": ["Dois pull requests nunca rodam ao mesmo tempo, o que evita dois jobs disputando o mesmo runner.", "Os cinco jobs passam a rodar em fila, um depois do outro, o que torna o log mais fácil de ler.", "Push em cima de push na mesma branch cancela a execução anterior, porque a resposta que interessa é a do último commit, e runner parado é fila para todo mundo.", "A execução anterior termina, mas o resultado dela não aparece no pull request, para não confundir quem revisa."]}];
+const LETRAS = ["A","B","C","D"];
+const CHAVE = "gate-fase-7-respostas";
+let respostas = new Array(PERGUNTAS.length).fill(null);
+let atual = 0;
+
+try {
+  const salvo = localStorage.getItem(CHAVE);
+  if (salvo) {
+    const lido = JSON.parse(salvo);
+    if (Array.isArray(lido) && lido.length === PERGUNTAS.length) respostas = lido;
+  }
+} catch (e) { /* sem armazenamento: a prova funciona igual, só não sobrevive a um F5 */ }
+
+function salvar() {
+  try { localStorage.setItem(CHAVE, JSON.stringify(respostas)); } catch (e) {}
+}
+
+const el = (id) => document.getElementById(id);
+
+function desenhar() {
+  const q = PERGUNTAS[atual];
+  el("contador").textContent = `Questão ${atual + 1} de ${PERGUNTAS.length}`;
+  el("parte").textContent = q.parte;
+  el("progresso").style.width = ((atual + 1) / PERGUNTAS.length * 100) + "%";
+  el("enunciado").textContent = q.enunciado;
+
+  const caixa = el("opcoes");
+  caixa.textContent = "";
+  q.alternativas.forEach((texto, i) => {
+    const b = document.createElement("button");
+    b.className = "opcao";
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", respostas[atual] === i ? "true" : "false");
+    const letra = document.createElement("span");
+    letra.className = "letra";
+    letra.textContent = LETRAS[i] + ")";
+    const corpo = document.createElement("span");
+    corpo.textContent = texto;
+    b.append(letra, corpo);
+    b.addEventListener("click", () => escolher(i));
+    caixa.append(b);
+  });
+
+  el("anterior").disabled = atual === 0;
+  el("proxima").textContent = atual === PERGUNTAS.length - 1 ? "Revisar" : "Próxima";
+}
+
+function escolher(i) {
+  respostas[atual] = i;
+  salvar();
+  desenhar();
+  // Avança sozinho: o gate é para ser respondido rápido. Voltar é um clique em Anterior.
+  setTimeout(() => { atual < PERGUNTAS.length - 1 ? (atual++, desenhar()) : revisar(); }, 140);
+}
+
+function revisar() {
+  el("prova").classList.add("oculto");
+  el("revisao").classList.remove("oculto");
+  const faltam = respostas.filter((r) => r === null).length;
+  el("situacao").textContent = faltam ? `Faltam ${faltam} de ${PERGUNTAS.length}` : "Todas respondidas";
+
+  const lista = el("lista");
+  lista.textContent = "";
+  PERGUNTAS.forEach((q, i) => {
+    const b = document.createElement("button");
+    b.className = "linha";
+    const n = document.createElement("span"); n.className = "n"; n.textContent = (i + 1) + ".";
+    const t = document.createElement("span"); t.className = "t"; t.textContent = q.enunciado;
+    const r = document.createElement("span");
+    r.className = respostas[i] === null ? "r vazio" : "r";
+    r.textContent = respostas[i] === null ? "sem resposta" : LETRAS[respostas[i]];
+    b.append(n, t, r);
+    b.addEventListener("click", () => { atual = i; el("revisao").classList.add("oculto"); el("prova").classList.remove("oculto"); desenhar(); });
+    lista.append(b);
+  });
+
+  el("linha-resposta").textContent = respostas
+    .map((r, i) => `${i + 1}${r === null ? "-" : LETRAS[r]}`)
+    .join(" ");
+}
+
+el("proxima").addEventListener("click", () => {
+  atual < PERGUNTAS.length - 1 ? (atual++, desenhar()) : revisar();
+});
+el("anterior").addEventListener("click", () => { if (atual > 0) { atual--; desenhar(); } });
+el("voltar").addEventListener("click", () => {
+  el("revisao").classList.add("oculto"); el("prova").classList.remove("oculto"); desenhar();
+});
+el("copiar").addEventListener("click", async (ev) => {
+  const texto = el("linha-resposta").textContent;
+  try {
+    await navigator.clipboard.writeText(texto);
+    ev.target.textContent = "Copiado";
+    setTimeout(() => { ev.target.textContent = "Copiar a linha"; }, 1600);
+  } catch (e) {
+    ev.target.textContent = "Selecione e copie acima";
+    setTimeout(() => { ev.target.textContent = "Copiar a linha"; }, 2400);
+  }
+});
+
+document.addEventListener("keydown", (ev) => {
+  if (!el("prova").classList.contains("oculto")) {
+    const k = ev.key.toUpperCase();
+    const i = LETRAS.indexOf(k);
+    if (i >= 0 && i < PERGUNTAS[atual].alternativas.length) { escolher(i); return; }
+    const n = "1234".indexOf(ev.key);
+    if (n >= 0 && n < PERGUNTAS[atual].alternativas.length) { escolher(n); return; }
+    if (ev.key === "ArrowRight") { if (atual < PERGUNTAS.length - 1) { atual++; desenhar(); } else revisar(); }
+    if (ev.key === "ArrowLeft") { if (atual > 0) { atual--; desenhar(); } }
+  }
+});
+
+desenhar();
+</script>
+</body>
+</html>

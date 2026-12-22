@@ -1,0 +1,22 @@
+# Lint do projeto (Fase 7, ADR 0028).
+#
+# O QUE O LINT É, E O QUE ELE NÃO É: ele confere FORMA (import que sobrou, nome ambíguo, coisa fora
+# de ordem). Ele não tem opinião nenhuma sobre o resultado da conta. Quem cobra resultado são os 388
+# testes da suíte. São duas redes diferentes, e elas pegam peixes diferentes.
+#
+# REGRAS: ficam as padrão do ruff (E4 import, E7 declaração, E9 erro de sintaxe e F do pyflakes).
+# Nada de conjunto gigante: regra que ninguém entende vira `noqa` espalhado pelo código, e aí o lint
+# deixa de significar coisa alguma. A versão do ruff é fixada no .github/workflows/ci.yml pelo mesmo
+# motivo que as versões do airflow/requirements.txt são: lint que muda sozinho reprova um PR que não
+# mudou nada.
+#
+# FORMATAÇÃO AUTOMÁTICA (`ruff format`) está FORA de propósito. Este repositório é material de
+# estudo: os comentários longos, as tabelas em comentário e o alinhamento em coluna são conteúdo, e
+# um formatador reescreveria tudo isso sem ler. Quem formata aqui é quem escreve.
+
+line-length = 110          # a largura que o repositório já praticava antes de existir lint
+target-version = "py313"   # o Python do Mac e do ambiente do dbt (o contêiner roda 3.14)
+
+# EXCEÇÕES: não há nenhuma aqui, de propósito. A única do projeto é o `# noqa: E402` nos imports do
+# app/agente_streamlit.py, e ela fica ESCRITA AO LADO do import, onde quem lê o arquivo a encontra.
+# Exceção que mora num arquivo de configuração é exceção que ninguém lembra de revisar.

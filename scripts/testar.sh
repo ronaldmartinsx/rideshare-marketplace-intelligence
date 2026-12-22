@@ -18,7 +18,9 @@
 #   um teste pulado no contêiner só é aceito se o MESMO teste rodou no Mac.
 # Pulado nos dois lugares, ou ausente num deles, sai vermelho.
 #
-# Não há CI neste repositório (sem .github/workflows), então esta é a cancela completa.
+# Desde 14/12/2026 existe CI (.github/workflows/ci.yml, ADR 0028), e ele roda 388 testes numa máquina
+# limpa, sem nuvem. O que o CI NÃO faz é rodar a regra dentro do Python 3.14 do contêiner nem carregar
+# o DagBag, então esta continua sendo a cancela completa, e é ela que fecha a fase.
 #
 # Uso:  ./scripts/testar.sh            (exige Docker ligado)
 #       ./scripts/testar.sh --so-mac   (pula o contêiner; NÃO é conferência completa)

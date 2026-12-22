@@ -99,7 +99,7 @@ def ler_historico(athena, banco: str, source: str) -> dict[str, list[LinhaManife
 
 def proximo_mes_esperado(historico_por_mes: dict[str, list[LinhaManifesto]], primeiro_mes: str) -> str:
     """O mês seguinte ao mais recente que tem versão aceita. Sem nenhum aceito: o primeiro do recorte."""
-    aceitos = [mes for mes, linhas in historico_por_mes.items() if any(l.status == "aceito" for l in linhas)]
+    aceitos = [mes for mes, linhas in historico_por_mes.items() if any(linha.status == "aceito" for linha in linhas)]
     if not aceitos:
         return primeiro_mes
     ano, mes = map(int, max(aceitos).split("-"))

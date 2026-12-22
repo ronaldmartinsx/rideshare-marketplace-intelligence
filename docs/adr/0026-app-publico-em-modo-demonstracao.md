@@ -2,6 +2,12 @@
 
 - **Status:** Decidido em 09/12/2026, **no ar desde 10/12/2026**: https://agente-rideshare.streamlit.app
   (quatro respostas gravadas em 09/12/2026, nenhuma credencial no servidor)
+- **Emenda de 14/12/2026:** o app é publicado da **`main`**, e não mais da `fase-6-llm`. O merge do
+  PR #7 apagou a branch no remoto, o Streamlit Cloud ficou sem o código que servia e o app caiu. Ele
+  foi recriado apontando para a `main`, que tem conteúdo idêntico (o merge `364ca80` tem como pai a
+  ponta `1c9dd39` da branch apagada), com o mesmo endereço e a mesma gravação de 09/12/2026.
+  Conferido no ar em 14/12/2026: HTTP 200 para visitante anônimo e faixa de modo demonstração na
+  tela. O único segredo do painel é `RIDESHARE_APP_MODO = "demo"`, em TOML, lido pelo `st.secrets`
 - **Data:** 09/12/2026
 - **Fase:** 6 (a pendência 7 dizia "Fase 7, com ADR próprio"; foi antecipada a pedido dele, para a
   Fase 7 começar sem ela)
@@ -83,6 +89,11 @@ o que um print nunca mostra bem.
   público, e não tem identificador de execução do Athena (retirado de propósito).
 - **O Streamlit Community Cloud hiberna** o app depois de um tempo parado: o primeiro visitante
   espera uns 30 segundos. É o preço da hospedagem gratuita, e é aceitável para link em currículo.
+- **Publicar da `main` troca um risco por outro, e o novo é o menor.** Branch de fase é feita para
+  ser mergeada e apagada, então pendurar o app numa delas é esperar que ele caia de novo no próximo
+  PR. O preço é que todo merge na `main` que toque `app/` muda o app no ar, e módulo alterado exige
+  Reboot no painel. O `requirements.txt` do deploy continua sendo o da raiz, com a ausência de boto3
+  e de anthropic como trava.
 - **O app do Mac não muda.** Mesmo arquivo, mesmo comando, mesma pergunta livre, mesmo teto de
   sessão de $0,15.
 - **Nove guardas novas** em `airflow/tests/test_app_demo.py`, e a mais importante é uma ausência:

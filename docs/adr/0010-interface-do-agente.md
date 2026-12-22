@@ -1,6 +1,7 @@
 # ADR 0010: A interface do agente é um app Streamlit, rodando local
 
 - **Status:** Decidido em 15/10/2026 (Fase 1, antecipado); escrito e aplicado na Fase 6, 03/12/2026
+- **Atenção ao ler:** o corpo abaixo afirma, em três lugares, que o app **não é publicado**. Isso valeu até 10/12/2026 e foi revisto pelo [ADR 0026](0026-app-publico-em-modo-demonstracao.md): existe uma versão pública em modo demonstração, que serve respostas gravadas e não tem caminho até a AWS nem até a API. O app com pergunta livre, credencial e teto de gasto continua só no Mac. As emendas estão no fim do arquivo
 - **Data:** 15/10/2026 (decisão) · 03/12/2026 (registro e implementação)
 - **Fase:** 1 (decisão) · 6 (aplicação)
 - **Relacionado:** spec 9.1 "a" (Interface), spec 11.1, ADR 0024 (agente sem dependência do

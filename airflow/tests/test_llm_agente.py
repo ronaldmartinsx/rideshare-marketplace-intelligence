@@ -483,7 +483,7 @@ def test_nenhum_modulo_do_agente_importa_airflow():
     """
     for caminho in _modulos_do_agente():
         fonte = caminho.read_text(encoding="utf-8")
-        codigo = "\n".join(l for l in fonte.splitlines() if not l.lstrip().startswith("#"))
+        codigo = "\n".join(linha for linha in fonte.splitlines() if not linha.lstrip().startswith("#"))
         assert "import airflow" not in codigo, f"{caminho.name} passou a exigir Airflow"
         assert "from airflow" not in codigo, f"{caminho.name} passou a exigir Airflow"
 

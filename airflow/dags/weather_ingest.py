@@ -62,7 +62,7 @@ def weather_ingest():
 
         historico_tlc = ler_historico(athena, ambiente["banco_controle"], FONTE_TLC)
         historico_clima = ler_historico(athena, ambiente["banco_controle"], FONTE)
-        meses_tlc = sorted(m for m, linhas in historico_tlc.items() if any(l.status == "aceito" for l in linhas))
+        meses_tlc = sorted(m for m, linhas in historico_tlc.items() if any(linha.status == "aceito" for linha in linhas))
 
         limite = date.today() - ATRASO_DO_ARQUIVO
         trabalho, aguardando = [], []
@@ -74,8 +74,8 @@ def weather_ingest():
             trabalho.append({
                 "mes": mes,
                 "ingest_ts": novo_ingest_ts(),  # decidido uma vez, antes do download (D3, peça 1)
-                "historico": [[l.ingest_ts, l.etag, l.file_sha256, l.status]
-                              for l in historico_clima.get(mes, [])],
+                "historico": [[linha.ingest_ts, linha.etag, linha.file_sha256, linha.status]
+                              for linha in historico_clima.get(mes, [])],
             })
 
         log.info("Meses com TLC vigente: %d | a conferir: %d | aguardando o arquivo histórico: %s",

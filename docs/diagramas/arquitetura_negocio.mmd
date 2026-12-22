@@ -1,0 +1,65 @@
+flowchart LR
+    ORIGEM["`🚕 **Corridas de aplicativo**
+Uber e Lyft em Nova York
+dados abertos da prefeitura`"]
+
+    CLIMA["`🌦️ **Clima da cidade**
+hora a hora`"]
+
+    COLETA["`🚚 **1. Coleta**
+todo mês, sozinha
+arquivo torto vai para a quarentena`"]
+
+    ORGANIZA["`🧹 **2. Organização**
+uma corrida é uma linha
+nada é apagado, nem o estranho`"]
+
+    CONFERE["`✅ **3. Conferência**
+109 verificações automáticas
+o mês só vale se todas passarem`"]
+
+    PREVE["`🔮 **4. Previsão**
+quantas corridas no mês que vem
+em cada zona e hora`"]
+
+    subgraph respostas["💡 5. Respostas prontas"]
+        direction TB
+        PAINEL["`📈 **Painel**
+onde falta carro, quanto sobra
+por corrida, e o efeito do pedágio`"]
+        AGENTE["`💬 **Assistente**
+pergunte em português
+ele escreve o SQL e mostra`"]
+        RESUMO["`📝 **Resumo do mês**
+escrito sozinho, com os números conferidos`"]
+    end
+
+    PESSOA(["`👔 **Quem decide**
+operação e preço`"])
+
+    ORIGEM --> COLETA
+    CLIMA --> COLETA
+    COLETA --> ORGANIZA --> CONFERE --> PREVE
+    CONFERE --> PAINEL
+    PREVE --> PAINEL
+    CONFERE --> AGENTE
+    CONFERE --> RESUMO
+    PAINEL --> PESSOA
+    AGENTE --> PESSOA
+    RESUMO --> PESSOA
+
+    classDef fonte fill:#F1F3F5,stroke:#868E96,color:#343A40
+    classDef etapa fill:#E7F5FF,stroke:#1C7ED6,color:#1864AB
+    classDef ok fill:#EBFBEE,stroke:#2F9E44,color:#2B8A3E
+    classDef modelo fill:#E6FCF5,stroke:#0CA678,color:#087F5B
+    classDef resposta fill:#F3F0FF,stroke:#7048E8,color:#5F3DC4
+    classDef pessoa fill:#FFF0F6,stroke:#C2255C,color:#A61E4D
+
+    class ORIGEM,CLIMA fonte
+    class COLETA,ORGANIZA etapa
+    class CONFERE ok
+    class PREVE modelo
+    class PAINEL,AGENTE,RESUMO resposta
+    class PESSOA pessoa
+
+    style respostas fill:#F8F7FF,stroke:#B197FC

@@ -3,15 +3,29 @@
 ## Contexto
 Projeto de portfólio de engenharia de dados (AWS S3 + Glue + Athena/Iceberg, dbt, Airflow, Power BI, IA).
 Especificação completa: docs/PROJECT_SPEC.md. Antes de cada fase, leia a Seção 1 e a fase atual na Seção 12.
-Fase atual: 6  ← atualizar ao avançar
+Fase atual: 7, FECHADA em 21/12/2026. É a última do roadmap (Seção 12 da spec).
 Fase 4 fechada em 08/11/2026, sem pendências. O Power BI lê a Gold pelo papel RideshareLeituraGold.
-Fase 5 fechada em 22/11/2026 (gate no Windows): modelo venceu o baseline em 6 de 6; raia 5 e textos dinâmicos
-(ADR 0023) no relatório. Registro: docs/aprendizados/fase-5.md. PR #6 (fase-5-ml) mergeado na main em 22/11/2026,
-commit e065e6f. Sem pendências: a conferência do realizado (126.277.028) fechou em 23/11/2026.
-Fase 6 em 13/12/2026: agente medido (9/9 pontuáveis nas lacradas, com o dicionário ainda incompleto), passo 5 feito,
-app no ar em modo demonstração (ADR 0026), ADR 0025 aplicado e rodada das 24 abertas fechada em 24/24.
-O resumo mensal rodou e publicou no S3 em 13/12/2026. Pendências e quem as resolve:
-docs/aprendizados/fase-6.md, Seção 7. O testar.sh completo passou em 13/12/2026 (284 distintos, conferência completa). Falta o gate de domínio e o PR.
+Fase 5 fechada em 22/11/2026: modelo venceu o baseline em 6 de 6; raia 5 e textos dinâmicos (ADR 0023) no
+relatório. PR #6 mergeado, commit e065e6f. Sem pendências desde 23/11/2026.
+Fase 6 FECHADA em 13/12/2026: gate 18/20, PR #7 mergeado (merge 364ca80). Agente medido (9/9 pontuáveis nas
+lacradas), rodada aberta 24/24, app público em modo demonstração (ADR 0026), resumo mensal publicado em
+s3://.../llm/resumos/resumo-2026-10.md, suíte com 284 testes distintos. Registro: docs/aprendizados/fase-6.md.
+A rodada LACRADA não foi refeita depois do ADR 0025, então o 9/9 segue medido com o dicionário incompleto
+(Seção 16.5 do relatório de validação). Em 21/12/2026 ele decidiu NÃO refazer: a pendência está encerrada,
+o número fica não verificado em definitivo, e é assim que o README o anuncia. Não reabrir o assunto.
+O app público é publicado da branch main desde 14/12/2026 (emenda do ADR 0026: o merge do PR #7 apagou a
+fase-6-llm no remoto e derrubou o app, que foi recriado apontando para a main). Todo merge na main com
+mudança em app/ muda o app no ar, e módulo alterado exige Reboot no painel do Streamlit Cloud. O único
+segredo do painel é RIDESHARE_APP_MODO = "demo".
+Fase 7 FECHADA em 21/12/2026: gate 19/20 (a errada foi a 20, sobre concurrency: ele leu group como trava
+global do repositório, e ele agrupa por branch). Entregues e verdes no GitHub: CI com 5 jobs (ADR 0028),
+lint com ruff, slim CI por estado versionado em dbt/estado/ (ADR 0029), revisão dos ADRs com índice em
+docs/adr/README.md, o README (escrito pelo Claude por decisão dele em 15/12/2026, a spec marcava ✍️ dele,
+e revisado e aprovado por ele em 21/12/2026) e os diagramas gerados por scripts/diagramas/gerar.py.
+O carrossel do LinkedIn foi aprovado e empurrado para o bancada-design-system em 21/12/2026; publicar
+no LinkedIn é passo dele. Registro: docs/aprendizados/fase-7.md.
+O molde do gate (scripts/gate/molde.html) tinha a fase 6 escrita à mão em dois lugares; corrigido para
+__FASE__ em 21/12/2026. Molde só prova que é molde na segunda vez que é usado.
 
 ## Objetivo duplo (inegociável)
 1. Construir o sistema com qualidade de mercado.
