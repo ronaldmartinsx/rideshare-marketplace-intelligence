@@ -40,7 +40,7 @@ Termos técnicos do projeto, agrupados por afinidade. Dentro de cada grupo, a or
 
 | Termo | O que é | Analogia / ponte | Fase |
 |---|---|---|---|
-| **Suíte de testes** | O conjunto inteiro de testes do projeto, tratado como uma coisa só. Aqui são 284 testes distintos, reunidos pelo `scripts/testar.sh` | O conjunto de verificações do relatório, rodadas de uma vez em vez de uma a uma | 7 |
+| **Suíte de testes** | O conjunto inteiro de testes do projeto, tratado como uma coisa só. Aqui são **304 funções de teste**, que o pytest expande em **388 casos** porque uma função com `parametrize` vira um caso por linha da tabela. É esse 388 que o CI conta, e a conferência completa (contêiner + Mac) é o `scripts/testar.sh` | O conjunto de verificações do relatório, rodadas de uma vez em vez de uma a uma | 7 |
 | **CD (entrega × implantação contínua)** | Duas coisas com a mesma sigla. **Entrega** contínua: a cada mudança aprovada o pacote fica *pronto para ir*, e alguém aperta o botão. **Implantação** contínua: ele vai sozinho, sem botão | Publicar o relatório no Service na mão × deixar a atualização agendada rodando | 7 |
 | **GitHub Actions** | O serviço do GitHub que executa trabalho a partir de eventos do repositório (push, PR, horário) | O Airflow do repositório: evento no lugar do `schedule`, e máquina descartável no lugar do worker | 7 |
 | **Workflow** | O arquivo em `.github/workflows/*.yml` que descreve o que roda, quando e onde | A DAG, só que escrita em YAML em vez de Python | 7 |

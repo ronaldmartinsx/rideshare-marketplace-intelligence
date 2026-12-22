@@ -172,6 +172,9 @@ Athena têm teto de bytes por consulta.
 | [NYC Taxi & Limousine Commission (TLC): Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page), arquivos High Volume For-Hire Vehicle | corridas, de janeiro de 2024 em diante | dados abertos da cidade de Nova York |
 | [Open-Meteo](https://open-meteo.com/), API histórica | clima horário de um ponto de Manhattan | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). **Weather data by [Open-Meteo.com](https://open-meteo.com/)**. Uso gratuito não comercial, conforme os [termos](https://open-meteo.com/en/terms) |
 
+**O código deste repositório é [MIT](LICENSE).** A licença cobre o código, não os dados: cada fonte acima
+mantém os seus próprios termos, e nenhum dado da TLC ou do Open-Meteo é redistribuído aqui.
+
 ## Por dentro
 
 | O quê | Onde |
